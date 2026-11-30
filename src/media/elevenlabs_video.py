@@ -207,8 +207,8 @@ def generate_ai_intro_clips(
     max_clips: int = 1,
 ) -> Dict[int, Path]:
     """Generates AI-animated clips for the first `max_clips` key photos (default: hero #0)."""
-    enabled_raw = os.getenv("ELEVENLABS_AI_VIDEO_ENABLED", "true").strip().lower()
-    if enabled_raw in ("0", "false", "no", "off"):
+    enabled_raw = os.getenv("ELEVENLABS_AI_VIDEO_ENABLED", "false").strip().lower()
+    if enabled_raw not in ("1", "true", "yes", "on"):
         return {}
 
     try:

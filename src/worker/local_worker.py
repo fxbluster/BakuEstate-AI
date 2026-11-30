@@ -787,7 +787,7 @@ class BakuLocalWorker:
         and auto cooldowns.
         """
         trigger_source = str(job.get("trigger_source") or "AUTO_SCHEDULER").strip().upper()
-        is_auto = trigger_source == "AUTO_SCHEDULER"
+        is_auto = trigger_source not in ("WEB_UI", "TELEGRAM_WEBHOOK", "TELEGRAM_BOT", "MANUAL")
 
         if is_auto and not self._is_auto_render_enabled(job.get("agency_id") or listing.get("agency_id")):
             logger.info(
