@@ -923,16 +923,34 @@ export function ListingDetailClient({
                 <span>Render Versiyaları ({renders.length})</span>
               </h2>
               {selectedRender && (
-                <StatusBadge
-                  label={`v${selectedRender.version_num} • ${(RENDER_STATUS_META[selectedRender.status] ?? { label: selectedRender.status }).label}`}
-                  tone={
+                <div className="flex items-center gap-2">
+                  {Boolean(
                     (
-                      RENDER_STATUS_META[selectedRender.status] ?? {
-                        tone: "neutral" as BadgeTone,
-                      }
-                    ).tone
-                  }
-                />
+                      selectedRender.ab_metadata as Record<
+                        string,
+                        unknown
+                      > | null
+                    )?.has_ai_intro
+                  ) && (
+                    <span
+                      title="Başlanğıcında 5 saniyəlik AI video intro var"
+                      className="inline-flex items-center gap-1 rounded-full border border-violet-400/50 bg-violet-950/85 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200"
+                    >
+                      <Sparkles className="h-3 w-3 text-violet-300" />
+                      <span>AI 5s Intro</span>
+                    </span>
+                  )}
+                  <StatusBadge
+                    label={`v${selectedRender.version_num} • ${(RENDER_STATUS_META[selectedRender.status] ?? { label: selectedRender.status }).label}`}
+                    tone={
+                      (
+                        RENDER_STATUS_META[selectedRender.status] ?? {
+                          tone: "neutral" as BadgeTone,
+                        }
+                      ).tone
+                    }
+                  />
+                </div>
               )}
             </div>
 
@@ -1101,6 +1119,15 @@ export function ListingDetailClient({
                               )}
                             </dd>
                           </div>
+                          {Boolean(abMeta?.has_ai_intro) && (
+                            <div>
+                              <dt className="text-slate-500">AI Giriş (5s)</dt>
+                              <dd className="inline-flex items-center gap-1 font-medium text-violet-300">
+                                <Sparkles className="h-3 w-3" />
+                                <span>Veo 3.1 (Var)</span>
+                              </dd>
+                            </div>
+                          )}
                           <div>
                             <dt className="text-slate-500">Müddət / Reviziya</dt>
                             <dd className="font-medium text-slate-200">

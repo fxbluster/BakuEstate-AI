@@ -14,6 +14,7 @@ import {
   Search,
   Send,
   SlidersHorizontal,
+  Sparkles,
   ArrowUpRight,
   ArrowUpDown,
   Upload,
@@ -59,6 +60,7 @@ export interface ListingWithLatestRender extends Listing {
     video_cdn_url: string | null;
     hook_type?: string | null;
     duration_bucket?: string | null;
+    has_ai_intro?: boolean;
     rendered_price?: number | null;
     rendered_currency?: string | null;
     created_at?: string | null;
@@ -1245,7 +1247,16 @@ export function ListingsClient({
                       </span>
                     </div>
 
-                    <div className="shrink-0 pointer-events-auto">
+                    <div className="flex items-center gap-1.5 shrink-0 pointer-events-auto">
+                      {item.latestRender?.has_ai_intro && (
+                        <span
+                          title="Başlanğıcında 5 saniyəlik AI video intro var"
+                          className="inline-flex items-center gap-1 rounded-full border border-violet-400/50 bg-violet-950/85 px-2 py-0.5 text-[10px] font-semibold text-violet-200 backdrop-blur-md"
+                        >
+                          <Sparkles className="h-3 w-3 text-violet-300" />
+                          <span>AI 5s</span>
+                        </span>
+                      )}
                       <StatusBadge
                         label={unifiedStatus.label}
                         tone={unifiedStatus.tone}
