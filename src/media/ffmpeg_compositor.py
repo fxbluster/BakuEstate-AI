@@ -471,7 +471,8 @@ class VideoCompositor:
         output_video_path: Path,
         bg_music_path: Optional[str] = None,
         duration: Optional[float] = None,
-        framing_mode: str = "cinematic_fill"
+        framing_mode: str = "cinematic_fill",
+        slide_durations: Optional[List[float]] = None,
     ) -> Path:
         """
         Next-generation cinematic video compositor:
@@ -536,6 +537,7 @@ class VideoCompositor:
                 archetype=archetype,
                 ffmpeg_exe=self.ffmpeg_exe,
                 ai_video_clips=ai_clips or None,
+                slide_durations=slide_durations,
             )
             walkthrough_raw = walkthrough_res["video_path"]
             transitions = walkthrough_res.get("transitions", [])

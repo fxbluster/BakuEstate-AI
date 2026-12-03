@@ -1100,26 +1100,41 @@ class BakuEstatePipeline:
             # Phase boundary 2: After photo download / before vision & script generation
             _check_cancelled("before_script_generation")
 
-            # 1b. GPT-4o Vision analysis on locally downloaded photos
+            # 1b. Gemini Vision analysis + tour photo ordering & deduplication
             visual_profile = None
+            ordered_photos = list(downloaded_photos)
+            photo_plan: list[dict[str, Any]] = []
             if downloaded_photos:
                 try:
-                    from src.ai.vision_analyzer import analyze_listing_photos
+                    from src.ai.vision_analyzer import (
+                        analyze_listing_photos,
+                        order_photos_from_visual_profile,
+                    )
                     logger.info(
-                        "--- [Phase 1b/5: VISION ANALYSIS] Analyzing %d photos with GPT-4o Vision for %s ---",
+                        "--- [Phase 1b/5: VISION ANALYSIS] Analyzing %d photos with Gemini Vision for %s ---",
                         len(downloaded_photos),
                         bina_id,
                     )
                     _photo_paths = [Path(p) if isinstance(p, str) else p for p in downloaded_photos]
                     visual_profile = analyze_listing_photos(_photo_paths)
+                    ordered_photos, photo_plan = order_photos_from_visual_profile(
+                        downloaded_photos,
+                        visual_profile,
+                    )
                     if visual_profile and not visual_profile.is_fallback:
                         logger.info(
-                            "GPT-4o Vision: renovation=%s, hook=%s",
+                            "Gemini Vision: renovation=%s, ordered_slides=%d/%d, hook=%s",
                             visual_profile.renovation_quality,
+                            len(ordered_photos),
+                            len(downloaded_photos),
                             visual_profile.hook_sentence_az[:60] if visual_profile.hook_sentence_az else "—",
                         )
                     else:
-                        logger.info("GPT-4o Vision returned fallback profile; proceeding with heuristic script.")
+                        logger.info(
+                            "Gemini Vision fallback; deduplicated slides=%d/%d.",
+                            len(ordered_photos),
+                            len(downloaded_photos),
+                        )
                 except Exception as _ve:
                     logger.warning("Vision analysis skipped due to error: %s", _ve)
 
@@ -1147,6 +1162,7 @@ class BakuEstatePipeline:
                 resolved_version_num,
             )
             custom_script = validated_custom_script
+            segment_specs: list[dict[str, Any]] = []
             if custom_script is None and self.use_gemini and not price_drop_info:
                 if not self.gemini_client.is_connected():
                     logger.info("Google AI Pro hovuzu yoxlanılır...")
@@ -1156,10 +1172,24 @@ class BakuEstatePipeline:
                     logger.info("Requesting multimodal viral AI script from Google AI Pro (Gemini Advanced)...")
                     custom_script = self.gemini_client.generate_script(
                         working_listing,
-                        photo_paths=downloaded_photos,
+                        photo_paths=ordered_photos,
                     )
                 else:
                     logger.info("Google AI Pro pool not active. Using built-in high-quality script generator.")
+
+            if custom_script is None and photo_plan:
+                try:
+                    from src.media.tts_service import generate_photo_synced_script
+                    custom_script, segment_specs = generate_photo_synced_script(
+                        listing=working_listing,
+                        photo_plan=photo_plan,
+                        script_angle=script_angle,
+                        price_drop_info=price_drop_info,
+                        visual_profile=visual_profile,
+                    )
+                except Exception as _sync_exc:
+                    logger.warning("Photo-synced script generation failed, using standard script: %s", _sync_exc)
+                    segment_specs = []
 
             tts_res = generate_tts_for_listing(
                 listing=working_listing,
@@ -1196,16 +1226,29 @@ class BakuEstatePipeline:
                 resolved_version_num,
                 clean_handle,
             )
+            slide_durations = None
+            if segment_specs and srt_path:
+                try:
+                    from src.media.tts_service import compute_slide_durations_from_srt
+                    slide_durations = compute_slide_durations_from_srt(
+                        srt_path=srt_path,
+                        segment_specs=segment_specs,
+                        total_duration=float(duration or 30.0),
+                    )
+                except Exception as _dur_exc:
+                    logger.warning("Slide duration sync fallback to uniform pacing: %s", _dur_exc)
+
             OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
             output_video_path = OUTPUT_DIR / f"video_{bina_id}_v{resolved_version_num}__at_{clean_handle}.mp4"
             self.compositor.build_cinematic_video(
                 listing=working_listing,
-                image_paths=downloaded_photos,
+                image_paths=ordered_photos,
                 audio_path=audio_path,
                 srt_path=srt_path,
                 output_video_path=output_video_path,
                 bg_music_path=self.bg_music_path,
                 duration=duration,
+                slide_durations=slide_durations,
             )
 
             # Phase boundary 5: After FFmpeg render / before <= 18 MB 2-pass cap

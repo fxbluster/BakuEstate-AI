@@ -449,6 +449,203 @@ def generate_azerbaijani_script(
     return " ".join(parts)
 
 
+def generate_photo_synced_script(
+    listing: Dict[str, Any],
+    photo_plan: List[Dict[str, Any]],
+    archetype: Optional[str] = None,
+    script_angle: Optional[str] = None,
+    price_drop_info: Optional[Dict[str, Any]] = None,
+    visual_profile: Optional[Any] = None,
+) -> tuple[str, List[Dict[str, Any]]]:
+    """Builds a slide-by-slide Azerbaijani script aligned with the ordered photo_plan.
+
+    Returns (full_script_text, segment_specs) where each segment_spec maps
+    `slide_index` to the spoken text for that photo, enabling SRT-based slide timing.
+    """
+    if not photo_plan:
+        return (
+            generate_azerbaijani_script(
+                listing,
+                archetype=archetype,
+                script_angle=script_angle,
+                price_drop_info=price_drop_info,
+                visual_profile=visual_profile,
+            ),
+            [],
+        )
+
+    normalized_angle = str(script_angle or "").strip().lower()
+    angle_arch = SCRIPT_ANGLE_ARCHETYPE_MAP.get(normalized_angle)
+    arch = archetype or angle_arch or detect_listing_archetype(listing)
+    vp_data = _extract_visual_profile_data(visual_profile or listing.get("visual_profile"))
+
+    raw_loc = listing.get("location") or listing.get("address") or "Bakı"
+    loc_intro = format_location_intro(canonicalize_location_phrase(raw_loc))
+    rooms = listing.get("rooms")
+    area = listing.get("area")
+    floor = listing.get("floor")
+    floors = listing.get("floors")
+    spoken_price = verbalize_baku_price(listing.get("price"))
+    has_kupca = listing.get("has_bill_of_sale", True)
+
+    def _ensure_period(s: str) -> str:
+        t = (s or "").strip()
+        if not t:
+            return ""
+        return t if t.endswith((".", "!", "?")) else f"{t}."
+
+    # Slide 0: Opening hook + location/specs + first photo caption
+    opening_parts: List[str] = []
+    price_drop_hook = build_price_drop_opening(price_drop_info)
+    if price_drop_hook:
+        opening_parts.append(_ensure_period(price_drop_hook))
+    elif normalized_angle == "urgent" or listing.get("is_urgent"):
+        opening_parts.append("Təcili satış fürsəti!")
+    elif vp_data and vp_data.get("hook_sentence_az"):
+        opening_parts.append(_ensure_period(str(vp_data.get("hook_sentence_az"))))
+
+    if rooms and area:
+        opening_parts.append(f"{loc_intro} {rooms} otaqlı, {int(area)} kvadrat metr sahəsi olan əmlak təqdim olunur.")
+    elif area:
+        opening_parts.append(f"{loc_intro} {int(area)} kvadrat metr sahəsi olan əmlak təqdim olunur.")
+    else:
+        opening_parts.append(f"{loc_intro} əla təklif təqdim olunur.")
+
+    c0 = _ensure_period(str(photo_plan[0].get("caption_az") or ""))
+    if c0 and c0 not in " ".join(opening_parts):
+        opening_parts.append(c0)
+
+    segments: List[Dict[str, Any]] = [{"slide_index": 0, "text": " ".join(opening_parts).strip()}]
+
+    n_slides = len(photo_plan)
+    # Middle slides: tie each slide's caption directly to its visual
+    for idx in range(1, max(1, n_slides - 1)):
+        cap = _ensure_period(str(photo_plan[idx].get("caption_az") or ""))
+        seg_parts: List[str] = [cap] if cap else []
+        if idx == 1 and floor and floors and arch != "villa":
+            suffix = azerbaijani_ordinal_suffix(floor)
+            seg_parts.append(f"Mənzil {floors} mərtəbəli binanın {floor}{suffix} mərtəbəsində yerləşir.")
+        elif idx == 2 and has_kupca:
+            seg_parts.append("Dövlət çıxarışı, yəni kupçası var, ipotekaya tam yararlıdır.")
+        if not seg_parts:
+            room_type = str(photo_plan[idx].get("room_type") or "interior")
+            fallback_by_room = {
+                "living_room": "Geniş və işıqlı qonaq otağı ailə rahatlığı üçün idealdır.",
+                "kitchen": "Mətbəx sahəsi səliqəli və funksional şəkildə qurulub.",
+                "bedroom": "Yataq otağı sakit və rahat istirahət üçün uyğundur.",
+                "bathroom": "Sanitar qovşaq təmiz və tam təchiz olunub.",
+                "balcony": "Eyvandan ətrafa açıq və işıqlı mənzərə açılır.",
+                "yard": "Həyətyanı sahə səliqəli və rahat istifadə üçün düzəldilib.",
+            }
+            seg_parts.append(fallback_by_room.get(room_type, "Evin daxili planlaşdırması rahat və səliqəlidir."))
+        segments.append({"slide_index": idx, "text": " ".join(seg_parts).strip()})
+
+    # Final slide (if n_slides > 1): closing caption + price + CTA
+    if n_slides > 1:
+        last_parts: List[str] = []
+        last_cap = _ensure_period(str(photo_plan[-1].get("caption_az") or ""))
+        if last_cap:
+            last_parts.append(last_cap)
+        if n_slides <= 2 and has_kupca:
+            last_parts.append("Sənədi dövlət çıxarışıdır.")
+        last_parts.append(f"Təklif olunan qiymət {spoken_price}.")
+        last_parts.append("Ətraflı məlumat və baxış üçün dərhal WhatsApp-a yazın!")
+        segments.append({"slide_index": n_slides - 1, "text": " ".join(last_parts).strip()})
+    else:
+        segments[0]["text"] += f" Qiyməti {spoken_price}. Baxış üçün dərhal əlaqə saxlayın!"
+
+    full_text = " ".join(s["text"] for s in segments if s.get("text")).strip()
+    return full_text, segments
+
+
+def _parse_srt_timestamp(ts: str) -> float:
+    """Parses HH:MM:SS,mmm into seconds."""
+    m = re.match(r"(\d+):(\d+):(\d+)[,.](\d+)", ts.strip())
+    if not m:
+        return 0.0
+    h, mn, sec, ms = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+    return h * 3600.0 + mn * 60.0 + sec + ms / 1000.0
+
+
+def compute_slide_durations_from_srt(
+    srt_path: str | Path | None,
+    segment_specs: List[Dict[str, Any]],
+    total_duration: float,
+    trans_duration: float = 0.4,
+    min_slide_duration: float = 1.8,
+) -> Optional[List[float]]:
+    """Computes per-slide video durations from SRT cue timings and segment word counts.
+
+    Ensures exact xfade total length:
+        sum(slide_durations) - (N - 1) * trans_duration == total_duration
+    Returns None if segment_specs is empty or total_duration is invalid.
+    """
+    n_slides = len(segment_specs)
+    if n_slides <= 1 or total_duration <= 0:
+        return None
+
+    # 1. Measure character/word weight per segment
+    weights = [max(1, len(str(seg.get("text") or "").split())) for seg in segment_specs]
+    total_weight = sum(weights) or 1
+
+    # 2. If SRT cues exist, map cumulative word positions to real spoken timestamps
+    cue_intervals: List[tuple[float, float, int]] = []
+    if srt_path and Path(srt_path).is_file():
+        try:
+            raw_srt = Path(srt_path).read_text(encoding="utf-8", errors="replace")
+            for block in re.split(r"\r?\n\r?\n", raw_srt.strip()):
+                lines = [ln.strip() for ln in block.splitlines() if ln.strip()]
+                if len(lines) >= 3 and "-->" in lines[1]:
+                    start_s, end_s = lines[1].split("-->", 1)
+                    words_n = max(1, len(" ".join(lines[2:]).split()))
+                    cue_intervals.append((_parse_srt_timestamp(start_s), _parse_srt_timestamp(end_s), words_n))
+        except Exception:  # noqa: BLE001
+            cue_intervals = []
+
+    raw_slots: List[float] = []
+    if cue_intervals:
+        total_srt_words = sum(c[2] for c in cue_intervals) or 1
+        seg_boundaries: List[float] = [0.0]
+        cum_seg_w = 0
+        cue_cum_words: List[tuple[float, float, int]] = []
+        running_w = 0
+        for st, en, wn in cue_intervals:
+            running_w += wn
+            cue_cum_words.append((st, en, running_w))
+
+        for seg_idx in range(n_slides - 1):
+            cum_seg_w += weights[seg_idx]
+            target_srt_w = (cum_seg_w / total_weight) * total_srt_words
+            boundary_t = total_duration * (cum_seg_w / total_weight)
+            for st, en, cw in cue_cum_words:
+                if cw >= target_srt_w:
+                    boundary_t = en
+                    break
+            seg_boundaries.append(max(seg_boundaries[-1] + 0.5, min(total_duration - 0.5 * (n_slides - 1 - seg_idx), boundary_t)))
+        seg_boundaries.append(total_duration)
+        raw_slots = [max(0.5, seg_boundaries[i + 1] - seg_boundaries[i]) for i in range(n_slides)]
+    else:
+        raw_slots = [(w / total_weight) * total_duration for w in weights]
+
+    # 3. Convert display slots into clip durations accounting for (N - 1) xfade overlaps
+    target_sum = total_duration + (n_slides - 1) * trans_duration
+    scale = target_sum / (sum(raw_slots) or 1.0)
+    durations = [max(min_slide_duration, s * scale) for s in raw_slots]
+
+    # Normalize exact sum while respecting min_slide_duration
+    diff = target_sum - sum(durations)
+    if abs(diff) > 1e-4:
+        adjustable = [i for i, d in enumerate(durations) if d + diff / n_slides >= min_slide_duration] or [n_slides - 1]
+        per_adj = diff / len(adjustable)
+        for i in adjustable:
+            durations[i] = max(min_slide_duration, durations[i] + per_adj)
+        # Final micro-adjustment on the longest slide to match target_sum exactly
+        longest_idx = max(range(n_slides), key=lambda i: durations[i])
+        durations[longest_idx] = max(min_slide_duration, durations[longest_idx] + (target_sum - sum(durations)))
+
+    return [round(d, 3) for d in durations]
+
+
 def convert_cues_to_word_level_srt(cues: List[Any], words_per_chunk: int = 3) -> str:
     """
     Converts sentence-level cues into dynamic 2-3 word karaoke chunks

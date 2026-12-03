@@ -365,6 +365,7 @@ class MotionEngine:
         width: int = VIDEO_WIDTH,
         height: int = VIDEO_HEIGHT,
         ai_video_clips: Optional[Dict[int, Path]] = None,
+        slide_durations: Optional[List[float]] = None,
     ) -> Dict[str, Any]:
         """
         Renders a continuous cinematic walkthrough video by chaining room motion clips
@@ -412,9 +413,14 @@ class MotionEngine:
             }
 
         # Calculate exact per-clip duration to match total_duration after (N - 1) xfades:
-        # total_duration = N * slide_duration - (N - 1) * trans_duration
-        slide_duration = (total_duration + (N - 1) * trans_duration) / N
-        logger.info(f"Walkthrough calculation ({archetype}): {N} slides, {slide_duration:.3f}s each, {trans_duration}s transition, mode={actual_framing} -> {total_duration:.2f}s total")
+        # total_duration = sum(per_slide_durations) - (N - 1) * trans_duration
+        if slide_durations and len(slide_durations) == N:
+            per_slide_durations = [max(trans_duration + 0.4, float(d)) for d in slide_durations]
+            slide_duration = sum(per_slide_durations) / N
+        else:
+            slide_duration = (total_duration + (N - 1) * trans_duration) / N
+            per_slide_durations = [slide_duration] * N
+        logger.info(f"Walkthrough calculation ({archetype}): {N} slides, avg {slide_duration:.3f}s each, {trans_duration}s transition, mode={actual_framing} -> {total_duration:.2f}s total")
 
         temp_dir = Path(tempfile.mkdtemp(prefix="estate_walkthrough_"))
         clip_paths: List[Path] = []
@@ -422,10 +428,11 @@ class MotionEngine:
         try:
             # 1. Render individual motion clips (or normalize AI-generated video clips)
             for idx, img_p in enumerate(image_paths):
+                clip_dur = per_slide_durations[idx]
                 clip_p = temp_dir / f"clip_{idx:02d}.mp4"
                 ai_clip = ai_video_clips.get(idx) if ai_video_clips else None
                 if ai_clip and Path(ai_clip).is_file() and self.normalize_ai_video_clip(
-                    Path(ai_clip), clip_p, duration=slide_duration, fps=fps, width=width, height=height
+                    Path(ai_clip), clip_p, duration=clip_dur, fps=fps, width=width, height=height
                 ):
                     clip_paths.append(clip_p)
                     continue
@@ -433,7 +440,7 @@ class MotionEngine:
                 self.create_motion_clip(
                     image_path=Path(img_p),
                     output_clip_path=clip_p,
-                    duration=slide_duration,
+                    duration=clip_dur,
                     profile=profile,
                     slide_index=idx,
                     fps=fps,
@@ -458,6 +465,7 @@ class MotionEngine:
                     trans_list=trans_list,
                     total_duration=total_duration,
                     fps=fps,
+                    per_slide_durations=per_slide_durations,
                 )
             else:
                 filter_parts: List[str] = []
@@ -465,7 +473,7 @@ class MotionEngine:
                 curr_offset = 0.0
 
                 for i in range(N - 1):
-                    curr_offset += slide_duration - trans_duration
+                    curr_offset += per_slide_durations[i] - trans_duration
                     next_v = f"[{i+1}:v]"
                     out_v = f"v_out{i+1}" if i < N - 2 else "final_v"
                     t_type = trans_list[i % len(trans_list)]
@@ -564,19 +572,21 @@ class MotionEngine:
         trans_list: List[str],
         total_duration: float,
         fps: int,
+        per_slide_durations: Optional[List[float]] = None,
     ) -> List[Dict[str, Any]]:
         """
         Stitches N motion clips two inputs at a time so FFmpeg decodes at most 2 streams
         concurrently, preventing container OOM kills on 8-10 photo listings.
         """
         n_clips = len(clip_paths)
+        durations = per_slide_durations if (per_slide_durations and len(per_slide_durations) == n_clips) else [slide_duration] * n_clips
         transition_markers: List[Dict[str, Any]] = []
         acc_path = clip_paths[0]
         curr_offset = 0.0
 
         logger.info(f"Pairwise stitching {n_clips} motion clips with bounded memory -> {out_path}...")
         for i in range(n_clips - 1):
-            curr_offset += slide_duration - trans_duration
+            curr_offset += durations[i] - trans_duration
             t_type = trans_list[i % len(trans_list)]
             is_last = i == (n_clips - 2)
             stage_out = out_path if is_last else (temp_dir / f"stage_{i:02d}.mp4")
@@ -635,6 +645,7 @@ def render_cinematic_walkthrough(
     height: int = VIDEO_HEIGHT,
     ffmpeg_exe: Optional[str] = None,
     ai_video_clips: Optional[Dict[int, Path]] = None,
+    slide_durations: Optional[List[float]] = None,
 ) -> Dict[str, Any]:
     """
     Convenience function to render a cinematic walkthrough video.
@@ -654,4 +665,5 @@ def render_cinematic_walkthrough(
         width=width,
         height=height,
         ai_video_clips=ai_video_clips,
+        slide_durations=slide_durations,
     )

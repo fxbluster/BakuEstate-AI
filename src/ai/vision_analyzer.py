@@ -37,6 +37,34 @@ VALID_RENOVATION_QUALITIES = {
     "standard",
 }
 
+ROOM_TOUR_ORDER: dict[str, int] = {
+    "exterior": 0,
+    "yard": 1,
+    "living_room": 2,
+    "kitchen": 3,
+    "bedroom": 4,
+    "hallway": 5,
+    "bathroom": 6,
+    "balcony": 7,
+    "commercial": 8,
+    "other": 9,
+    "floorplan": 10,
+}
+
+ROOM_MAX_SLIDES: dict[str, int] = {
+    "exterior": 2,
+    "yard": 2,
+    "living_room": 2,
+    "kitchen": 1,
+    "bedroom": 2,
+    "hallway": 1,
+    "bathroom": 1,
+    "balcony": 1,
+    "commercial": 2,
+    "other": 1,
+    "floorplan": 1,
+}
+
 
 @dataclass
 class PropertyVisualProfile:
@@ -48,6 +76,7 @@ class PropertyVisualProfile:
     view_and_lighting: str = ""           # e.g. panoramic sea/city view, floor-to-ceiling windows
     hook_sentence_az: str = ""            # 1-sentence punchy Azerbaijani marketing hook for video script
     standout_features: list[str] = field(default_factory=list)
+    photo_plan: list[dict[str, Any]] = field(default_factory=list)
     is_fallback: bool = False
 
     def to_dict(self) -> dict[str, Any]:
@@ -59,6 +88,7 @@ class PropertyVisualProfile:
             "view_and_lighting": self.view_and_lighting,
             "hook_sentence_az": self.hook_sentence_az,
             "standout_features": list(self.standout_features),
+            "photo_plan": list(self.photo_plan),
             "is_fallback": self.is_fallback,
         }
 
@@ -78,6 +108,13 @@ class PropertyVisualProfile:
         else:
             standout_features = []
 
+        raw_plan = d.get("photo_plan")
+        photo_plan: list[dict[str, Any]] = []
+        if isinstance(raw_plan, list):
+            for entry in raw_plan:
+                if isinstance(entry, dict) and entry.get("path"):
+                    photo_plan.append(dict(entry))
+
         return cls(
             renovation_quality=renovation_raw,
             floor_and_ceiling=str(d.get("floor_and_ceiling") or "").strip(),
@@ -85,6 +122,7 @@ class PropertyVisualProfile:
             view_and_lighting=str(d.get("view_and_lighting") or "").strip(),
             hook_sentence_az=str(d.get("hook_sentence_az") or "").strip(),
             standout_features=standout_features,
+            photo_plan=photo_plan,
             is_fallback=bool(d.get("is_fallback", False)),
         )
 
@@ -162,6 +200,186 @@ def _clean_and_parse_json(content: str) -> dict[str, Any]:
     return json.loads(stripped)
 
 
+def _compute_dhash(image_path: Path, hash_size: int = 8) -> int | None:
+    """Computes a 64-bit difference hash (dHash) for fast near-duplicate detection."""
+    try:
+        with Image.open(image_path) as img:
+            gray = img.convert("L").resize((hash_size + 1, hash_size), Image.Resampling.BILINEAR)
+            pixels = gray.tobytes()
+        bits = 0
+        width = hash_size + 1
+        for row in range(hash_size):
+            offset = row * width
+            for col in range(hash_size):
+                bits = (bits << 1) | (1 if pixels[offset + col] > pixels[offset + col + 1] else 0)
+        return bits
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def deduplicate_similar_photos(
+    image_paths: Sequence[Path | str],
+    max_photos: int = 8,
+    hash_threshold: int = 6,
+) -> list[Path]:
+    """Filters out near-duplicate photos using perceptual dHash, preserving order.
+
+    Falls back gracefully to original paths if PIL cannot decode an image.
+    """
+    if not image_paths:
+        return []
+
+    kept: list[Path] = []
+    kept_hashes: list[int] = []
+    seen_resolved: set[str] = set()
+
+    for raw in image_paths:
+        p = Path(raw)
+        resolved = str(p)
+        if resolved in seen_resolved:
+            continue
+        seen_resolved.add(resolved)
+
+        h = _compute_dhash(p) if p.is_file() else None
+        if h is not None and any((h ^ prev).bit_count() <= hash_threshold for prev in kept_hashes):
+            continue
+
+        kept.append(p)
+        if h is not None:
+            kept_hashes.append(h)
+
+        if len(kept) >= max_photos:
+            break
+
+    return kept or [Path(image_paths[0])]
+
+
+def _build_ordered_photo_plan(
+    candidate_paths: Sequence[Path],
+    raw_photos_meta: Any,
+    max_slides: int = 8,
+) -> list[dict[str, Any]]:
+    """Filters duplicates, caps repetitive room types, and orders photos as an architectural tour."""
+    if not candidate_paths:
+        return []
+
+    meta_by_idx: dict[int, dict[str, Any]] = {}
+    if isinstance(raw_photos_meta, list):
+        for item in raw_photos_meta:
+            if not isinstance(item, dict):
+                continue
+            try:
+                idx = int(item.get("index", -1))
+            except (TypeError, ValueError):
+                continue
+            if 0 <= idx < len(candidate_paths) and idx not in meta_by_idx:
+                meta_by_idx[idx] = item
+
+    if not meta_by_idx:
+        return []
+
+    entries: list[dict[str, Any]] = []
+    for idx, path in enumerate(candidate_paths):
+        meta = meta_by_idx.get(idx, {})
+        if bool(meta.get("is_duplicate", False)):
+            continue
+        room_raw = str(meta.get("room_type") or "other").strip().lower()
+        room_type = room_raw if room_raw in ROOM_TOUR_ORDER else "other"
+        try:
+            quality = max(1, min(10, int(meta.get("quality_score", 6))))
+        except (TypeError, ValueError):
+            quality = 6
+        caption_az = str(meta.get("caption_az") or "").strip()
+        entries.append({
+            "path": str(path),
+            "orig_index": idx,
+            "room_type": room_type,
+            "quality_score": quality,
+            "caption_az": caption_az,
+        })
+
+    if not entries:
+        # Guard: never return empty if candidate_paths exist
+        entries = [{
+            "path": str(candidate_paths[0]),
+            "orig_index": 0,
+            "room_type": "other",
+            "quality_score": 6,
+            "caption_az": "",
+        }]
+
+    # Sort by architectural tour order, then highest quality, then original index
+    entries.sort(key=lambda e: (ROOM_TOUR_ORDER.get(e["room_type"], 9), -e["quality_score"], e["orig_index"]))
+
+    # Cap per-room repetitions so we never show 3 bathrooms/hallways back-to-back
+    room_counts: dict[str, int] = {}
+    selected: list[dict[str, Any]] = []
+    for e in entries:
+        rt = e["room_type"]
+        cap = ROOM_MAX_SLIDES.get(rt, 1)
+        if room_counts.get(rt, 0) >= cap:
+            continue
+        room_counts[rt] = room_counts.get(rt, 0) + 1
+        selected.append(e)
+        if len(selected) >= max_slides:
+            break
+
+    # If strict caps left fewer than 3 slides while more non-duplicates exist, top up
+    if len(selected) < min(3, len(entries)):
+        selected_paths = {s["path"] for s in selected}
+        for e in entries:
+            if e["path"] not in selected_paths:
+                selected.append(e)
+                selected_paths.add(e["path"])
+                if len(selected) >= min(max_slides, len(entries)):
+                    break
+
+    return selected
+
+
+def order_photos_from_visual_profile(
+    image_paths: Sequence[Path | str],
+    visual_profile: PropertyVisualProfile | dict[str, Any] | None,
+    max_slides: int = 8,
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Resolves tour-ordered, deduplicated photo paths and their captions from visual_profile."""
+    if not image_paths:
+        return [], []
+
+    raw_strs = [str(p) for p in image_paths]
+    by_name = {Path(p).name: p for p in raw_strs}
+    raw_set = set(raw_strs)
+
+    plan: list[dict[str, Any]] = []
+    if isinstance(visual_profile, PropertyVisualProfile):
+        plan = list(visual_profile.photo_plan or [])
+    elif isinstance(visual_profile, dict):
+        plan = list(visual_profile.get("photo_plan") or [])
+
+    ordered_paths: list[str] = []
+    ordered_plan: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    for entry in plan:
+        if not isinstance(entry, dict):
+            continue
+        p_str = str(entry.get("path") or "")
+        resolved = p_str if p_str in raw_set else by_name.get(Path(p_str).name)
+        if not resolved or resolved in seen:
+            continue
+        seen.add(resolved)
+        ordered_paths.append(resolved)
+        ordered_plan.append({**entry, "path": resolved})
+        if len(ordered_paths) >= max_slides:
+            break
+
+    if ordered_paths:
+        return ordered_paths, ordered_plan
+
+    deduped = deduplicate_similar_photos(image_paths, max_photos=max_slides)
+    return [str(p) for p in deduped], []
+
+
 def analyze_listing_photos(
     image_paths: Sequence[Path | str],
     api_key: str | None = None,
@@ -169,6 +387,9 @@ def analyze_listing_photos(
 ) -> PropertyVisualProfile:
     """Analyzes listing photos via Google Gemini Vision API.
 
+    Performs local perceptual deduplication first, then asks Gemini Vision to
+    classify each photo by room type, flag remaining duplicates, write a factual
+    1-sentence Azerbaijani caption per photo, and order them as a real-estate tour.
     Circuit Breaker: On timeout, 4xx, 5xx, or network exception, catches gracefully,
     logs a warning, and returns PropertyVisualProfile(is_fallback=True).
     """
@@ -177,17 +398,17 @@ def analyze_listing_photos(
         logger.warning("GEMINI_API_KEY is not configured; returning fallback PropertyVisualProfile.")
         return PropertyVisualProfile(is_fallback=True)
 
-    selected_paths = select_key_photos(image_paths)
+    selected_paths = deduplicate_similar_photos(image_paths, max_photos=10)
     if not selected_paths:
         logger.warning("No image paths provided for vision analysis; returning fallback PropertyVisualProfile.")
         return PropertyVisualProfile(is_fallback=True)
 
     # Encode selected local photos
-    encoded_images: list[str] = []
+    encoded_images: list[tuple[Path, str]] = []
     for p in selected_paths:
         b64 = encode_image_to_base64_jpeg(p)
         if b64:
-            encoded_images.append(b64)
+            encoded_images.append((p, b64))
 
     if not encoded_images:
         logger.warning("None of the selected images could be encoded; returning fallback PropertyVisualProfile.")
@@ -195,23 +416,35 @@ def analyze_listing_photos(
 
     prompt_text = (
         "Sən Bakı əmlak bazarında çalışan peşəkar daşınmaz əmlak eksperti və Reels video kopirayterisən.\n"
-        "Əlavə edilmiş əmlak fotolarını diqqətlə analiz et və YALNIZ aşağıdakı sxemdə etibarlı JSON obyekti qaytar:\n"
+        f"Sənə 0-dan {len(encoded_images) - 1}-ə qədər nömrələnmiş {len(encoded_images)} əmlak fotosu göndərilib.\n"
+        "Fotoları diqqətlə analiz et və YALNIZ aşağıdakı sxemdə etibarlı JSON obyekti qaytar:\n"
         "{\n"
         '  "renovation_quality": "euro" | "modern_luxury" | "scandinavian" | "classic" | "needs_repair" | "standard",\n'
         '  "floor_and_ceiling": "döşəmə və tavan detalları (məs: təbii palıd parket, spot işıqlı dartma tavan)",\n'
         '  "kitchen_appliances": "mətbəx mebeli və texnikası (məs: quraşdırılmış Bosch texnika, mərmər tezgah)",\n'
         '  "view_and_lighting": "mənzərə və təbii işıqlandırma (məs: panoramik şəhər mənzərəsi, vitraj pəncərələr)",\n'
         '  "hook_sentence_az": "Azərbaycan dilində təbii, inandırıcı və cəlbedici 1 cümləlik video açılış cümləsi (klischesiz)",\n'
-        '  "standout_features": ["fotolarda real görünən 3–5 əsas üstünlük"]\n'
+        '  "standout_features": ["fotolarda real görünən 3–5 əsas üstünlük"],\n'
+        '  "photos": [\n'
+        "    {\n"
+        '      "index": 0,\n'
+        '      "room_type": "exterior" | "yard" | "living_room" | "kitchen" | "bedroom" | "hallway" | "bathroom" | "balcony" | "commercial" | "floorplan" | "other",\n'
+        '      "is_duplicate": false,\n'
+        '      "quality_score": 8,\n'
+        '      "caption_az": "Bu konkret şəkildə real görünən detal haqqında 1 qısa, təbii Azərbaycan cümləsi"\n'
+        "    }\n"
+        "  ]\n"
         "}\n"
         "QAYDALAR:\n"
-        "- Fotolarda görünməyən heç bir detalı (kupça, mərtəbə, dəniz mənzərəsi və s.) uydurma.\n"
-        "- Bütün mətn sahələrini təbii, səlis Azərbaycan dilində yaz.\n"
+        "- Hər foto üçün `photos` siyahısında uyğun `index` daxil et.\n"
+        "- Eyni otağın və ya bucağın demək olar ki eyni təkrarıdırsa `is_duplicate: true` qeyd et.\n"
+        "- `caption_az` yalnız həmin fotoda görünəni təsvir etsin (başqa otaqdan və ya kupçadan bəhs etmə).\n"
+        "- Fotolarda görünməyən heç bir detalı uydurma.\n"
         "- Yalnız düzgün JSON qaytar."
     )
 
     parts: list[dict[str, Any]] = [{"text": prompt_text}]
-    for b64 in encoded_images:
+    for _, b64 in encoded_images:
         parts.append({
             "inline_data": {
                 "mime_type": "image/jpeg",
@@ -271,6 +504,11 @@ def analyze_listing_photos(
         parsed_dict = _clean_and_parse_json(message_content)
 
         profile = PropertyVisualProfile.from_dict(parsed_dict)
+        candidate_list = [p for p, _ in encoded_images]
+        profile.photo_plan = _build_ordered_photo_plan(
+            candidate_list,
+            parsed_dict.get("photos") if isinstance(parsed_dict, dict) else None,
+        )
         profile.is_fallback = False
         return profile
 
