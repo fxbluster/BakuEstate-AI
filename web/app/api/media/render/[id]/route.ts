@@ -31,7 +31,7 @@ export async function GET(
   const { data: render, error: renderErr } = await supabaseAdmin
     .from("render_versions")
     .select(
-      "id, listing_id, storage_provider, storage_object_path, video_cdn_url, storage_pruned_at"
+      "id, listing_id, storage_provider, storage_object_path, video_cdn_url, ab_metadata, storage_pruned_at"
     )
     .eq("id", renderId)
     .maybeSingle();
@@ -67,7 +67,29 @@ export async function GET(
     );
   }
 
-  const playableUrl = await resolvePlayableRenderUrl(render, {
+  const reqUrl = new URL(request.url);
+  const kind = reqUrl.searchParams.get("kind");
+  const abMeta =
+    render.ab_metadata && typeof render.ab_metadata === "object"
+      ? (render.ab_metadata as Record<string, unknown>)
+      : null;
+
+  const targetRender =
+    kind === "cover" && abMeta
+      ? {
+          storage_provider: render.storage_provider ?? "r2",
+          storage_object_path:
+            typeof abMeta.cover_object_path === "string"
+              ? abMeta.cover_object_path
+              : null,
+          video_cdn_url:
+            typeof abMeta.cover_cdn_url === "string"
+              ? abMeta.cover_cdn_url
+              : null,
+        }
+      : render;
+
+  const playableUrl = await resolvePlayableRenderUrl(targetRender, {
     expiresInSeconds: 3600,
   });
 

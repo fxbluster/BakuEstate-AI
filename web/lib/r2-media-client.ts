@@ -50,3 +50,38 @@ export function resolveClientVideoSrc(
 
   return rawUrl;
 }
+
+export function resolveClientCoverSrc(
+  render:
+    | (ClientRenderMediaLike & { ab_metadata?: Record<string, unknown> | null })
+    | null
+    | undefined
+): string | null {
+  if (!render || render.storage_pruned_at) {
+    return null;
+  }
+  const abMeta =
+    render.ab_metadata && typeof render.ab_metadata === "object"
+      ? render.ab_metadata
+      : null;
+  if (!abMeta) return null;
+
+  const coverObj =
+    typeof abMeta.cover_object_path === "string"
+      ? abMeta.cover_object_path.trim()
+      : "";
+  const coverCdn =
+    typeof abMeta.cover_cdn_url === "string" ? abMeta.cover_cdn_url.trim() : "";
+  if (!coverObj && !coverCdn) return null;
+
+  if (
+    coverCdn.includes("X-Amz-Signature=") ||
+    coverCdn.includes("supabase.co/storage/v1/object/public/")
+  ) {
+    return coverCdn;
+  }
+  if (render.id) {
+    return `/api/media/render/${render.id}?kind=cover`;
+  }
+  return coverCdn || null;
+}

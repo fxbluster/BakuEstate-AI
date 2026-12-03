@@ -1266,6 +1266,16 @@ class BakuEstatePipeline:
             )
             resolved_video_str = str(output_video_path.resolve())
 
+            # 3b. Generate Instagram Reels Cover (1080x1920 bold yellow text)
+            cover_path: Optional[Path] = None
+            try:
+                from src.media.glass_badge import create_instagram_cover
+                hero_src = ordered_photos[0] if ordered_photos else downloaded_photos[0]
+                cover_candidate = OUTPUT_DIR / f"cover_{bina_id}_v{resolved_version_num}.png"
+                cover_path = create_instagram_cover(working_listing, hero_src, cover_candidate)
+            except Exception as _cov_exc:
+                logger.warning("Instagram cover generation skipped: %s", _cov_exc)
+
             # Record video in local SQLite when running local fallback (or if listing exists in SQLite)
             listing_row_id = 0
             if not self.use_cloud_backend:
@@ -1318,20 +1328,39 @@ class BakuEstatePipeline:
                 # Phase boundary 7: Right after cloud upload (delete partial R2 object if cancelled mid-upload!)
                 _check_cancelled("after_storage_upload")
 
+                cover_object_path: Optional[str] = None
+                cover_cdn_url: Optional[str] = None
+                if cover_path and Path(cover_path).is_file():
+                    r2_client = getattr(self.supabase_repo, "r2_storage", None)
+                    if r2_client and r2_client.is_configured():
+                        try:
+                            if agency_uuid and listing_uuid:
+                                cov_key = f"covers/{agency_uuid}/{listing_uuid}/v{resolved_version_num}.png"
+                            else:
+                                cov_key = f"covers/{bina_id}/v{resolved_version_num}.png"
+                            cov_res = r2_client.upload_video(cover_path, cov_key, content_type="image/png")
+                            cover_object_path = cov_res.object_path
+                            cover_cdn_url = cov_res.cdn_url
+                        except Exception as _cov_up_exc:
+                            logger.warning("Instagram cover R2 upload skipped: %s", _cov_up_exc)
+
                 if render_version_id:
-                    _vp_meta: dict = {}
+                    _ab_meta: dict = {}
                     if visual_profile is not None and not getattr(visual_profile, "is_fallback", True):
                         try:
-                            _vp_meta = visual_profile.to_dict()
+                            _ab_meta["visual_profile"] = visual_profile.to_dict()
                         except Exception:
                             pass
+                    if cover_object_path or cover_cdn_url:
+                        _ab_meta["cover_object_path"] = cover_object_path
+                        _ab_meta["cover_cdn_url"] = cover_cdn_url
                     rv_patch: Dict[str, Any] = {
                         "script_text": script_text,
                         "local_video_path": resolved_video_str,
                         "storage_object_path": storage_object_path,
                         "video_cdn_url": video_cdn_url,
                         "duration_seconds": duration,
-                        **({"ab_metadata": {"visual_profile": _vp_meta}} if _vp_meta else {}),
+                        **({"ab_metadata": _ab_meta} if _ab_meta else {}),
                     }
                     if upload_storage_provider is not None:
                         rv_patch["storage_provider"] = upload_storage_provider

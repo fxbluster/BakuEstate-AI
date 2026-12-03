@@ -1027,6 +1027,19 @@ export async function POST(
         }),
       }).catch(() => undefined);
 
+      const { sendTelegramCoverPhoto } = await import("@/lib/telegram-cover");
+      await sendTelegramCoverPhoto({
+        botToken,
+        chatId,
+        abMetadata:
+          renderVersion?.ab_metadata &&
+          typeof renderVersion.ab_metadata === "object"
+            ? (renderVersion.ab_metadata as Record<string, unknown>)
+            : null,
+        storageProvider: renderVersion?.storage_provider,
+        binaId: String(listing.bina_id || binaIdParam),
+      });
+
       return NextResponse.json({
         ok: true,
         reason: "PASSED",

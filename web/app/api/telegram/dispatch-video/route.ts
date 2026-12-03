@@ -383,6 +383,19 @@ export async function POST(request: Request) {
           text: publicCaption,
         }),
       });
+
+      const { sendTelegramCoverPhoto } = await import("@/lib/telegram-cover");
+      await sendTelegramCoverPhoto({
+        botToken,
+        chatId: targetChatId,
+        abMetadata:
+          renderVersion.ab_metadata &&
+          typeof renderVersion.ab_metadata === "object"
+            ? (renderVersion.ab_metadata as Record<string, unknown>)
+            : null,
+        storageProvider: renderVersion.storage_provider,
+        binaId: String(binaId || displayRef),
+      });
     } catch (tgErr: unknown) {
       console.warn(
         "[TELEGRAM DISPATCH] Direct URL delivery failed, falling back to queue:",
