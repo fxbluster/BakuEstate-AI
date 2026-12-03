@@ -464,10 +464,10 @@ describe("Phase 3 Stage Cleanup, Canonical Niche UI & Lead Matches", () => {
     expect(resolveTargetAccount(luxury).niche).toBe("LUXURY");
 
     expect(resolveListingNiche(viral)).toEqual({
-      niche: "TIKTOK",
-      handle: "@baku_emlak_ai",
+      niche: "GENERAL",
+      handle: "@bakuestate.official",
     });
-    expect(resolveTargetAccount(viral).niche).toBe("TIKTOK");
+    expect(resolveTargetAccount(viral).niche).toBe("GENERAL");
   });
 
   it("LeadsClient renders lead_listing_matches recommendations, supports pitching and dismissing", async () => {

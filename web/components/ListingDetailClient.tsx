@@ -122,11 +122,6 @@ const TARGET_ACCOUNTS: Array<{
     niche: "AFFORDABLE",
     label: "🏠 @baku.serfeli.evler (Sərfəli)",
   },
-  {
-    handle: "@baku_emlak_ai",
-    niche: "TIKTOK",
-    label: "🔥 @baku_emlak_ai (TikTok / Viral)",
-  },
 ];
 
 const MIN_STUDIO_PHOTOS = 4;
@@ -176,8 +171,6 @@ function inferNicheFromListing(listing: Listing): {
     return { niche: "LUXURY", handle: "@bakuestate.premium" };
   if (canonical === "AFFORDABLE")
     return { niche: "AFFORDABLE", handle: "@baku.serfeli.evler" };
-  if (canonical === "TIKTOK")
-    return { niche: "TIKTOK", handle: "@baku_emlak_ai" };
   if (canonical === "GENERAL")
     return { niche: "GENERAL", handle: "@bakuestate.official" };
 

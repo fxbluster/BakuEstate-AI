@@ -29,7 +29,6 @@ const CHANNEL_SLOTS: Array<{
   { niche: "LUXURY", label: "Lüks", defaultHandle: "@bakuestate.premium" },
   { niche: "AFFORDABLE", label: "Sərfəli", defaultHandle: "@baku.serfeli.evler" },
   { niche: "GENERAL", label: "Ümumi", defaultHandle: "@bakuestate.official" },
-  { niche: "TIKTOK", label: "TikTok / Viral", defaultHandle: "@baku_emlak_ai" },
 ];
 
 interface SettingsClientProps {

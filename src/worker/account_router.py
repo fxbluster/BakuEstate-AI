@@ -204,20 +204,7 @@ def route_listing_to_channel(
         val = str(accounts_map.get(niche) or "").strip()
         return val or default_handle
 
-    # Priority 1 (Viral Trigger)
-    is_urgent = _is_urgent(listing)
-    drop_pct = _extract_price_drop_pct(listing)
-    if is_urgent or drop_pct >= float(rules["viral_drop_pct"]):
-        return {
-            "target_account_handle": _acct(CHANNEL_TIKTOK, ACCOUNT_TIKTOK),
-            "channel_niche": CHANNEL_TIKTOK,
-            "voice_engine": "elevenlabs",
-            "voice_id": ELEVENLABS_VOICE_AYAN,
-            "voice_speed": 1.15,
-            "music_track": "viral_bass.mp3",
-        }
-
-    # Priority 2 (Dominant Archetypes: Geographic Districts & Canonical Price Thresholds)
+    # Dominant Archetypes: Geographic Districts & Canonical Price Thresholds
     price = _extract_numeric_price(listing)
     is_elite = _is_elite_central_district(listing, elite_districts)
     is_suburban = _is_suburban_district(listing, suburban_districts)

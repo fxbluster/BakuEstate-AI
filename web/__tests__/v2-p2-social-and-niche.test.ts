@@ -82,23 +82,23 @@ describe("v2 Phase 3 Task 5: Canonical Niche Router (<= 120,000 AZN rule)", () =
     expect(r260.niche).toBe("LUXURY");
     expect(r260.account).toBe("@bakuestate.premium");
 
-    // 12% price drop -> TIKTOK overrides price/district
+    // 12% price drop -> follows district/price (Səbail 260k -> LUXURY)
     const rDrop = resolveCanonicalListingNiche({
       price_azn_normalized: 260_000,
       location: "Bakı, Səbail r.",
       price_drop_pct: 12,
     });
-    expect(rDrop.niche).toBe("TIKTOK");
-    expect(rDrop.account).toBe("@baku_emlak_ai");
+    expect(rDrop.niche).toBe("LUXURY");
+    expect(rDrop.account).toBe("@bakuestate.premium");
 
-    // Urgent flag -> TIKTOK
+    // Urgent flag -> follows district/price (Xətai 180k -> GENERAL)
     const rUrgent = resolveCanonicalListingNiche({
       price_azn_normalized: 180_000,
       location: "Bakı, Xətai r.",
       is_urgent: true,
     });
-    expect(rUrgent.niche).toBe("TIKTOK");
-    expect(rUrgent.account).toBe("@baku_emlak_ai");
+    expect(rUrgent.niche).toBe("GENERAL");
+    expect(rUrgent.account).toBe("@bakuestate.official");
   });
 
   it("applies elite/suburban district rules and dynamic agency_settings.niche_rules_json overrides", () => {

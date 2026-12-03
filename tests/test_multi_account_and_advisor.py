@@ -86,7 +86,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         - Priority 3 (Default Balanced):
             * standard properties -> GENERAL (@bakuestate.official, elevenlabs Arif, voice_speed=1.0)
         """
-        # Priority 1A: is_urgent overrides high luxury price (e.g. 450,000 AZN in Ağ Şəhər)
+        # Urgent / price-drop listings now route by price/district across the 3 active channels
         urgent_luxury_listing = {
             "price": 450000,
             "currency": "AZN",
@@ -94,37 +94,35 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
             "location": "Ağ Şəhər",
         }
         res_urgent = route_listing_to_channel(urgent_luxury_listing)
-        self.assertEqual(res_urgent["channel_niche"], CHANNEL_TIKTOK)
-        self.assertEqual(res_urgent["target_account_handle"], ACCOUNT_TIKTOK)
+        self.assertEqual(res_urgent["channel_niche"], CHANNEL_LUXURY)
+        self.assertEqual(res_urgent["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_urgent["voice_engine"], "elevenlabs")
-        self.assertEqual(res_urgent["voice_id"], ELEVENLABS_VOICE_BANU)
-        self.assertEqual(res_urgent["voice_speed"], 1.15)
-        self.assertEqual(res_urgent["music_track"], "viral_bass.mp3")
+        self.assertEqual(res_urgent["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
+        self.assertEqual(res_urgent["voice_speed"], 1.0)
 
-        # Priority 1B: price_drop_pct >= 10.0 overrides luxury price
+        # Price drop >= 10.0 on 380k listing -> LUXURY
         drop_listing = {
             "price": 380000,
             "price_drop_pct": 12.5,
             "is_urgent": False,
         }
         res_drop = route_listing_to_channel(drop_listing)
-        self.assertEqual(res_drop["channel_niche"], CHANNEL_TIKTOK)
-        self.assertEqual(res_drop["target_account_handle"], ACCOUNT_TIKTOK)
+        self.assertEqual(res_drop["channel_niche"], CHANNEL_LUXURY)
+        self.assertEqual(res_drop["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_drop["voice_engine"], "elevenlabs")
-        self.assertEqual(res_drop["voice_id"], ELEVENLABS_VOICE_BANU)
-        self.assertEqual(res_drop["voice_speed"], 1.15)
-        self.assertEqual(res_drop["music_track"], "viral_bass.mp3")
+        self.assertEqual(res_drop["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
+        self.assertEqual(res_drop["voice_speed"], 1.0)
 
-        # Priority 1C: nested price_drop_info with drop_pct >= 10.0
+        # Nested price_drop_info on 290k listing -> LUXURY
         drop_info_listing = {
             "price": 290000,
             "price_drop_info": {"drop_pct": 10.0},
         }
         res_drop_info = route_listing_to_channel(drop_info_listing)
-        self.assertEqual(res_drop_info["channel_niche"], CHANNEL_TIKTOK)
-        self.assertEqual(res_drop_info["target_account_handle"], ACCOUNT_TIKTOK)
+        self.assertEqual(res_drop_info["channel_niche"], CHANNEL_LUXURY)
+        self.assertEqual(res_drop_info["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_drop_info["voice_engine"], "elevenlabs")
-        self.assertEqual(res_drop_info["voice_speed"], 1.15)
+        self.assertEqual(res_drop_info["voice_speed"], 1.0)
 
         # Priority 2A: Price Dominance >= 250k AZN -> LUXURY
         luxury_listing_1 = {
@@ -200,7 +198,6 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
             CHANNEL_LUXURY: {"price": 400000, "location": "Nəsimi"},
             CHANNEL_AFFORDABLE: {"price": 90000, "location": "Xırdalan"},
             CHANNEL_GENERAL: {"price": 180000, "location": "Yasamal"},
-            CHANNEL_TIKTOK: {"price": 200000, "is_urgent": True},
         }
 
         for niche, listing in sample_listings.items():
@@ -244,7 +241,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         - Suburban Districts (Xırdalan, Masazır, Hövsan, Zabrat, Suraxanı, Binəqədi, Sabunçu) -> AFFORDABLE
         - Neutral district uses price thresholds (<= 120k AFFORDABLE, >= 250k LUXURY, else GENERAL)
         """
-        # A. Priority 1 (Viral Dynamics) overrides Elite district
+        # A. Urgent in Elite district stays LUXURY; price drop in Suburban stays AFFORDABLE
         urgent_in_elite = {
             "price": 850000,
             "location": "Ağ Şəhər",
@@ -252,8 +249,8 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
             "is_urgent": True,
         }
         res_viral_elite = route_listing_to_channel(urgent_in_elite)
-        self.assertEqual(res_viral_elite["channel_niche"], CHANNEL_TIKTOK)
-        self.assertEqual(res_viral_elite["target_account_handle"], ACCOUNT_TIKTOK)
+        self.assertEqual(res_viral_elite["channel_niche"], CHANNEL_LUXURY)
+        self.assertEqual(res_viral_elite["target_account_handle"], ACCOUNT_LUXURY)
 
         drop_in_suburban = {
             "price": 85000,
@@ -261,7 +258,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
             "price_drop_pct": 15.0,
         }
         res_viral_suburban = route_listing_to_channel(drop_in_suburban)
-        self.assertEqual(res_viral_suburban["channel_niche"], CHANNEL_TIKTOK)
+        self.assertEqual(res_viral_suburban["channel_niche"], CHANNEL_AFFORDABLE)
 
         # B. Elite Central Districts -> LUXURY (even with moderate price)
         elite_districts = [
@@ -348,10 +345,10 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         - Edge-TTS fallback correctly converts float voice_speed to percentage string (e.g. 1.15 -> '+15%')
         """
         # A. Router numeric voice_speed check
-        res_tiktok = route_listing_to_channel({"is_urgent": True})
-        self.assertIn("voice_speed", res_tiktok)
-        self.assertIsInstance(res_tiktok["voice_speed"], (float, int))
-        self.assertEqual(res_tiktok["voice_speed"], 1.15)
+        res_urgent = route_listing_to_channel({"is_urgent": True})
+        self.assertIn("voice_speed", res_urgent)
+        self.assertIsInstance(res_urgent["voice_speed"], (float, int))
+        self.assertEqual(res_urgent["voice_speed"], 1.0)
 
         for niche_listing in [
             {"price": 400000, "location": "Nəsimi"},

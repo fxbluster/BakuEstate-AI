@@ -341,14 +341,13 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
             ELEVENLABS_VOICE_AYAN,
         )
 
-        # 1. TIKTOK niche (urgent or price drop >= 10%) -> Ayan
-        res_tiktok = route_listing_to_channel({"price": 500_000, "is_urgent": True})
-        self.assertEqual(res_tiktok["channel_niche"], CHANNEL_TIKTOK)
-        self.assertEqual(res_tiktok["voice_engine"], "elevenlabs")
-        self.assertEqual(res_tiktok["voice_id"], "DZaip8UahF0Qri1FxU8M")
-        self.assertEqual(res_tiktok["voice_id"], ELEVENLABS_VOICE_AYAN)
-        self.assertEqual(res_tiktok["voice_speed"], 1.15)
-        self.assertIsInstance(res_tiktok["voice_speed"], float)
+        # 1. Urgent luxury listing -> LUXURY (Premium) since 4th TIKTOK account was removed
+        res_urgent_lux = route_listing_to_channel({"price": 500_000, "is_urgent": True})
+        self.assertEqual(res_urgent_lux["channel_niche"], CHANNEL_LUXURY)
+        self.assertEqual(res_urgent_lux["voice_engine"], "elevenlabs")
+        self.assertEqual(res_urgent_lux["voice_id"], ELEVENLABS_VOICE_PREMIUM)
+        self.assertEqual(res_urgent_lux["voice_speed"], 1.0)
+        self.assertIsInstance(res_urgent_lux["voice_speed"], float)
 
         # 2. LUXURY niche -> Premium
         res_lux = route_listing_to_channel({"price": 300_000})
@@ -429,14 +428,14 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(res_gen_price["channel_niche"], CHANNEL_GENERAL)
         self.assertEqual(res_gen_price["voice_id"], "8A0lsaAyqqdOEdqG2HVj")
 
-        # Priority 1: urgent overrides elite central district -> TIKTOK (Ayan)
+        # Urgent in elite central district stays in LUXURY (Premium)
         res_urgent_elite = route_listing_to_channel({
             "price": 400000,
             "location": "Ağ Şəhər",
             "is_urgent": True,
         })
-        self.assertEqual(res_urgent_elite["channel_niche"], CHANNEL_TIKTOK)
-        self.assertEqual(res_urgent_elite["voice_id"], "DZaip8UahF0Qri1FxU8M")
+        self.assertEqual(res_urgent_elite["channel_niche"], CHANNEL_LUXURY)
+        self.assertEqual(res_urgent_elite["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
 
     def test_voice_resolution_and_purged_foreign_voice(self):
         """Asserts voice resolution for Arif and Ayan, and verifies EXAVITQu4vr4xnSDxMaL is completely absent."""

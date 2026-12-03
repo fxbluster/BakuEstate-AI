@@ -229,29 +229,18 @@ export function resolveCanonicalListingNiche(
   const safeListing: NicheRoutableListing = listing && typeof listing === "object" ? listing : {};
   const effectiveRules = normalizeRules(rules);
 
-  const isUrgent = isListingUrgent(safeListing);
-  const dropPct = extractPriceDropPct(safeListing);
-
-  if (isUrgent || dropPct >= effectiveRules.viral_drop_pct) {
-    return buildResult("TIKTOK");
-  }
-
   const hasExplicitRules = Boolean(rules && typeof rules === "object");
 
   if (!hasExplicitRules) {
-    if (isValidChannelNiche(safeListing.canonical_niche)) {
+    if (isValidChannelNiche(safeListing.canonical_niche) && safeListing.canonical_niche !== "TIKTOK") {
       return buildResult(safeListing.canonical_niche);
     }
-    if (isValidChannelNiche(safeListing.publication?.channel_niche)) {
+    if (
+      isValidChannelNiche(safeListing.publication?.channel_niche) &&
+      safeListing.publication?.channel_niche !== "TIKTOK"
+    ) {
       return buildResult(safeListing.publication.channel_niche);
     }
-  } else if (
-    safeListing.canonical_niche === "TIKTOK" &&
-    safeListing.price_drop_pct === undefined &&
-    safeListing.price_drop_info === undefined &&
-    safeListing.is_urgent === undefined
-  ) {
-    return buildResult("TIKTOK");
   }
 
   const price = extractPriceAzn(safeListing);

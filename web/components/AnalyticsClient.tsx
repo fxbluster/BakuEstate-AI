@@ -203,14 +203,6 @@ const NICHE_TABS: NicheTabItem[] = [
     activeClass:
       "bg-sky-500/25 text-sky-300 border-sky-500/60 shadow-sm shadow-sky-500/10",
   },
-  {
-    id: "TIKTOK",
-    label: "🔥 @baku_emlak_ai",
-    handle: "@baku_emlak_ai",
-    badgeClass: "text-rose-300 border-rose-500/30 bg-rose-950/20",
-    activeClass:
-      "bg-rose-500/25 text-rose-300 border-rose-500/60 shadow-sm shadow-rose-500/10",
-  },
 ];
 
 const WINDOW_DAY_OPTIONS = [7, 30, 90] as const;

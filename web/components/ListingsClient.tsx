@@ -1033,10 +1033,6 @@ export function ListingsClient({
                     "@bakuestate.official"}{" "}
                   ({nicheCounts.general})
                 </option>
-                <option value="TIKTOK">
-                  {channelProfiles?.TIKTOK?.handle?.trim() || "@baku_emlak_ai"}{" "}
-                  ({nicheCounts.tiktok})
-                </option>
               </select>
 
               <select
