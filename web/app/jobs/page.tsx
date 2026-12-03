@@ -105,6 +105,47 @@ export default async function JobsPage({
     return `/jobs?${qs.toString()}`;
   }
 
+  const paginationFooter =
+    totalCount > pageSize ? (
+      <div className="exec-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+        <span className="text-slate-400">
+          İş Növbəsi — Səhifə{" "}
+          <strong className="text-slate-100">{page}</strong> / {totalPages} •
+          Cəmi <strong className="text-slate-100">{totalCount}</strong> iş
+        </span>
+        <div className="flex items-center gap-2">
+          {page > 1 ? (
+            <Link
+              href={buildPageHref(page - 1)}
+              className="exec-btn-secondary py-1.5 px-3 text-xs"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>Əvvəlki</span>
+            </Link>
+          ) : (
+            <span className="exec-btn-secondary py-1.5 px-3 text-xs opacity-40 pointer-events-none">
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>Əvvəlki</span>
+            </span>
+          )}
+          {hasNextPage ? (
+            <Link
+              href={buildPageHref(page + 1)}
+              className="exec-btn-secondary py-1.5 px-3 text-xs"
+            >
+              <span>Növbəti</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Link>
+          ) : (
+            <span className="exec-btn-secondary py-1.5 px-3 text-xs opacity-40 pointer-events-none">
+              <span>Növbəti</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </span>
+          )}
+        </div>
+      </div>
+    ) : null;
+
   return (
     <div className="space-y-4">
       <JobsClient
@@ -116,47 +157,8 @@ export default async function JobsPage({
         page={page}
         pageSize={pageSize}
         initialStatusCounts={initialStatusCounts}
+        paginationFooter={paginationFooter}
       />
-
-      {initialTab !== "worker" && totalCount > pageSize && (
-        <div className="exec-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
-          <span className="text-slate-400">
-            İş Növbəsi — Səhifə{" "}
-            <strong className="text-slate-100">{page}</strong> / {totalPages} •
-            Cəmi <strong className="text-slate-100">{totalCount}</strong> iş
-          </span>
-          <div className="flex items-center gap-2">
-            {page > 1 ? (
-              <Link
-                href={buildPageHref(page - 1)}
-                className="exec-btn-secondary py-1.5 px-3 text-xs"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                <span>Əvvəlki</span>
-              </Link>
-            ) : (
-              <span className="exec-btn-secondary py-1.5 px-3 text-xs opacity-40 pointer-events-none">
-                <ChevronLeft className="h-3.5 w-3.5" />
-                <span>Əvvəlki</span>
-              </span>
-            )}
-            {hasNextPage ? (
-              <Link
-                href={buildPageHref(page + 1)}
-                className="exec-btn-secondary py-1.5 px-3 text-xs"
-              >
-                <span>Növbəti</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            ) : (
-              <span className="exec-btn-secondary py-1.5 px-3 text-xs opacity-40 pointer-events-none">
-                <span>Növbəti</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-              </span>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -46,6 +47,7 @@ interface JobsClientProps {
   page?: number;
   pageSize?: number;
   initialStatusCounts?: Record<string, number>;
+  paginationFooter?: ReactNode;
 }
 
 type ExtendedJobStatus = JobStatus | "CANCELLED";
@@ -108,6 +110,7 @@ export function JobsClient({
   page,
   pageSize,
   initialStatusCounts,
+  paginationFooter,
 }: JobsClientProps) {
   const [activeTab, setActiveTab] = useState<JobsCenterTab>(initialTab);
   const [jobs, setJobs] = useState<PipelineJob[]>(initialJobs);
@@ -831,6 +834,7 @@ export function JobsClient({
               })}
             </div>
           )}
+          {paginationFooter}
         </div>
       )}
     </div>

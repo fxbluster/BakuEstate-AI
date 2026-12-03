@@ -931,20 +931,48 @@ Hər kart üçün:
         console.warn("[COPILOT AGENT CHAT] Error loading domain insights:", e);
       }
 
-      // Load active portfolio listings scoped by agency_id
+      // Load active portfolio listings scoped by agency_id (+ any bina_id mentioned in message)
       let activePortfolioSummary = "";
       try {
-        const { data: activeListings } = await supabaseAdmin
-          .from("listings")
-          .select(
-            "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
+        const mentionedBinaIds = Array.from(
+          new Set(
+            (String(payload.message || "").match(/\b\d{6,8}\b/g) ?? []).slice(
+              0,
+              5
+            )
           )
-          .eq("agency_id", operator.agencyId)
-          .eq("source_availability", "ACTIVE")
-          .order("first_seen_at", { ascending: false })
-          .limit(8);
+        );
+        const [recentRes, mentionedRes] = await Promise.all([
+          supabaseAdmin
+            .from("listings")
+            .select(
+              "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
+            )
+            .eq("agency_id", operator.agencyId)
+            .eq("source_availability", "ACTIVE")
+            .order("first_seen_at", { ascending: false })
+            .limit(8),
+          mentionedBinaIds.length > 0
+            ? supabaseAdmin
+                .from("listings")
+                .select(
+                  "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
+                )
+                .eq("agency_id", operator.agencyId)
+                .in("bina_id", mentionedBinaIds)
+            : Promise.resolve({ data: [] }),
+        ]);
 
-        if (activeListings && activeListings.length > 0) {
+        const mergedMap = new Map<string, NonNullable<typeof recentRes.data>[number]>();
+        for (const l of mentionedRes.data ?? []) {
+          mergedMap.set(l.id, l);
+        }
+        for (const l of recentRes.data ?? []) {
+          if (!mergedMap.has(l.id)) mergedMap.set(l.id, l);
+        }
+        const activeListings = Array.from(mergedMap.values());
+
+        if (activeListings.length > 0) {
           activePortfolioSummary = activeListings
             .map(
               (l) =>
