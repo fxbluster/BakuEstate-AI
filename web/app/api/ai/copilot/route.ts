@@ -3,6 +3,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { GoogleGenAI, createPartFromBase64 } from "@google/genai";
 import { buildWhatsAppUrl } from "@/lib/format";
+import {
+  routeAgentIntent,
+  sanitizeUntrustedListingText,
+  verifyAgentResponseTruthfulness,
+} from "@/lib/lifeos-ai-harness";
 import type {
   CopilotActionPayload,
   CopilotApiResponse,
@@ -933,6 +938,19 @@ Hər kart üçün:
 
       // Load active portfolio listings scoped by agency_id (+ any bina_id mentioned in message)
       let activePortfolioSummary = "";
+      let activeListings: Array<{
+        id: string;
+        bina_id: string | null;
+        title: string | null;
+        price_azn_normalized: number | null;
+        district_normalized: string | null;
+        location: string | null;
+        area: number | null;
+        rooms: number | null;
+        has_bill_of_sale: boolean | null;
+        editorial_status: string | null;
+        pipeline_status: string | null;
+      }> = [];
       try {
         const mentionedBinaIds = Array.from(
           new Set(
@@ -942,43 +960,60 @@ Hər kart üçün:
             )
           )
         );
-        const [recentRes, mentionedRes, totalActiveRes, completedRendersRes, leadsCountRes] =
-          await Promise.all([
-            supabaseAdmin
-              .from("listings")
-              .select(
-                "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
-              )
-              .eq("agency_id", operator.agencyId)
-              .eq("source_availability", "ACTIVE")
-              .order("first_seen_at", { ascending: false })
-              .limit(15),
-            mentionedBinaIds.length > 0
-              ? supabaseAdmin
-                  .from("listings")
-                  .select(
-                    "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
-                  )
-                  .eq("agency_id", operator.agencyId)
-                  .in("bina_id", mentionedBinaIds)
-              : Promise.resolve({ data: [] }),
-            supabaseAdmin
-              .from("listings")
-              .select("id", { count: "exact", head: true })
-              .eq("agency_id", operator.agencyId)
-              .eq("source_availability", "ACTIVE"),
-            supabaseAdmin
-              .from("render_versions")
-              .select("listing_id")
-              .eq("agency_id", operator.agencyId)
-              .eq("status", "COMPLETED")
-              .is("storage_pruned_at", null)
-              .not("video_cdn_url", "is", null),
-            supabaseAdmin
-              .from("buyer_leads")
-              .select("id", { count: "exact", head: true })
-              .eq("agency_id", operator.agencyId),
-          ]);
+        const [
+          recentRes,
+          mentionedRes,
+          totalActiveRes,
+          completedRendersRes,
+          leadsCountRes,
+          workersRes,
+          failedJobsRes,
+        ] = await Promise.all([
+          supabaseAdmin
+            .from("listings")
+            .select(
+              "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
+            )
+            .eq("agency_id", operator.agencyId)
+            .eq("source_availability", "ACTIVE")
+            .order("first_seen_at", { ascending: false })
+            .limit(15),
+          mentionedBinaIds.length > 0
+            ? supabaseAdmin
+                .from("listings")
+                .select(
+                  "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
+                )
+                .eq("agency_id", operator.agencyId)
+                .in("bina_id", mentionedBinaIds)
+            : Promise.resolve({ data: [] }),
+          supabaseAdmin
+            .from("listings")
+            .select("id", { count: "exact", head: true })
+            .eq("agency_id", operator.agencyId)
+            .eq("source_availability", "ACTIVE"),
+          supabaseAdmin
+            .from("render_versions")
+            .select("listing_id")
+            .eq("agency_id", operator.agencyId)
+            .eq("status", "COMPLETED")
+            .is("storage_pruned_at", null)
+            .not("video_cdn_url", "is", null),
+          supabaseAdmin
+            .from("buyer_leads")
+            .select("id", { count: "exact", head: true })
+            .eq("agency_id", operator.agencyId),
+          supabaseAdmin
+            .from("worker_status")
+            .select("worker_id, is_online, metadata_json")
+            .order("last_seen_at", { ascending: false })
+            .limit(3),
+          supabaseAdmin
+            .from("pipeline_jobs")
+            .select("id", { count: "exact", head: true })
+            .eq("agency_id", operator.agencyId)
+            .eq("status", "FAILED"),
+        ]);
 
         const videoReadyIds = new Set<string>(
           (completedRendersRes.data ?? []).map((r) => String(r.listing_id))
@@ -991,21 +1026,32 @@ Hər kart üçün:
         for (const l of recentRes.data ?? []) {
           if (!mergedMap.has(l.id)) mergedMap.set(l.id, l);
         }
-        const activeListings = Array.from(mergedMap.values());
+        activeListings = Array.from(mergedMap.values());
 
         const totalActive = totalActiveRes.count ?? activeListings.length;
         const totalWithVideo = videoReadyIds.size;
+        const totalNoVideo = Math.max(0, totalActive - totalWithVideo);
         const totalLeads = leadsCountRes.count ?? 0;
-        const headerLine = `Ümumi Portfel Statistikası: ${totalActive} aktiv elan, ${totalWithVideo} videolu elan, ${totalLeads} qeydə alınmış müştəri (lead).`;
+        const failedJobsCount = failedJobsRes.count ?? 0;
+        const onlineWorker = (workersRes.data ?? []).find(
+          (w) =>
+            Boolean(w.is_online) &&
+            String((w.metadata_json as Record<string, unknown> | null)?.state || "").toUpperCase() !== "STOPPED"
+        );
+        const workerSummary = onlineWorker
+          ? `Onlayn (${onlineWorker.worker_id})`
+          : "Oflayn";
+
+        const telosLine = `[TELOS CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Worker=${workerSummary}, Aktiv Elan=${totalActive}, Video Hazır=${totalWithVideo}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
 
         if (activeListings.length > 0) {
           const listLines = activeListings
             .map(
               (l) =>
-                `- #${l.bina_id || l.id} (id:${l.id}): ${l.title || "Mənzil"}, ${Number(
+                `- #${l.bina_id || l.id} (id:${l.id}): ${sanitizeUntrustedListingText(l.title) || "Mənzil"}, ${Number(
                   l.price_azn_normalized || 0
                 ).toLocaleString("az-AZ")} AZN (${
-                  l.district_normalized || l.location || "Bakı"
+                  sanitizeUntrustedListingText(l.district_normalized || l.location) || "Bakı"
                 }), Sahə: ${l.area || "-"} m², Otaq: ${
                   l.rooms || "-"
                 }, Kupça: ${l.has_bill_of_sale ? "Var" : "Yoxdur"}, Video: ${
@@ -1013,14 +1059,15 @@ Hər kart üçün:
                 }, Status: ${l.editorial_status || l.pipeline_status}`
             )
             .join("\n");
-          activePortfolioSummary = `${headerLine}\n${listLines}`;
+          activePortfolioSummary = `${telosLine}\n${listLines}`;
         } else {
-          activePortfolioSummary = headerLine;
+          activePortfolioSummary = telosLine;
         }
       } catch (e) {
         console.warn("[COPILOT AGENT CHAT] Error loading portfolio listings:", e);
       }
 
+      const intentRoute = routeAgentIntent(payload.message, canonicalAgent);
       const systemInstruction = buildAgentSystemInstruction(canonicalAgent, {
         learnedInsights: domainInsights,
         operatorContext: payload.context
@@ -1033,6 +1080,7 @@ Hər kart üçün:
 
       const promptText = `
 ${systemInstruction}
+${intentRoute.directive ? `\n${intentRoute.directive}\n` : ""}
 
 Tarixçə (Son ${historyWindow.length} ismarış):
 ${historyWindow
@@ -1134,6 +1182,13 @@ Tələb olunan çıxış JSON formatı:
       if (!parsed?.content) {
         throw new Error("Invalid model response for agent_chat");
       }
+
+      // VERA post-generation truthfulness & address-leak gate
+      const veraAudit = verifyAgentResponseTruthfulness(
+        parsed.content,
+        activeListings
+      );
+      parsed.content = veraAudit.text;
 
       let resolvedActionPayload: ActionCardPayload | null = null;
       if (parsed.action_payload && parsed.action_payload.type) {

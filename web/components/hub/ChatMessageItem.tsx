@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
-import { User, ArrowRight, CornerDownRight, Sparkles, ExternalLink } from "lucide-react";
-import type { AgentChatMessage } from "@/lib/ai-client";
+import React, { useState } from "react";
+import { User, ArrowRight, CornerDownRight, Sparkles, ExternalLink, ThumbsUp, ThumbsDown } from "lucide-react";
+import { invokeCopilot, type AgentChatMessage } from "@/lib/ai-client";
 import type { AgentPersonaId, SupportedPersonaId } from "@/lib/agent-personas";
 import { AGENT_PERSONAS } from "@/lib/agent-personas";
 import { ActionCardView } from "./ActionCardView";
@@ -252,6 +252,29 @@ export function ChatMessageItem({
   onSelectAgent,
 }: ChatMessageItemProps) {
   const { openStageCard } = useCopilot();
+  const [feedbackState, setFeedbackState] = useState<"up" | "down" | null>(null);
+
+  const handleErrataFeedback = async (
+    rating: "up" | "down",
+    targetAgentId: AgentPersonaId,
+    targetTitle: string
+  ) => {
+    if (feedbackState) return;
+    setFeedbackState(rating);
+    if (rating === "down") {
+      try {
+        await invokeCopilot({
+          action: "save_insight",
+          agent_id: targetAgentId,
+          domain: "ERRATA_FEEDBACK",
+          insight_text: `Operator cavabı qeyri-dəqiq kimi işarələdi (${targetTitle}): "${message.content.slice(0, 160)}"`,
+          confidence_score: 0.75,
+        });
+      } catch {
+        // non-blocking errata log
+      }
+    }
+  };
 
   const handleOpenStage = (rawType: string, targetId: string, _label?: string) => {
     void _label;
@@ -423,6 +446,37 @@ export function ChatMessageItem({
             />
           )
         )}
+        {/* ERRATA Feedback Controls */}
+        <div className="mt-2 pt-1.5 border-t border-slate-800/50 flex items-center justify-end gap-1.5">
+          {feedbackState ? (
+            <span className="text-[10px] font-mono text-slate-400">
+              {feedbackState === "up"
+                ? "✓ Faydalı kimi qeyd edildi"
+                : "✓ ERRATA yaddaşına yazıldı"}
+            </span>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-label="Cavab faydalıdır"
+                onClick={() => handleErrataFeedback("up", agentId, agentTitle)}
+                className="rounded p-1 text-slate-500 hover:bg-emerald-500/10 hover:text-emerald-300 transition"
+                title="Cavab dəqiq və faydalıdır"
+              >
+                <ThumbsUp className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                aria-label="Cavabı ERRATA kimi işarələ"
+                onClick={() => handleErrataFeedback("down", agentId, agentTitle)}
+                className="rounded p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-300 transition"
+                title="Səhv / qeyri-dəqiq cavab (ERRATA yaddaşına yaz)"
+              >
+                <ThumbsDown className="h-3 w-3" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
