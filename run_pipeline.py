@@ -1226,13 +1226,15 @@ class BakuEstatePipeline:
                 resolved_version_num,
                 clean_handle,
             )
+            timeline_photos = ordered_photos
             slide_durations = None
             if segment_specs and srt_path:
                 try:
-                    from src.media.tts_service import compute_slide_durations_from_srt
-                    slide_durations = compute_slide_durations_from_srt(
+                    from src.media.tts_service import build_synced_timeline
+                    timeline_photos, slide_durations = build_synced_timeline(
                         srt_path=srt_path,
                         segment_specs=segment_specs,
+                        ordered_photos=ordered_photos,
                         total_duration=float(duration or 30.0),
                     )
                 except Exception as _dur_exc:
@@ -1242,7 +1244,7 @@ class BakuEstatePipeline:
             output_video_path = OUTPUT_DIR / f"video_{bina_id}_v{resolved_version_num}__at_{clean_handle}.mp4"
             self.compositor.build_cinematic_video(
                 listing=working_listing,
-                image_paths=ordered_photos,
+                image_paths=timeline_photos,
                 audio_path=audio_path,
                 srt_path=srt_path,
                 output_video_path=output_video_path,

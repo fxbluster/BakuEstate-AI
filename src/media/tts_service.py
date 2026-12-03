@@ -494,7 +494,7 @@ def generate_photo_synced_script(
             return ""
         return t if t.endswith((".", "!", "?")) else f"{t}."
 
-    # Slide 0: Opening hook + location/specs + first photo caption
+    # Segment 0 (Montage): Opening hook + location/specs — plays rapid montage across diverse photos
     opening_parts: List[str] = []
     price_drop_hook = build_price_drop_opening(price_drop_info)
     if price_drop_hook:
@@ -511,25 +511,25 @@ def generate_photo_synced_script(
     else:
         opening_parts.append(f"{loc_intro} əla təklif təqdim olunur.")
 
-    c0 = _ensure_period(str(photo_plan[0].get("caption_az") or ""))
-    if c0 and c0 not in " ".join(opening_parts):
-        opening_parts.append(c0)
-
-    segments: List[Dict[str, Any]] = [{"slide_index": 0, "text": " ".join(opening_parts).strip()}]
+    segments: List[Dict[str, Any]] = [
+        {"type": "montage", "slide_index": -1, "text": " ".join(opening_parts).strip()}
+    ]
 
     n_slides = len(photo_plan)
-    # Middle slides: tie each slide's caption directly to its visual
-    for idx in range(1, max(1, n_slides - 1)):
+    # Room-by-room synced slides (0 .. n_slides - 1)
+    for idx in range(n_slides):
         cap = _ensure_period(str(photo_plan[idx].get("caption_az") or ""))
         seg_parts: List[str] = [cap] if cap else []
         if idx == 1 and floor and floors and arch != "villa":
             suffix = azerbaijani_ordinal_suffix(floor)
             seg_parts.append(f"Mənzil {floors} mərtəbəli binanın {floor}{suffix} mərtəbəsində yerləşir.")
-        elif idx == 2 and has_kupca:
+        elif idx == 2 and has_kupca and n_slides > 2:
             seg_parts.append("Dövlət çıxarışı, yəni kupçası var, ipotekaya tam yararlıdır.")
+
         if not seg_parts:
             room_type = str(photo_plan[idx].get("room_type") or "interior")
             fallback_by_room = {
+                "exterior": "Evin fasadı və giriş hissəsi səliqəli şəkildə qurulub.",
                 "living_room": "Geniş və işıqlı qonaq otağı ailə rahatlığı üçün idealdır.",
                 "kitchen": "Mətbəx sahəsi səliqəli və funksional şəkildə qurulub.",
                 "bedroom": "Yataq otağı sakit və rahat istirahət üçün uyğundur.",
@@ -538,21 +538,19 @@ def generate_photo_synced_script(
                 "yard": "Həyətyanı sahə səliqəli və rahat istifadə üçün düzəldilib.",
             }
             seg_parts.append(fallback_by_room.get(room_type, "Evin daxili planlaşdırması rahat və səliqəlidir."))
-        segments.append({"slide_index": idx, "text": " ".join(seg_parts).strip()})
 
-    # Final slide (if n_slides > 1): closing caption + price + CTA
-    if n_slides > 1:
-        last_parts: List[str] = []
-        last_cap = _ensure_period(str(photo_plan[-1].get("caption_az") or ""))
-        if last_cap:
-            last_parts.append(last_cap)
-        if n_slides <= 2 and has_kupca:
-            last_parts.append("Sənədi dövlət çıxarışıdır.")
-        last_parts.append(f"Təklif olunan qiymət {spoken_price}.")
-        last_parts.append("Ətraflı məlumat və baxış üçün dərhal WhatsApp-a yazın!")
-        segments.append({"slide_index": n_slides - 1, "text": " ".join(last_parts).strip()})
-    else:
-        segments[0]["text"] += f" Qiyməti {spoken_price}. Baxış üçün dərhal əlaqə saxlayın!"
+        if idx == n_slides - 1:
+            if n_slides <= 2 and has_kupca:
+                seg_parts.append("Sənədi dövlət çıxarışıdır.")
+            seg_parts.append(f"Təklif olunan qiymət {spoken_price}.")
+            seg_parts.append("Ətraflı məlumat və baxış üçün dərhal WhatsApp-a yazın!")
+
+        segments.append({
+            "type": "slide",
+            "slide_index": idx,
+            "path": photo_plan[idx].get("path"),
+            "text": " ".join(seg_parts).strip(),
+        })
 
     full_text = " ".join(s["text"] for s in segments if s.get("text")).strip()
     return full_text, segments
@@ -644,6 +642,72 @@ def compute_slide_durations_from_srt(
         durations[longest_idx] = max(min_slide_duration, durations[longest_idx] + (target_sum - sum(durations)))
 
     return [round(d, 3) for d in durations]
+
+
+def build_synced_timeline(
+    srt_path: str | Path | None,
+    segment_specs: List[Dict[str, Any]],
+    ordered_photos: List[str],
+    total_duration: float,
+    trans_duration: float = 0.4,
+    montage_clip_target_sec: float = 1.6,
+) -> tuple[List[str], Optional[List[float]]]:
+    """Expands montage intro + room-synced segments into (image_paths, slide_durations).
+
+    During the opening `type == "montage"` segment, cycles rapidly through diverse
+    listing photos (~1.6s each) before transitioning into the room-by-room synced tour.
+    """
+    if not ordered_photos or not segment_specs or total_duration <= 0:
+        return ordered_photos, None
+
+    seg_durations = compute_slide_durations_from_srt(
+        srt_path=srt_path,
+        segment_specs=segment_specs,
+        total_duration=total_duration,
+        trans_duration=trans_duration,
+        min_slide_duration=max(1.5, trans_duration + 0.7),
+    )
+    if not seg_durations or len(seg_durations) != len(segment_specs):
+        return ordered_photos, None
+
+    timeline_paths: List[str] = []
+    timeline_durations: List[float] = []
+    safe_min_clip = max(1.3, trans_duration + 0.6)
+
+    for seg, seg_dur in zip(segment_specs, seg_durations):
+        if seg.get("type") == "montage":
+            # Expand intro duration into fast-paced diverse photo cuts (~1.6s each, up to 6 cuts)
+            n_montage = min(6, max(2, int(round(seg_dur / montage_clip_target_sec))))
+            # Total display slot for this montage block = seg_dur - trans_duration (one xfade into next block)
+            # Expanded into n_montage clips with (n_montage - 1) internal xfades:
+            # sum(montage_clips) - (n_montage - 1) * trans_duration == seg_dur
+            per_m = (seg_dur + (n_montage - 1) * trans_duration) / n_montage
+            while n_montage > 1 and per_m < safe_min_clip:
+                n_montage -= 1
+                per_m = (seg_dur + (n_montage - 1) * trans_duration) / n_montage
+            for m_idx in range(n_montage):
+                timeline_paths.append(ordered_photos[m_idx % len(ordered_photos)])
+                timeline_durations.append(round(per_m, 3))
+        else:
+            p = seg.get("path")
+            if not p:
+                s_idx = int(seg.get("slide_index", 0))
+                p = ordered_photos[min(max(0, s_idx), len(ordered_photos) - 1)]
+            timeline_paths.append(str(p))
+            timeline_durations.append(round(seg_dur, 3))
+
+    if not timeline_paths:
+        return ordered_photos, None
+
+    # Normalize exact sum for total_duration after (len(timeline_paths) - 1) xfades
+    n_total = len(timeline_paths)
+    target_sum = total_duration + (n_total - 1) * trans_duration
+    diff = target_sum - sum(timeline_durations)
+    if abs(diff) > 1e-4:
+        longest_idx = max(range(n_total), key=lambda i: timeline_durations[i])
+        timeline_durations[longest_idx] = round(max(safe_min_clip, timeline_durations[longest_idx] + diff), 3)
+
+    return timeline_paths, timeline_durations
 
 
 def convert_cues_to_word_level_srt(cues: List[Any], words_per_chunk: int = 3) -> str:

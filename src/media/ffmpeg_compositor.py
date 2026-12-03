@@ -629,14 +629,16 @@ class VideoCompositor:
                 has_whoosh = whoosh_sfx.exists() and len(transitions) > 0
 
                 a_chains = [
-                    f"[7:a]volume=0.25[bg_pre]",
-                    f"[bg_pre][6:a]sidechaincompress=threshold=0.06:ratio=4:attack=25:release=300[ducked_bg]"
+                    f"[6:a]asplit=2[vo_sc][vo_raw]",
+                    f"[vo_raw]volume=1.65,acompressor=threshold=-16dB:ratio=3:attack=10:release=150[vo_boost]",
+                    f"[7:a]volume=0.10[bg_pre]",
+                    f"[bg_pre][vo_sc]sidechaincompress=threshold=0.04:ratio=6:attack=20:release=250[ducked_bg]"
                 ]
-                mix_sources = ["[ducked_bg]", "[6:a]"]
+                mix_sources = ["[ducked_bg]", "[vo_boost]"]
 
                 if has_chime:
                     cmd.extend(["-i", str(chime_sfx)])
-                    a_chains.append(f"[{next_in}:a]adelay=400|400,volume=0.35[sfx_chime]")
+                    a_chains.append(f"[{next_in}:a]adelay=400|400,volume=0.22[sfx_chime]")
                     mix_sources.append("[sfx_chime]")
                     next_in += 1
 
@@ -645,19 +647,19 @@ class VideoCompositor:
                     n_trans = len(transitions)
                     if n_trans == 1:
                         del_ms = int(transitions[0]["timestamp"] * 1000)
-                        a_chains.append(f"[{next_in}:a]adelay={del_ms}|{del_ms},volume=0.32[sfx_whoosh]")
+                        a_chains.append(f"[{next_in}:a]adelay={del_ms}|{del_ms},volume=0.18[sfx_whoosh]")
                         mix_sources.append("[sfx_whoosh]")
                     else:
                         whoosh_splits = "".join(f"[w{i}]" for i in range(n_trans))
                         a_chains.append(f"[{next_in}:a]asplit={n_trans}{whoosh_splits}")
                         for i, trans_info in enumerate(transitions):
                             del_ms = int(trans_info["timestamp"] * 1000)
-                            a_chains.append(f"[w{i}]adelay={del_ms}|{del_ms},volume=0.32[wd{i}]")
+                            a_chains.append(f"[w{i}]adelay={del_ms}|{del_ms},volume=0.18[wd{i}]")
                             mix_sources.append(f"[wd{i}]")
                     next_in += 1
 
                 fade_start = max(1.0, total_duration - 1.2)
-                a_chains.append(f"{''.join(mix_sources)}amix=inputs={len(mix_sources)}:duration=first:dropout_transition=2,alimiter=limit=0.95:attack=5:release=50,afade=t=out:st={fade_start:.2f}:d=1.2[a_out]")
+                a_chains.append(f"{''.join(mix_sources)}amix=inputs={len(mix_sources)}:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95:attack=5:release=50,afade=t=out:st={fade_start:.2f}:d=1.2[a_out]")
 
                 full_filter_complex = f"{filter_complex_v};{';'.join(a_chains)}"
                 cmd.extend([

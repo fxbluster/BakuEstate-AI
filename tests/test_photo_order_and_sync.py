@@ -10,6 +10,7 @@ from src.ai.vision_analyzer import (
     order_photos_from_visual_profile,
 )
 from src.media.tts_service import (
+    build_synced_timeline,
     compute_slide_durations_from_srt,
     generate_photo_synced_script,
 )
@@ -81,27 +82,33 @@ def test_photo_synced_script_and_srt_slide_durations(tmp_path: Path):
         {"path": "p3.jpg", "room_type": "kitchen", "caption_az": "Səliqəli mətbəx mebeli."},
     ]
     script, segments = generate_photo_synced_script(listing, photo_plan)
-    assert len(segments) == 3
-    assert "avtomatik jalüz qapılı" in segments[0]["text"]
-    assert "qonaq otağı" in segments[1]["text"]
-    assert "mətbəx" in segments[2]["text"]
+    assert len(segments) == 4  # 1 montage intro + 3 room-synced slides
+    assert segments[0]["type"] == "montage"
+    assert "avtomatik jalüz qapılı" in segments[1]["text"]
+    assert "qonaq otağı" in segments[2]["text"]
+    assert "mətbəx" in segments[3]["text"]
     assert "170 min manat" in script
 
     srt_file = tmp_path / "subs.srt"
     srt_file.write_text(
-        "1\n00:00:00,000 --> 00:00:10,000\n" + segments[0]["text"] + "\n\n"
-        "2\n00:00:10,000 --> 00:00:16,000\n" + segments[1]["text"] + "\n\n"
-        "3\n00:00:16,000 --> 00:00:24,000\n" + segments[2]["text"] + "\n",
+        "1\n00:00:00,000 --> 00:00:08,000\n" + segments[0]["text"] + "\n\n"
+        "2\n00:00:08,000 --> 00:00:14,000\n" + segments[1]["text"] + "\n\n"
+        "3\n00:00:14,000 --> 00:00:18,000\n" + segments[2]["text"] + "\n\n"
+        "4\n00:00:18,000 --> 00:00:24,000\n" + segments[3]["text"] + "\n",
         encoding="utf-8",
     )
 
     total_dur = 24.0
     trans_dur = 0.4
-    durations = compute_slide_durations_from_srt(srt_file, segments, total_dur, trans_duration=trans_dur)
-    assert durations is not None
-    assert len(durations) == 3
-    # sum(durations) - (N - 1) * trans_duration == total_dur
-    reconstructed_total = sum(durations) - (len(durations) - 1) * trans_dur
+    ordered_photos = ["p1.jpg", "p2.jpg", "p3.jpg"]
+    t_paths, t_durations = build_synced_timeline(
+        srt_file, segments, ordered_photos, total_dur, trans_duration=trans_dur
+    )
+    assert t_durations is not None
+    # Expanded: montage clips (>=2) + 3 room-synced slides
+    assert len(t_paths) > 3
+    assert len(t_paths) == len(t_durations)
+    reconstructed_total = sum(t_durations) - (len(t_durations) - 1) * trans_dur
     assert abs(reconstructed_total - total_dur) < 0.05
-    # First slide had longer spoken segment (10s) than second (6s)
-    assert durations[0] > durations[1]
+    # Each montage clip is fast-paced (~1.6s), not stuck on 1 photo for 8s
+    assert t_durations[0] < 3.0
