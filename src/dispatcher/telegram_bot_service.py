@@ -100,12 +100,9 @@ def get_voice_menu_keyboard(bina_id: str) -> Dict[str, Any]:
     return {
         "inline_keyboard": [
             [
-                {"text": "💎 ElevenLabs — Arif (Studio)", "callback_data": f"voiceset_{bina_id}_eleven_male"},
-                {"text": "🌸 ElevenLabs (Xanım Dinamik)", "callback_data": f"voiceset_{bina_id}_eleven_female"}
-            ],
-            [
-                {"text": "🎙️ OpenAI Nova HD", "callback_data": f"voiceset_{bina_id}_nova"},
-                {"text": "📻 Edge-TTS Babek (0 AZN)", "callback_data": f"voiceset_{bina_id}_edge"}
+                {"text": "🏢 Official Səs", "callback_data": f"voiceset_{bina_id}_official"},
+                {"text": "🏠 Sərfəli (Ayan)", "callback_data": f"voiceset_{bina_id}_serfeli"},
+                {"text": "💎 Premium Səs", "callback_data": f"voiceset_{bina_id}_premium"}
             ],
             [
                 {"text": "⬅️ Əsas Menyuya Qayıt", "callback_data": f"mainmenu_{bina_id}"}
@@ -140,12 +137,13 @@ def get_archived_keyboard(bina_id: str) -> Dict[str, Any]:
 
 
 VOICE_CHOICE_MAP: Dict[str, tuple[str, Optional[str]]] = {
+    "official": ("elevenlabs", "8A0lsaAyqqdOEdqG2HVj"),
+    "serfeli": ("elevenlabs", "DZaip8UahF0Qri1FxU8M"),
+    "premium": ("elevenlabs", "IVMbfLv3KqUc4qDj6Yif"),
     "eleven_male": ("elevenlabs", "ZQJv3hwvRAIC7fvWZ1Qr"),
     "eleven_female": ("elevenlabs", "DZaip8UahF0Qri1FxU8M"),
     "eleven_arif": ("elevenlabs", "ZQJv3hwvRAIC7fvWZ1Qr"),
     "eleven_ayan": ("elevenlabs", "DZaip8UahF0Qri1FxU8M"),
-    "nova": ("openai", None),
-    "edge": ("edge", None),
 }
 
 
@@ -532,7 +530,7 @@ class TelegramBotService:
             # arg format: {bina_id}_{voice}
             parts2 = arg.split("_", 1)
             bina_id = parts2[0]
-            voice = parts2[1] if len(parts2) > 1 else "nova"
+            voice = parts2[1] if len(parts2) > 1 else "eleven_male"
 
             self.answer_callback_query(cb_id, text=f"🎙️ '{voice}' səsi ilə video yenilənir...")
             loading_kb = {
@@ -691,7 +689,7 @@ class TelegramBotService:
                     "Bu bot vasitəsilə daşınmaz əmlak videolarını birbaşa mobil telefonunuzdan idarə edə bilərsiniz:\n"
                     "• 🔄 Videoları yenidən render etmək\n"
                     "• ✍️ Ssenari bucağını dəyişmək\n"
-                    "• 🎙️ Səsi dəyişmək (ElevenLabs Arif, OpenAI Nova, Edge)\n"
+                    "• 🎙️ Səsi dəyişmək (ElevenLabs Arif / Ayan)\n"
                     "• 📊 Keenable bazar analitikasını oxumaq\n"
                     "• 🚀 1 toxunuşla paylaşmaq və sahibkara WhatsApp yazmaq."
                 )

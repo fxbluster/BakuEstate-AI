@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Video Render Arxitekturası — BakuEstate-AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1280px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Arxitektura · BakuEstate-AI</p>
+    <h1>Video Render Sistemi: Texniki Axın</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="video-render-arch-title video-render-arch-desc">
+        <title id="video-render-arch-title">Video Render Sistemi: Texniki Axın</title>
+        <desc id="video-render-arch-desc">BakuEstate-AI video render sisteminin veb tətikləmə və Supabase növbəsindən Railway worker, Gemini Vision, ElevenLabs TTS, FFmpeg montaj, Cloudflare R2 və Telegram/Web çatdırılmasına qədər texniki arxitekturası.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <!-- Background -->
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- ZONES (drawn before arrows and nodes) -->
+        <!-- Zone 1: Trigger & Queue -->
+        <rect x="40" y="56" width="232" height="488" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="56" y="60" width="124" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="118" y="69" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">TƏTİKLƏMƏ &amp; NÖVBƏ</text>
+
+        <!-- Zone 2: Railway Worker -->
+        <rect x="320" y="56" width="640" height="488" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="336" y="60" width="152" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="412" y="69" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">RAILWAY WORKER (RENDER)</text>
+
+        <!-- Zone 3: Cloud & Delivery -->
+        <rect x="1008" y="56" width="232" height="488" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="1024" y="60" width="136" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1092" y="69" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" font-weight="500" text-anchor="middle" letter-spacing="0.14em">BULUD &amp; ÇATDIRILMA</text>
+
+        <!-- ARROWS (drawn before nodes) -->
+        <!-- 1 -> 2: Web/Cron to Supabase Queue -->
+        <line x1="156" y1="192" x2="156" y2="288" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <rect x="164" y="232" width="76" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="202" y="241" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">INSERT JOB</text>
+
+        <!-- 2 -> 4: Queue to Worker -->
+        <line x1="248" y1="324" x2="344" y2="324" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="276" y="304" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="296" y="313" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">POLL</text>
+
+        <!-- 3 -> 4: bina.az to Worker (right+up L-path) -->
+        <path d="M 248,480 H 428 Q 436,480 436,472 V 360" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <rect x="280" y="460" width="60" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="310" y="469" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">SCRAPE</text>
+
+        <!-- 4 -> 5: Worker to AI Vision (top+right L-path) -->
+        <path d="M 436,288 V 164 Q 436,156 444,156 H 552" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="464" y="136" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="492" y="145" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">ANALYZE</text>
+
+        <!-- 5 -> 6: AI Vision to TTS & Sync (vertical straight) -->
+        <line x1="644" y1="192" x2="644" y2="444" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="652" y="312" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="680" y="321" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">SCRIPT</text>
+
+        <!-- 5 -> 7: AI Vision ordered photos to Video & Cover (right+down L-path) -->
+        <path d="M 736,156 H 840 Q 848,156 848,164 V 288" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="760" y="136" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="788" y="145" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PHOTOS</text>
+
+        <!-- 6 -> 7: TTS & Sync to Video & Cover (FOCAL accent, right+up L-path) -->
+        <path d="M 736,480 H 840 Q 848,480 848,472 V 360" fill="none" stroke="#bf4520" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+        <rect x="748" y="460" width="80" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="788" y="469" fill="#bf4520" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">AUDIO + SRT</text>
+
+        <!-- 7 -> 8: Video & Cover to Cloudflare R2 (fanned port 1, y=312, link) -->
+        <path d="M 940,312 H 976 Q 984,312 984,304 V 164 Q 984,156 992,156 H 1032" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <rect x="948" y="224" width="28" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="962" y="233" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PUT</text>
+
+        <!-- 7 -> 9: Video & Cover to Web CRM & Telegram (fanned port 2, y=336, dashed) -->
+        <path d="M 940,336 H 976 Q 984,336 984,344 V 392 Q 984,400 992,400 H 1032" fill="none" stroke="#2e5aa8" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow-link)"/>
+
+        <!-- 8 -> 9: R2 CDN URL to Delivery (vertical dashed) -->
+        <line x1="1124" y1="192" x2="1124" y2="364" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <rect x="1132" y="272" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1160" y="281" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">CDN URL</text>
+
+        <!-- NODES (drawn after arrows) -->
+        <!-- Node 1: Web CRM & Cron -->
+        <rect x="64" y="120" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="120" width="184" height="72" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="72" y="126" width="28" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="86" y="135" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">WEB</text>
+        <text x="156" y="158" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Web CRM &amp; Cron</text>
+        <text x="156" y="174" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">POST /queue-render</text>
+
+        <!-- Node 2: Supabase Queue -->
+        <rect x="64" y="288" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="288" width="184" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="72" y="294" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="86" y="303" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+        <text x="156" y="326" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Supabase Növbəsi</text>
+        <text x="156" y="342" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">pipeline_jobs table</text>
+
+        <!-- Node 3: bina.az -->
+        <rect x="64" y="444" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="444" width="184" height="72" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="72" y="450" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="86" y="459" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">SRC</text>
+        <text x="156" y="482" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">bina.az Elanı</text>
+        <text x="156" y="498" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">HTML + şəkil faylları</text>
+
+        <!-- Node 4: Worker & Scraper -->
+        <rect x="344" y="288" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="344" y="288" width="184" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="352" y="294" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="366" y="303" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">JOB</text>
+        <text x="436" y="326" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Worker &amp; Yükləmə</text>
+        <text x="436" y="342" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">local_worker · run_pipeline</text>
+
+        <!-- Node 5: AI Vision & Dedupe -->
+        <rect x="552" y="120" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="552" y="120" width="184" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="560" y="126" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="574" y="135" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">AI</text>
+        <text x="644" y="158" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">AI Şəkil Analizi</text>
+        <text x="644" y="174" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">dHash + Gemini Vision</text>
+
+        <!-- Node 6: TTS & Sync -->
+        <rect x="552" y="444" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="552" y="444" width="184" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="560" y="450" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="574" y="459" fill="#2d3142" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">TTS</text>
+        <text x="644" y="482" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Səs &amp; Zamanlama</text>
+        <text x="644" y="498" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">ElevenLabs + SRT timeline</text>
+
+        <!-- Node 7: Video & Cover Render (FOCAL) -->
+        <rect x="756" y="288" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="756" y="288" width="184" height="72" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+        <rect x="764" y="294" width="28" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.40)" stroke-width="0.8"/>
+        <text x="778" y="303" fill="#bf4520" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">MP4</text>
+        <text x="848" y="326" fill="#bf4520" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Video &amp; Üzlük Montaj</text>
+        <text x="848" y="342" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">FFmpeg xfade · 1080x1920</text>
+
+        <!-- Node 8: Cloudflare R2 -->
+        <rect x="1032" y="120" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="1032" y="120" width="184" height="72" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="1040" y="126" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="1054" y="135" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">R2</text>
+        <text x="1124" y="158" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Cloudflare R2</text>
+        <text x="1124" y="174" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">baku-estate-media bucket</text>
+
+        <!-- Node 9: Web CRM & Telegram -->
+        <rect x="1032" y="364" width="184" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="1032" y="364" width="184" height="72" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="1040" y="370" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="1054" y="379" fill="#4f5d75" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">OUT</text>
+        <text x="1124" y="402" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Web CRM &amp; Telegram</text>
+        <text x="1124" y="418" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">render_versions · sendVideo</text>
+
+        <!-- LEGEND -->
+        <line x1="40" y1="600" x2="1240" y2="600" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <text x="40" y="624" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">İZAHAT</text>
+
+        <!-- Legend items -->
+        <line x1="40" y1="652" x2="72" y2="652" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="84" y="656" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Daxili axın</text>
+
+        <line x1="220" y1="652" x2="252" y2="652" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="264" y="656" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">API / R2 sorğusu</text>
+
+        <line x1="420" y1="652" x2="452" y2="652" stroke="#2e5aa8" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow-link)"/>
+        <text x="464" y="656" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Bildiriş / URL qeydi</text>
+
+        <rect x="640" y="644" width="24" height="16" rx="3" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="676" y="656" fill="#bf4520" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">Əsas render mühərriki</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

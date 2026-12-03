@@ -485,15 +485,18 @@ export const INTENT_CATEGORY_META: Record<
 };
 
 const VOICE_ID_LABELS: Record<string, string> = {
+  "8a0lsaayqqdoedqg2hvj": "Official (ElevenLabs)",
+  official: "Official (ElevenLabs)",
+  ivmbflv3kquc4qdj6yif: "Premium (ElevenLabs)",
+  premium: "Premium (ElevenLabs)",
   zqjv3hwvraic7fvwz1qr: "Arif (ElevenLabs)",
   arif: "Arif (ElevenLabs)",
   eleven_male: "Arif (ElevenLabs)",
-  dzaip8uahf0qri1fxu8m: "Ayan (ElevenLabs)",
-  ayan: "Ayan (ElevenLabs)",
+  dzaip8uahf0qri1fxu8m: "Ayan / Sərfəli (ElevenLabs)",
+  ayan: "Ayan / Sərfəli (ElevenLabs)",
+  serfeli: "Ayan / Sərfəli (ElevenLabs)",
   banu: "Ayan (ElevenLabs)",
   eleven_female: "Ayan (ElevenLabs)",
-  "az-az-babekneural": "Babək (Edge-TTS)",
-  "az-az-banuneural": "Banu (Edge-TTS)",
 };
 
 export function formatVoiceLabel(
@@ -579,12 +582,6 @@ export function formatVoiceEngineLabel(
 
   if (eng.includes("eleven")) {
     return model ? `ElevenLabs (${model})` : "ElevenLabs";
-  }
-  if (eng.includes("edge")) {
-    return model ? `Edge-TTS (${model})` : "Edge-TTS (Ehtiyat)";
-  }
-  if (eng.includes("openai")) {
-    return model ? `OpenAI TTS (${model})` : "OpenAI TTS";
   }
   if (eng) {
     return model ? `${voiceEngine} (${model})` : String(voiceEngine);

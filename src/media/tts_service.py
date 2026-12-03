@@ -1,7 +1,6 @@
 """
-Edge-TTS service for Azerbaijani speech synthesis and synchronized word-level subtitle generation.
-Uses Microsoft Edge-TTS voice 'az-AZ-BabekNeural' at rate '+10%'.
-Generates high-quality MP3 audio and synchronized SRT subtitles.
+TTS service for Azerbaijani speech synthesis and synchronized word-level subtitle generation.
+Uses ElevenLabs Studio TTS (Arif / Ayan) to generate MP3 audio and synchronized SRT subtitles.
 """
 
 import sys
@@ -13,18 +12,14 @@ if sys.platform == "win32":
         pass
 
 import os
-import asyncio
 import logging
 import re
 import threading
 from pathlib import Path
 from datetime import timedelta
 from typing import Dict, Any, Tuple, Optional, List
-import edge_tts
 
 from config.settings import (
-    EDGE_TTS_VOICE,
-    EDGE_TTS_RATE,
     OUTPUT_DIR,
     ELEVENLABS_VOICE_ARIF,
     ELEVENLABS_VOICE_AYAN,
@@ -32,6 +27,8 @@ from config.settings import (
 
 ELEVENLABS_VOICE_ARIF_ID = os.getenv("ELEVENLABS_VOICE_ARIF") or ELEVENLABS_VOICE_ARIF or "ZQJv3hwvRAIC7fvWZ1Qr"
 ELEVENLABS_VOICE_AYAN_ID = os.getenv("ELEVENLABS_VOICE_AYAN") or ELEVENLABS_VOICE_AYAN or "DZaip8UahF0Qri1FxU8M"
+ELEVENLABS_VOICE_OFFICIAL_ID = os.getenv("ELEVENLABS_VOICE_OFFICIAL", "8A0lsaAyqqdOEdqG2HVj")
+ELEVENLABS_VOICE_PREMIUM_ID = os.getenv("ELEVENLABS_VOICE_PREMIUM", "IVMbfLv3KqUc4qDj6Yif")
 
 logger = logging.getLogger("tts_service")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -771,121 +768,49 @@ def convert_cues_to_word_level_srt(cues: List[Any], words_per_chunk: int = 3) ->
     return "\n".join(srt_blocks)
 
 
-async def synthesize_speech_async(
-    text: str,
-    output_audio_path: Path,
-    output_srt_path: Path,
-    voice: str = EDGE_TTS_VOICE,
-    rate: str = EDGE_TTS_RATE,
-    use_word_level_subtitles: bool = True
-) -> float:
-    """
-    Synthesizes speech asynchronously using Edge-TTS and saves both audio and SRT.
-    Returns estimated audio duration in seconds.
-    """
-    output_audio_path.parent.mkdir(parents=True, exist_ok=True)
-    output_srt_path.parent.mkdir(parents=True, exist_ok=True)
-
-    logger.info(f"Synthesizing speech with voice '{voice}' at rate '{rate}'...")
-    communicate = edge_tts.Communicate(text, voice, rate=rate)
-    submaker = edge_tts.SubMaker()
-    audio_data = bytearray()
-
-    async for chunk in communicate.stream():
-        if chunk["type"] == "audio":
-            audio_data.extend(chunk["data"])
-        elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
-            if submaker.type is None or submaker.type == chunk["type"]:
-                submaker.feed(chunk)
-
-    with open(output_audio_path, "wb") as f:
-        f.write(audio_data)
-
-    # Format subtitles
-    if use_word_level_subtitles and submaker.cues:
-        srt_content = convert_cues_to_word_level_srt(submaker.cues, words_per_chunk=3)
-    else:
-        srt_content = submaker.get_srt()
-
-    with open(output_srt_path, "w", encoding="utf-8") as f:
-        f.write(srt_content)
-
-    # Calculate duration from SubMaker cues or MP3 size
-    duration = 0.0
-    if submaker.cues:
-        duration = submaker.cues[-1].end.total_seconds()
-    if duration <= 0:
-        # Fallback estimation: average 16000 bytes/sec for edge-tts 64kbps mp3
-        duration = max(3.0, len(audio_data) / 16000.0)
-
-    logger.info(f"Synthesized {len(audio_data)} bytes ({duration:.2f}s audio) -> {output_audio_path}")
-    logger.info(f"Generated SRT subtitles -> {output_srt_path}")
-    return duration
-
-
 def _resolve_tts_routing(
     tts_engine: Optional[str],
     voice_id: Optional[str],
-    default_edge_voice: str,
-) -> Tuple[str, Optional[str], Optional[str], str]:
+    default_voice: str = "",
+) -> Tuple[str, Optional[str]]:
     """
-    Resolves (engine, eleven_voice_id, openai_voice, edge_voice) cleanly without
-    mutating global os.environ. Supports friendly aliases like 'eleven_male', 'eleven_female', 'nova', 'ayan', 'arif'.
+    Resolves (engine, eleven_voice_id) cleanly without mutating global os.environ.
+    Supports friendly aliases like 'eleven_male', 'eleven_female', 'ayan', 'arif', 'banu'.
     """
-    eleven_key = os.getenv("ELEVENLABS_API_KEY", "")
-    openai_key = os.getenv("OPENAI_API_KEY", "")
-
     raw_engine = (tts_engine or "").strip().lower()
     eleven_voice_id: Optional[str] = None
-    openai_voice: Optional[str] = None
-    edge_voice: str = default_edge_voice
 
-    # Normalize friendly voice aliases
     normalized_voice_id = voice_id
     if voice_id and str(voice_id).strip():
         raw_vid = str(voice_id).strip().lower()
-        if raw_vid in ("eleven_female", "ayan", "banu", "female"):
+        if raw_vid in ("eleven_female", "ayan", "banu", "female", "serfeli"):
             normalized_voice_id = ELEVENLABS_VOICE_AYAN_ID
         elif raw_vid in ("eleven_male", "arif", "male"):
             normalized_voice_id = ELEVENLABS_VOICE_ARIF_ID
+        elif raw_vid == "official":
+            normalized_voice_id = ELEVENLABS_VOICE_OFFICIAL_ID
+        elif raw_vid == "premium":
+            normalized_voice_id = ELEVENLABS_VOICE_PREMIUM_ID
 
     if raw_engine in ("eleven_male", "arif", "male"):
-        engine = "elevenlabs"
         eleven_voice_id = normalized_voice_id or ELEVENLABS_VOICE_ARIF_ID
-    elif raw_engine in ("eleven_female", "ayan", "female", "banu"):
-        engine = "elevenlabs"
+    elif raw_engine in ("eleven_female", "ayan", "female", "banu", "serfeli"):
         eleven_voice_id = normalized_voice_id or ELEVENLABS_VOICE_AYAN_ID
-    elif raw_engine == "nova":
-        engine = "openai"
-        openai_voice = normalized_voice_id or "nova"
-    elif raw_engine in ("elevenlabs", "openai", "edge"):
-        engine = raw_engine
-        if engine == "elevenlabs":
-            eleven_voice_id = normalized_voice_id
-        elif engine == "openai":
-            openai_voice = normalized_voice_id
-        elif engine == "edge" and normalized_voice_id:
-            edge_voice = normalized_voice_id
+    elif raw_engine == "official":
+        eleven_voice_id = normalized_voice_id or ELEVENLABS_VOICE_OFFICIAL_ID
+    elif raw_engine == "premium":
+        eleven_voice_id = normalized_voice_id or ELEVENLABS_VOICE_PREMIUM_ID
     else:
-        engine = os.getenv(
-            "TTS_ENGINE",
-            "elevenlabs" if eleven_key else ("openai" if openai_key else "edge"),
-        ).strip().lower()
-        if engine == "elevenlabs":
-            eleven_voice_id = normalized_voice_id
-        elif engine == "openai":
-            openai_voice = normalized_voice_id
-        elif engine == "edge" and normalized_voice_id:
-            edge_voice = normalized_voice_id
+        eleven_voice_id = normalized_voice_id
 
-    return engine, eleven_voice_id, openai_voice, edge_voice
+    return "elevenlabs", eleven_voice_id
 
 
 def generate_tts_for_listing(
     listing: Dict[str, Any],
     output_dir: Optional[Path] = None,
-    voice: str = EDGE_TTS_VOICE,
-    rate: str = EDGE_TTS_RATE,
+    voice: str = "",
+    rate: str = "",
     custom_script: Optional[str] = None,
     tts_engine: Optional[str] = None,
     voice_id: Optional[str] = None,
@@ -898,13 +823,7 @@ def generate_tts_for_listing(
 ) -> Tuple[str, str, str, float, str, bool]:
     """
     Synchronous wrapper to generate full Azerbaijani narration script,
-    voiceover (ElevenLabs / OpenAI / Edge-TTS), and synchronized SRT subtitles.
-
-    - Accepts explicit tts_engine, voice_id, script_angle, version_num, price_drop_info, voice_speed
-      without ever mutating global os.environ.
-    - Writes versioned files (`voice_{bina_id}_v{n}.mp3`, `subs_{bina_id}_v{n}.srt`) when
-      `version_num` is provided, and preserves legacy filenames (`voice_{bina_id}.mp3`,
-      `subs_{bina_id}.srt`) when `version_num` is None.
+    voiceover (ElevenLabs Studio TTS), and synchronized SRT subtitles.
 
     Returns 6-tuple: (script_text, audio_path, srt_path, duration, engine_used, fallback_triggered)
     """
@@ -935,121 +854,33 @@ def generate_tts_for_listing(
         )
     script_text = normalize_azerbaijani_phonetics(raw_script)
 
-    eleven_key = os.getenv("ELEVENLABS_API_KEY", "")
-    openai_key = os.getenv("OPENAI_API_KEY", "")
-    selected_engine, eleven_voice_id, openai_voice, edge_voice = _resolve_tts_routing(
+    eleven_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    if not eleven_key:
+        raise ValueError("ELEVENLABS_API_KEY is required for ElevenLabs TTS synthesis.")
+
+    _, eleven_voice_id = _resolve_tts_routing(
         tts_engine=tts_engine,
         voice_id=voice_id,
-        default_edge_voice=voice,
+        default_voice=voice,
     )
 
-    fallback_triggered = False
-
-    if selected_engine == "elevenlabs":
-        if eleven_key:
-            try:
-                from src.media.elevenlabs_tts import synthesize_elevenlabs_speech, ElevenLabsSynthesisError
-                logger.info("Using ElevenLabs Studio TTS for ultra-realistic human voiceover...")
-                with ELEVENLABS_CONCURRENCY_SEMAPHORE:
-                    duration = synthesize_elevenlabs_speech(
-                        text=script_text,
-                        output_audio_path=audio_path,
-                        output_srt_path=srt_path,
-                        api_key=eleven_key,
-                        voice_id=eleven_voice_id,
-                        model_id=model_id,
-                        speed=voice_speed,
-                    )
-                return (
-                    script_text,
-                    str(audio_path.resolve()),
-                    str(srt_path.resolve()),
-                    duration,
-                    "elevenlabs",
-                    False,
-                )
-            except Exception as e:
-                logger.warning(
-                    f"ElevenLabs TTS failed ({type(e).__name__}: {e}). Falling back to secondary engine..."
-                )
-                fallback_triggered = True
-        else:
-            logger.warning(
-                "ElevenLabs requested but ELEVENLABS_API_KEY is unset. Falling back to secondary engine..."
-            )
-            fallback_triggered = True
-
-    if selected_engine == "openai" and openai_key:
-        try:
-            from src.media.openai_tts import synthesize_openai_speech
-            logger.info("Using OpenAI Studio TTS for natural professional voiceover...")
-            duration = synthesize_openai_speech(
-                text=script_text,
-                output_audio_path=audio_path,
-                output_srt_path=srt_path,
-                api_key=openai_key,
-                voice=openai_voice,
-                model=model_id,
-            )
-            return (
-                script_text,
-                str(audio_path.resolve()),
-                str(srt_path.resolve()),
-                duration,
-                "openai",
-                False,
-            )
-        except Exception as e:
-            logger.warning(f"OpenAI TTS failed: {e}. Falling back to Edge-TTS.")
-            fallback_triggered = True
-
-    # Edge-TTS synthesis (primary or fallback)
-    if fallback_triggered:
-        if voice_speed is not None and abs(voice_speed - 1.0) > 1e-4:
-            pct = int(round((voice_speed - 1.0) * 100))
-            effective_rate = f"+{pct}%" if pct >= 0 else f"{pct}%"
-        else:
-            effective_rate = EDGE_TTS_RATE or "+10%"
-
-        target_voice_str = str(eleven_voice_id or voice_id or "").strip().lower()
-        if target_voice_str in (
-            "dzaip8uahf0qri1fxu8m",
-            "ayan",
-            "banu",
-            "female",
-            "eleven_female",
-        ):
-            effective_voice = "az-AZ-BanuNeural"
-        elif target_voice_str in (
-            "zqjv3hwvraic7fvwz1qr",
-            "arif",
-            "male",
-            "eleven_male",
-        ):
-            effective_voice = "az-AZ-BabekNeural"
-        else:
-            effective_voice = edge_voice or EDGE_TTS_VOICE or "az-AZ-BabekNeural"
-    else:
-        if voice_speed is not None and abs(voice_speed - 1.0) > 1e-4:
-            pct = int(round((voice_speed - 1.0) * 100))
-            effective_rate = f"+{pct}%" if pct >= 0 else f"{pct}%"
-        else:
-            effective_rate = rate or EDGE_TTS_RATE or "+10%"
-        effective_voice = edge_voice or EDGE_TTS_VOICE or "az-AZ-BabekNeural"
-
-    duration = asyncio.run(synthesize_speech_async(
-        text=script_text,
-        output_audio_path=audio_path,
-        output_srt_path=srt_path,
-        voice=effective_voice,
-        rate=effective_rate,
-    ))
-
+    from src.media.elevenlabs_tts import synthesize_elevenlabs_speech
+    logger.info("Using ElevenLabs Studio TTS for ultra-realistic human voiceover...")
+    with ELEVENLABS_CONCURRENCY_SEMAPHORE:
+        duration = synthesize_elevenlabs_speech(
+            text=script_text,
+            output_audio_path=audio_path,
+            output_srt_path=srt_path,
+            api_key=eleven_key,
+            voice_id=eleven_voice_id,
+            model_id=model_id,
+            speed=voice_speed,
+        )
     return (
         script_text,
         str(audio_path.resolve()),
         str(srt_path.resolve()),
         duration,
-        "edge_fallback" if fallback_triggered else "edge",
-        fallback_triggered,
+        "elevenlabs",
+        False,
     )

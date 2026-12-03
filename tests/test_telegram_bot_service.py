@@ -71,8 +71,8 @@ class TestTelegramBotService(unittest.TestCase):
         self.assertIn("scriptset_777888_family", script_kb["inline_keyboard"][0][0]["callback_data"])
 
         voice_kb = get_voice_menu_keyboard("777888")
-        self.assertEqual(len(voice_kb["inline_keyboard"]), 3)
-        self.assertIn("voiceset_777888_eleven_male", voice_kb["inline_keyboard"][0][0]["callback_data"])
+        self.assertEqual(len(voice_kb["inline_keyboard"]), 2)
+        self.assertIn("voiceset_777888_official", voice_kb["inline_keyboard"][0][0]["callback_data"])
 
         pub_kb = get_published_keyboard("777888")
         self.assertIn("Paylaşıldı", pub_kb["inline_keyboard"][0][0]["text"])

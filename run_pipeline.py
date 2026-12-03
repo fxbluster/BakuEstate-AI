@@ -53,8 +53,6 @@ from config.settings import (
     DB_PATH,
     DEFAULT_BG_MUSIC,
     DOWNLOADS_DIR,
-    EDGE_TTS_RATE,
-    EDGE_TTS_VOICE,
     EUR_TO_AZN_RATE,
     FILTER_DIRECT_OWNER_ONLY,
     OUTPUT_DIR,
@@ -1194,8 +1192,6 @@ class BakuEstatePipeline:
             tts_res = generate_tts_for_listing(
                 listing=working_listing,
                 output_dir=OUTPUT_DIR,
-                voice=EDGE_TTS_VOICE,
-                rate=EDGE_TTS_RATE,
                 custom_script=custom_script,
                 tts_engine=voice_engine or route_info.get("voice_engine"),
                 voice_id=voice_id or route_info.get("voice_id"),
@@ -1210,7 +1206,7 @@ class BakuEstatePipeline:
                 script_text, audio_path, srt_path, duration, engine_used, fallback_triggered = tts_res
             else:
                 script_text, audio_path, srt_path, duration = tts_res[:4]
-                engine_used = voice_engine or route_info.get("voice_engine") or "edge-tts"
+                engine_used = voice_engine or route_info.get("voice_engine") or "elevenlabs"
                 fallback_triggered = False
 
             if not self.use_cloud_backend:
@@ -1705,7 +1701,7 @@ def main():
     parser.add_argument("--pages", type=int, default=1, help="Number of bina.az search pages to crawl")
     parser.add_argument("--limit", type=int, default=1, help="Max number of listings to convert into videos")
     parser.add_argument("--listing-id", "--bina-id", type=str, default=None, dest="listing_id", help="Process a specific bina.az ID directly")
-    parser.add_argument("--voice-engine", type=str, default=None, choices=["elevenlabs", "edge-tts"], help="TTS engine override (elevenlabs or edge-tts)")
+    parser.add_argument("--voice-engine", type=str, default=None, choices=["elevenlabs"], help="TTS engine override (elevenlabs)")
     parser.add_argument("--allow-agents", action="store_true", help="Allow agent listings (defaults to owner only)")
     parser.add_argument("--setup-accounts", action="store_true", help="Initialize Google account pool profiles")
     parser.add_argument("--init-db-only", action="store_true", help="Initialize SQLite database schema and exit")

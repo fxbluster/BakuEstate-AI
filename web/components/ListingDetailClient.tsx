@@ -84,33 +84,21 @@ const SCRIPT_ANGLES = [
 const VOICE_OPTIONS = [
   {
     engine: "elevenlabs_v4",
-    voiceId: "arif",
-    preset: "Arif",
-    label: "ElevenLabs v4 — Arif (Kişi, Premium)",
+    voiceId: "8A0lsaAyqqdOEdqG2HVj",
+    preset: "Official",
+    label: "ElevenLabs — Official (Ümumi)",
   },
   {
     engine: "elevenlabs_v4",
-    voiceId: "leyla",
-    preset: "Leyla",
-    label: "ElevenLabs v4 — Leyla (Qadın, Səmimi)",
+    voiceId: "DZaip8UahF0Qri1FxU8M",
+    preset: "Ayan",
+    label: "ElevenLabs — Sərfəli (Ayan)",
   },
   {
     engine: "elevenlabs_v4",
-    voiceId: "kamran",
-    preset: "Kamran",
-    label: "ElevenLabs v4 — Kamran (Dinamik)",
-  },
-  {
-    engine: "openai",
-    voiceId: "nova",
-    preset: "Nova",
-    label: "OpenAI TTS — Nova (Ehtiyat)",
-  },
-  {
-    engine: "openai",
-    voiceId: "onyx",
-    preset: "Onyx",
-    label: "OpenAI TTS — Onyx (Ehtiyat)",
+    voiceId: "IVMbfLv3KqUc4qDj6Yif",
+    preset: "Premium",
+    label: "ElevenLabs — Premium (Lüks)",
   },
 ];
 

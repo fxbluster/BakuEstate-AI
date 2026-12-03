@@ -151,7 +151,8 @@ class TestTTSService(unittest.TestCase):
         temp_dir.cleanup()
 
     def test_6_tuple_unpack_and_engine_provenance(self):
-        """Asserts generate_tts_for_listing returns a 6-tuple with engine and fallback info."""
+        """Asserts generate_tts_for_listing returns a 6-tuple with ElevenLabs provenance."""
+        from unittest.mock import patch
         temp_dir = tempfile.TemporaryDirectory()
         out_dir = Path(temp_dir.name)
         sample = {
@@ -164,84 +165,22 @@ class TestTTSService(unittest.TestCase):
             "has_bill_of_sale": True,
             "is_owner": True,
         }
-        res = generate_tts_for_listing(sample, output_dir=out_dir, tts_engine="edge")
+
+        def fake_eleven(text, output_audio_path, output_srt_path, **kwargs):
+            Path(output_audio_path).write_bytes(b"FakeElevenAudio")
+            Path(output_srt_path).write_text("1\n00:00:00,000 --> 00:00:02,000\nTest\n", encoding="utf-8")
+            return 14.5
+
+        with patch.dict(os.environ, {"ELEVENLABS_API_KEY": "xi-test-key"}), \
+             patch("src.media.elevenlabs_tts.synthesize_elevenlabs_speech", side_effect=fake_eleven):
+            res = generate_tts_for_listing(sample, output_dir=out_dir, tts_engine="elevenlabs")
         self.assertEqual(len(res), 6)
         script, audio_p, srt_p, duration, engine_used, fallback_triggered = res
         self.assertTrue(Path(audio_p).exists())
         self.assertTrue(Path(srt_p).exists())
         self.assertGreater(duration, 0.0)
-        self.assertEqual(engine_used, "edge")
+        self.assertEqual(engine_used, "elevenlabs")
         self.assertFalse(fallback_triggered)
-        temp_dir.cleanup()
-
-    def test_voice_speed_conversion_to_edge_rate(self):
-        """Asserts numeric voice_speed converts to rate percentage on Edge-TTS fallback."""
-        from unittest.mock import patch, AsyncMock
-        from config.settings import EDGE_TTS_RATE
-        temp_dir = tempfile.TemporaryDirectory()
-        out_dir = Path(temp_dir.name)
-        sample = {
-            "bina_id": "test_speed",
-            "price": 100000,
-            "location": "Xırdalan",
-        }
-        expected_default_rate = EDGE_TTS_RATE or "+10%"
-
-        # Case 1: voice_speed = 1.15 -> rate = "+15%"
-        with patch("src.media.tts_service.synthesize_speech_async", new_callable=AsyncMock) as mock_synth:
-            mock_synth.return_value = 15.0
-            _script, _audio_p, _srt_p, _dur, _eng, _fb = generate_tts_for_listing(
-                sample,
-                output_dir=out_dir,
-                tts_engine="edge",
-                voice_speed=1.15,
-            )
-            mock_synth.assert_called_once()
-            _, kwargs = mock_synth.call_args
-            self.assertEqual(kwargs.get("rate"), "+15%")
-
-        # Case 2: voice_speed = 1.0 -> defaults to EDGE_TTS_RATE or "+10%"
-        with patch("src.media.tts_service.synthesize_speech_async", new_callable=AsyncMock) as mock_synth:
-            mock_synth.return_value = 15.0
-            generate_tts_for_listing(
-                sample,
-                output_dir=out_dir,
-                tts_engine="edge",
-                voice_speed=1.0,
-            )
-            mock_synth.assert_called_once()
-            _, kwargs = mock_synth.call_args
-            self.assertEqual(kwargs.get("rate"), expected_default_rate)
-
-        # Case 3: voice_speed = None -> defaults to EDGE_TTS_RATE or "+10%"
-        with patch("src.media.tts_service.synthesize_speech_async", new_callable=AsyncMock) as mock_synth:
-            mock_synth.return_value = 15.0
-            generate_tts_for_listing(
-                sample,
-                output_dir=out_dir,
-                tts_engine="edge",
-                voice_speed=None,
-            )
-            mock_synth.assert_called_once()
-            _, kwargs = mock_synth.call_args
-            self.assertEqual(kwargs.get("rate"), expected_default_rate)
-
-        # Case 4: ElevenLabs fallback with voice_speed=1.15 -> rate = "+15%"
-        with patch("requests.post", side_effect=Exception("ElevenLabs timeout")), \
-             patch("src.media.tts_service.synthesize_speech_async", new_callable=AsyncMock) as mock_synth:
-            mock_synth.return_value = 15.0
-            _script, _a_p, _s_p, _dur, eng, fb = generate_tts_for_listing(
-                sample,
-                output_dir=out_dir,
-                tts_engine="elevenlabs",
-                voice_speed=1.15,
-            )
-            mock_synth.assert_called_once()
-            _, kwargs = mock_synth.call_args
-            self.assertEqual(kwargs.get("rate"), "+15%")
-            self.assertEqual(eng, "edge_fallback")
-            self.assertTrue(fb)
-
         temp_dir.cleanup()
 
     def test_elevenlabs_speed_parameter_serialized(self):
@@ -322,51 +261,17 @@ class TestTTSService(unittest.TestCase):
                         api_key="xi-key",
                     )
 
-        # 2. generate_tts_for_listing catches ElevenLabsSynthesisError and falls back to Edge-TTS
-        sample = {"bina_id": "fallback_test", "price": 100000}
-        with patch("requests.post", side_effect=ElevenLabsSynthesisError("Quota exhausted")):
-            with patch("src.media.tts_service.synthesize_speech_async") as mock_edge_synth:
-                import asyncio
-                mock_edge_synth.return_value = 12.0
-                res = generate_tts_for_listing(
+        # 2. generate_tts_for_listing propagates ElevenLabsSynthesisError directly (Edge-TTS removed)
+        sample = {"bina_id": "err_propagate_test", "price": 100000}
+        with patch.dict(os.environ, {"ELEVENLABS_API_KEY": "xi-key"}), \
+             patch("requests.post", side_effect=ElevenLabsSynthesisError("Quota exhausted")):
+            with self.assertRaises(ElevenLabsSynthesisError):
+                generate_tts_for_listing(
                     sample,
                     output_dir=out_dir,
                     tts_engine="elevenlabs",
                     voice_speed=1.15,
                 )
-                self.assertEqual(len(res), 6)
-                _script, _a_p, _s_p, _dur, engine_used, fallback_triggered = res
-                self.assertEqual(engine_used, "edge_fallback")
-                self.assertTrue(fallback_triggered)
-
-        temp_dir.cleanup()
-
-    def test_openai_tts_mocked_synthesis(self):
-        from unittest.mock import patch, MagicMock
-        from src.media.openai_tts import synthesize_openai_speech
-
-        temp_dir = tempfile.TemporaryDirectory()
-        out_dir = Path(temp_dir.name)
-        audio_p = out_dir / "test_openai.mp3"
-        srt_p = out_dir / "test_openai.srt"
-
-        mock_resp = MagicMock()
-        mock_resp.status_code = 200
-        mock_resp.content = b"ID3FakeMP3AudioBytesForTesting"
-
-        with patch("requests.post", return_value=mock_resp), \
-             patch("src.media.openai_tts.probe_audio_duration_ffmpeg", return_value=24.5):
-            duration = synthesize_openai_speech(
-                text="Bakıda möhtəşəm 3 otaqlı mənzil satışa çıxarıldı",
-                output_audio_path=audio_p,
-                output_srt_path=srt_p,
-                api_key="sk-testkey123"
-            )
-            self.assertEqual(duration, 24.5)
-            self.assertTrue(audio_p.exists())
-            self.assertTrue(srt_p.exists())
-            content = srt_p.read_text(encoding="utf-8")
-            self.assertIn("Bakıda möhtəşəm 3", content)
 
         temp_dir.cleanup()
 
@@ -429,7 +334,12 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
             CHANNEL_AFFORDABLE,
             CHANNEL_GENERAL,
         )
-        from config.settings import ELEVENLABS_VOICE_ARIF, ELEVENLABS_VOICE_AYAN
+        from config.settings import (
+            ELEVENLABS_VOICE_ARIF,
+            ELEVENLABS_VOICE_OFFICIAL,
+            ELEVENLABS_VOICE_PREMIUM,
+            ELEVENLABS_VOICE_AYAN,
+        )
 
         # 1. TIKTOK niche (urgent or price drop >= 10%) -> Ayan
         res_tiktok = route_listing_to_channel({"price": 500_000, "is_urgent": True})
@@ -440,12 +350,12 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(res_tiktok["voice_speed"], 1.15)
         self.assertIsInstance(res_tiktok["voice_speed"], float)
 
-        # 2. LUXURY niche -> Arif
+        # 2. LUXURY niche -> Premium
         res_lux = route_listing_to_channel({"price": 300_000})
         self.assertEqual(res_lux["channel_niche"], CHANNEL_LUXURY)
         self.assertEqual(res_lux["voice_engine"], "elevenlabs")
-        self.assertEqual(res_lux["voice_id"], "ZQJv3hwvRAIC7fvWZ1Qr")
-        self.assertEqual(res_lux["voice_id"], ELEVENLABS_VOICE_ARIF)
+        self.assertEqual(res_lux["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
+        self.assertEqual(res_lux["voice_id"], ELEVENLABS_VOICE_PREMIUM)
         self.assertEqual(res_lux["voice_speed"], 1.0)
         self.assertIsInstance(res_lux["voice_speed"], float)
 
@@ -458,12 +368,12 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(res_aff["voice_speed"], 1.0)
         self.assertIsInstance(res_aff["voice_speed"], float)
 
-        # 4. GENERAL niche -> Arif
+        # 4. GENERAL niche -> Official
         res_gen = route_listing_to_channel({"price": 180_000, "location": "Yasamal"})
         self.assertEqual(res_gen["channel_niche"], CHANNEL_GENERAL)
         self.assertEqual(res_gen["voice_engine"], "elevenlabs")
-        self.assertEqual(res_gen["voice_id"], "ZQJv3hwvRAIC7fvWZ1Qr")
-        self.assertEqual(res_gen["voice_id"], ELEVENLABS_VOICE_ARIF)
+        self.assertEqual(res_gen["voice_id"], "8A0lsaAyqqdOEdqG2HVj")
+        self.assertEqual(res_gen["voice_id"], ELEVENLABS_VOICE_OFFICIAL)
         self.assertEqual(res_gen["voice_speed"], 1.0)
         self.assertIsInstance(res_gen["voice_speed"], float)
 
@@ -491,7 +401,7 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
             res = route_listing_to_channel(sample)
             self.assertEqual(res["channel_niche"], CHANNEL_LUXURY, f"Failed for {sample}")
             self.assertEqual(res["voice_engine"], "elevenlabs")
-            self.assertEqual(res["voice_id"], "ZQJv3hwvRAIC7fvWZ1Qr")
+            self.assertEqual(res["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
 
         # Suburban districts -> AFFORDABLE (Ayan: DZaip8UahF0Qri1FxU8M) even if price is > 120k (but < 250k)
         suburban_samples = [
@@ -514,10 +424,10 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(res_aff_price["channel_niche"], CHANNEL_AFFORDABLE)
         self.assertEqual(res_aff_price["voice_id"], "DZaip8UahF0Qri1FxU8M")
 
-        # Price boundary > 120k and < 250k non-elite non-suburban -> GENERAL (Arif)
+        # Price boundary > 120k and < 250k non-elite non-suburban -> GENERAL (Official)
         res_gen_price = route_listing_to_channel({"price": 120001, "location": "Yasamal"})
         self.assertEqual(res_gen_price["channel_niche"], CHANNEL_GENERAL)
-        self.assertEqual(res_gen_price["voice_id"], "ZQJv3hwvRAIC7fvWZ1Qr")
+        self.assertEqual(res_gen_price["voice_id"], "8A0lsaAyqqdOEdqG2HVj")
 
         # Priority 1: urgent overrides elite central district -> TIKTOK (Ayan)
         res_urgent_elite = route_listing_to_channel({
@@ -532,7 +442,12 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         """Asserts voice resolution for Arif and Ayan, and verifies EXAVITQu4vr4xnSDxMaL is completely absent."""
         from src.media.elevenlabs_tts import resolve_elevenlabs_voice_id, ELEVENLABS_VOICE_ALIASES
         from src.media.tts_service import _resolve_tts_routing
-        from config.settings import ELEVENLABS_VOICE_ARIF, ELEVENLABS_VOICE_AYAN
+        from config.settings import (
+            ELEVENLABS_VOICE_ARIF,
+            ELEVENLABS_VOICE_OFFICIAL,
+            ELEVENLABS_VOICE_PREMIUM,
+            ELEVENLABS_VOICE_AYAN,
+        )
 
         # 1. Voice resolution for Arif
         self.assertEqual(resolve_elevenlabs_voice_id("arif"), "ZQJv3hwvRAIC7fvWZ1Qr")
@@ -548,11 +463,11 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(resolve_elevenlabs_voice_id(ELEVENLABS_VOICE_AYAN), "DZaip8UahF0Qri1FxU8M")
 
         # 3. tts_service _resolve_tts_routing
-        _eng, arif_vid, _, _ = _resolve_tts_routing("arif", None, "az-AZ-BabekNeural")
+        _eng, arif_vid = _resolve_tts_routing("arif", None)
         self.assertEqual(arif_vid, "ZQJv3hwvRAIC7fvWZ1Qr")
-        _eng, ayan_vid, _, _ = _resolve_tts_routing("ayan", None, "az-AZ-BanuNeural")
+        _eng, ayan_vid = _resolve_tts_routing("ayan", None)
         self.assertEqual(ayan_vid, "DZaip8UahF0Qri1FxU8M")
-        _eng, ef_vid, _, _ = _resolve_tts_routing("eleven_female", None, "az-AZ-BanuNeural")
+        _eng, ef_vid = _resolve_tts_routing("eleven_female", None)
         self.assertEqual(ef_vid, "DZaip8UahF0Qri1FxU8M")
 
         # 4. Assert EXAVITQu4vr4xnSDxMaL is completely absent
@@ -596,11 +511,12 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
             standout_features=["genis zal", "panoramik pəncərələr"],
         )
         with tempfile.TemporaryDirectory() as td:
-            with patch("src.media.tts_service.synthesize_speech_async", return_value=25.0):
+            with patch.dict(os.environ, {"ELEVENLABS_API_KEY": "xi-test-key"}), \
+                 patch("src.media.elevenlabs_tts.synthesize_elevenlabs_speech", return_value=25.0):
                 res = generate_tts_for_listing(
                     listing=sample_listing,
                     output_dir=Path(td),
-                    tts_engine="edge-tts",
+                    tts_engine="elevenlabs",
                     visual_profile=vp,
                 )
                 script_text = res[0]

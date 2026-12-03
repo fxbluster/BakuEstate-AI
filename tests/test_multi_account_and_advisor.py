@@ -138,7 +138,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_lux1["channel_niche"], CHANNEL_LUXURY)
         self.assertEqual(res_lux1["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_lux1["voice_engine"], "elevenlabs")
-        self.assertEqual(res_lux1["voice_id"], ELEVENLABS_VOICE_ARIF)
+        self.assertEqual(res_lux1["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
         self.assertEqual(res_lux1["voice_speed"], 1.0)
         self.assertEqual(res_lux1["music_track"], "ambient_lounge.mp3")
 
@@ -182,7 +182,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_gen["channel_niche"], CHANNEL_GENERAL)
         self.assertEqual(res_gen["target_account_handle"], ACCOUNT_GENERAL)
         self.assertEqual(res_gen["voice_engine"], "elevenlabs")
-        self.assertEqual(res_gen["voice_id"], ELEVENLABS_VOICE_ARIF)
+        self.assertEqual(res_gen["voice_id"], "8A0lsaAyqqdOEdqG2HVj")
         self.assertEqual(res_gen["voice_speed"], 1.0)
         self.assertEqual(res_gen["music_track"], "modern_lofi.mp3")
 
@@ -222,12 +222,10 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
             )
 
             # Voice ID assertions
-            if niche in (CHANNEL_LUXURY, CHANNEL_GENERAL):
-                self.assertEqual(
-                    route["voice_id"],
-                    ELEVENLABS_VOICE_ARIF,
-                    f"{niche} must use Arif voice ID ({ELEVENLABS_VOICE_ARIF})"
-                )
+            if niche == CHANNEL_LUXURY:
+                self.assertEqual(route["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
+            elif niche == CHANNEL_GENERAL:
+                self.assertEqual(route["voice_id"], "8A0lsaAyqqdOEdqG2HVj")
             else:
                 self.assertEqual(
                     route["voice_id"],
@@ -433,31 +431,18 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
             "area": 120,
         }
 
-        # A. Mock ElevenLabs Failure -> Failover to Edge-TTS
-        async def fake_edge_synth(text, output_audio_path, output_srt_path, **kwargs):
-            Path(output_audio_path).write_bytes(b"FakeEdgeAudio")
-            Path(output_srt_path).write_text("1\n00:00:00,000 --> 00:00:02,000\nFake Edge\n", encoding="utf-8")
-            return 2.5
-
+        # A. Mock ElevenLabs Failure -> Propagates exception (Edge-TTS fallback removed)
         with (
             patch.dict(os.environ, {"ELEVENLABS_API_KEY": "xi-test-key-123"}),
             patch("src.media.elevenlabs_tts.synthesize_elevenlabs_speech", side_effect=Exception("HTTP 429 Quota Exceeded")),
-            patch("src.media.tts_service.synthesize_speech_async", side_effect=fake_edge_synth),
         ):
-            result = generate_tts_for_listing(
-                listing,
-                tts_engine="elevenlabs",
-                voice_speed=1.0,
-                output_dir=self.temp_dir,
-            )
-
-            self.assertEqual(len(result), 6, "generate_tts_for_listing must return 6-tuple")
-            _script_text, audio_path, _srt_path, duration, engine_used, fallback_triggered = result
-
-            self.assertTrue(fallback_triggered, "fallback_triggered must be True upon ElevenLabs error")
-            self.assertEqual(engine_used, "edge_fallback", "engine_used must be 'edge_fallback'")
-            self.assertGreater(duration, 0)
-            self.assertTrue(Path(audio_path).exists())
+            with self.assertRaises(Exception):
+                generate_tts_for_listing(
+                    listing,
+                    tts_engine="elevenlabs",
+                    voice_speed=1.0,
+                    output_dir=self.temp_dir,
+                )
 
         # B. Mock ElevenLabs Success -> Normal studio audio
         def fake_eleven_synth(text, output_audio_path, output_srt_path, **kwargs):

@@ -233,29 +233,22 @@ GOOGLE_ACCOUNT_PROFILES = [f"acc_{i+1}" for i in range(GOOGLE_POOL_SIZE)]
 ACCOUNT_COOLDOWN_SECONDS = int(os.getenv("ACCOUNT_COOLDOWN_SECONDS", "15"))  # 15 seconds natural pacing between requests
 ACCOUNT_DAILY_QUOTA = int(os.getenv("ACCOUNT_DAILY_QUOTA", "50"))
 
-# Microsoft Edge-TTS Settings
-EDGE_TTS_VOICE = os.getenv("EDGE_TTS_VOICE", "az-AZ-BabekNeural")
-EDGE_TTS_RATE = os.getenv("EDGE_TTS_RATE", "+10%")
-EDGE_TTS_VOLUME = os.getenv("EDGE_TTS_VOLUME", "+0%")
-
 # ElevenLabs Studio SOTA TTS Settings
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
 ELEVENLABS_VOICE_ARIF = os.getenv("ELEVENLABS_VOICE_ARIF", "ZQJv3hwvRAIC7fvWZ1Qr")
 ELEVENLABS_VOICE_AYAN = os.getenv("ELEVENLABS_VOICE_AYAN", "DZaip8UahF0Qri1FxU8M")
 ELEVENLABS_VOICE_BANU = ELEVENLABS_VOICE_AYAN  # Backward compatibility alias
-ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", ELEVENLABS_VOICE_ARIF)
+ELEVENLABS_VOICE_OFFICIAL = os.getenv("ELEVENLABS_VOICE_OFFICIAL", "8A0lsaAyqqdOEdqG2HVj")
+ELEVENLABS_VOICE_PREMIUM = os.getenv("ELEVENLABS_VOICE_PREMIUM", "IVMbfLv3KqUc4qDj6Yif")
+ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", ELEVENLABS_VOICE_OFFICIAL)
 _raw_eleven_model = os.getenv("ELEVENLABS_MODEL_ID", "eleven_v4_turbo")
 if _raw_eleven_model in ("eleven_multilingual_v2", "multilingual_v2", "eleven_v4", ""):
     ELEVENLABS_MODEL_ID = "eleven_v4_turbo"
 else:
     ELEVENLABS_MODEL_ID = _raw_eleven_model
 
-# OpenAI Professional Studio TTS Settings
-TTS_ENGINE = os.getenv("TTS_ENGINE", "elevenlabs" if os.getenv("ELEVENLABS_API_KEY") else ("openai" if os.getenv("OPENAI_API_KEY") else "edge")).lower()
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-OPENAI_TTS_MODEL = os.getenv("OPENAI_TTS_MODEL", "tts-1")  # 'tts-1' or 'tts-1-hd'
-OPENAI_TTS_VOICE = os.getenv("OPENAI_TTS_VOICE", "onyx")   # onyx, alloy, echo, nova, shimmer
-OPENAI_TTS_SPEED = _safe_float(os.getenv("OPENAI_TTS_SPEED"), 1.05)
+# TTS Engine Settings (ElevenLabs only)
+TTS_ENGINE = os.getenv("TTS_ENGINE", "elevenlabs").lower()
 
 # Video Compositor Settings (9:16 vertical short format for Reels/TikTok/Shorts)
 VIDEO_WIDTH = 1080

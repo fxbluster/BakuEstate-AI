@@ -160,11 +160,6 @@ def generate_crm_caption(
         f"💰 <b>Qiymət:</b> {formatted_price} {curr} | 📍 <b>Ərazi:</b> {loc}"
     ]
 
-    is_fallback = fallback_triggered or bool(listing.get("tts_fallback") or listing.get("fallback_triggered"))
-    if is_fallback:
-        lines.append("")
-        lines.append("⚠️ <b>DİQQƏT:</b> ElevenLabs balansı/kvotası bitdiyi üçün bu video müvəqqəti Edge-TTS ilə hazırlandı.")
-
     return "\n".join(lines)
 
 

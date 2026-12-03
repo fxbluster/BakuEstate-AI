@@ -22,11 +22,15 @@ try:
         ELEVENLABS_VOICE_ARIF,
         ELEVENLABS_VOICE_AYAN,
         ELEVENLABS_VOICE_BANU,
+        ELEVENLABS_VOICE_OFFICIAL,
+        ELEVENLABS_VOICE_PREMIUM,
     )
 except ImportError:
     ELEVENLABS_VOICE_ARIF = os.getenv("ELEVENLABS_VOICE_ARIF", "ZQJv3hwvRAIC7fvWZ1Qr")
     ELEVENLABS_VOICE_AYAN = os.getenv("ELEVENLABS_VOICE_AYAN", "DZaip8UahF0Qri1FxU8M")
     ELEVENLABS_VOICE_BANU = ELEVENLABS_VOICE_AYAN
+    ELEVENLABS_VOICE_OFFICIAL = os.getenv("ELEVENLABS_VOICE_OFFICIAL", "8A0lsaAyqqdOEdqG2HVj")
+    ELEVENLABS_VOICE_PREMIUM = os.getenv("ELEVENLABS_VOICE_PREMIUM", "IVMbfLv3KqUc4qDj6Yif")
 
 CHANNEL_TIKTOK = "TIKTOK"
 CHANNEL_LUXURY = "LUXURY"
@@ -226,7 +230,7 @@ def route_listing_to_channel(
             "target_account_handle": _acct(CHANNEL_LUXURY, ACCOUNT_LUXURY),
             "channel_niche": CHANNEL_LUXURY,
             "voice_engine": "elevenlabs",
-            "voice_id": ELEVENLABS_VOICE_ARIF,
+            "voice_id": ELEVENLABS_VOICE_PREMIUM,
             "voice_speed": 1.0,
             "music_track": "ambient_lounge.mp3",
         }
@@ -245,7 +249,7 @@ def route_listing_to_channel(
             "target_account_handle": _acct(CHANNEL_GENERAL, ACCOUNT_GENERAL),
             "channel_niche": CHANNEL_GENERAL,
             "voice_engine": "elevenlabs",
-            "voice_id": ELEVENLABS_VOICE_ARIF,
+            "voice_id": ELEVENLABS_VOICE_OFFICIAL,
             "voice_speed": 1.0,
             "music_track": "modern_lofi.mp3",
         }
