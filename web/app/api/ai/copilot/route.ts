@@ -942,26 +942,47 @@ Hər kart üçün:
             )
           )
         );
-        const [recentRes, mentionedRes] = await Promise.all([
-          supabaseAdmin
-            .from("listings")
-            .select(
-              "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
-            )
-            .eq("agency_id", operator.agencyId)
-            .eq("source_availability", "ACTIVE")
-            .order("first_seen_at", { ascending: false })
-            .limit(8),
-          mentionedBinaIds.length > 0
-            ? supabaseAdmin
-                .from("listings")
-                .select(
-                  "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
-                )
-                .eq("agency_id", operator.agencyId)
-                .in("bina_id", mentionedBinaIds)
-            : Promise.resolve({ data: [] }),
-        ]);
+        const [recentRes, mentionedRes, totalActiveRes, completedRendersRes, leadsCountRes] =
+          await Promise.all([
+            supabaseAdmin
+              .from("listings")
+              .select(
+                "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
+              )
+              .eq("agency_id", operator.agencyId)
+              .eq("source_availability", "ACTIVE")
+              .order("first_seen_at", { ascending: false })
+              .limit(15),
+            mentionedBinaIds.length > 0
+              ? supabaseAdmin
+                  .from("listings")
+                  .select(
+                    "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
+                  )
+                  .eq("agency_id", operator.agencyId)
+                  .in("bina_id", mentionedBinaIds)
+              : Promise.resolve({ data: [] }),
+            supabaseAdmin
+              .from("listings")
+              .select("id", { count: "exact", head: true })
+              .eq("agency_id", operator.agencyId)
+              .eq("source_availability", "ACTIVE"),
+            supabaseAdmin
+              .from("render_versions")
+              .select("listing_id")
+              .eq("agency_id", operator.agencyId)
+              .eq("status", "COMPLETED")
+              .is("storage_pruned_at", null)
+              .not("video_cdn_url", "is", null),
+            supabaseAdmin
+              .from("buyer_leads")
+              .select("id", { count: "exact", head: true })
+              .eq("agency_id", operator.agencyId),
+          ]);
+
+        const videoReadyIds = new Set<string>(
+          (completedRendersRes.data ?? []).map((r) => String(r.listing_id))
+        );
 
         const mergedMap = new Map<string, NonNullable<typeof recentRes.data>[number]>();
         for (const l of mentionedRes.data ?? []) {
@@ -972,8 +993,13 @@ Hər kart üçün:
         }
         const activeListings = Array.from(mergedMap.values());
 
+        const totalActive = totalActiveRes.count ?? activeListings.length;
+        const totalWithVideo = videoReadyIds.size;
+        const totalLeads = leadsCountRes.count ?? 0;
+        const headerLine = `Ümumi Portfel Statistikası: ${totalActive} aktiv elan, ${totalWithVideo} videolu elan, ${totalLeads} qeydə alınmış müştəri (lead).`;
+
         if (activeListings.length > 0) {
-          activePortfolioSummary = activeListings
+          const listLines = activeListings
             .map(
               (l) =>
                 `- #${l.bina_id || l.id} (id:${l.id}): ${l.title || "Mənzil"}, ${Number(
@@ -982,11 +1008,14 @@ Hər kart üçün:
                   l.district_normalized || l.location || "Bakı"
                 }), Sahə: ${l.area || "-"} m², Otaq: ${
                   l.rooms || "-"
-                }, Kupça: ${l.has_bill_of_sale ? "Var" : "Yoxdur"}, Status: ${
-                  l.editorial_status || l.pipeline_status
-                }`
+                }, Kupça: ${l.has_bill_of_sale ? "Var" : "Yoxdur"}, Video: ${
+                  videoReadyIds.has(l.id) ? "Hazır" : "Yoxdur"
+                }, Status: ${l.editorial_status || l.pipeline_status}`
             )
             .join("\n");
+          activePortfolioSummary = `${headerLine}\n${listLines}`;
+        } else {
+          activePortfolioSummary = headerLine;
         }
       } catch (e) {
         console.warn("[COPILOT AGENT CHAT] Error loading portfolio listings:", e);

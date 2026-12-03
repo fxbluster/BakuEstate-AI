@@ -331,6 +331,7 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
           />
           <button
             type="button"
+            aria-label="Mesaj göndər"
             disabled={!inputText.trim() || isLoading}
             onClick={() => handleSendMessage()}
             className="absolute right-2 flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-r from-gold-500 to-amber-500 hover:from-gold-400 hover:to-amber-400 text-obsidian-950 shadow-sm transition disabled:opacity-40"
