@@ -128,49 +128,33 @@ def create_hero_badge(
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    # 1. High-contrast Frosted Dark Glass Card
+    # 1. Clean Minimal Frosted Dark Card (natural editorial look, no AI clutter)
     draw.rounded_rectangle(
         [0, 0, width - 1, height - 1],
         radius=24,
-        fill=(10, 14, 24, 215),
-        outline=(accent_color[0], accent_color[1], accent_color[2], 145),
+        fill=(10, 14, 24, 210),
+        outline=(255, 255, 255, 45),
         width=2,
     )
 
-    # Vertical architectural accent bar on the left
-    bar_pad_y = max(18, int(height * 0.11))
-    draw.rounded_rectangle(
-        [20, bar_pad_y, 28, height - bar_pad_y],
-        radius=4,
-        fill=accent_color,
-    )
-
     font_tag = get_best_font(size=max(18, int(22 * scale)), bold=True)
-    font_price = get_best_font(size=max(42, int(78 * scale)), bold=True)
-    font_specs = get_best_font(size=max(24, int(35 * scale)), bold=True)
-    font_hook = get_best_font(size=max(20, int(27 * scale)), bold=True)
+    font_price = get_best_font(size=max(42, int(76 * scale)), bold=True)
+    font_specs = get_best_font(size=max(24, int(34 * scale)), bold=True)
 
-    # 2. High-impact Scroll-Stopping Pill Badges Row (instant hook at t=0)
+    # 2. Max 2 crisp factual tags (no generic AI archetype pills)
     has_kupca = bool(listing.get("has_bill_of_sale", False))
     is_urgent = bool(listing.get("is_urgent", False))
     is_owner = bool(listing.get("is_owner", False))
     pill_defs: List[Tuple[str, Tuple[int, int, int, int], Tuple[int, int, int, int]]] = []
     if is_urgent:
-        pill_defs.append(("⚡ TƏCİLİ SATILIR!", (220, 38, 38, 245), (255, 255, 255, 255)))
+        pill_defs.append(("TƏCİLİ", (220, 38, 38, 240), (255, 255, 255, 255)))
     elif is_owner:
-        pill_defs.append(("SAHİBİNDƏN • KOMİSSİYASIZ", (220, 38, 38, 240), (255, 255, 255, 255)))
+        pill_defs.append(("SAHİBİNDƏN", (220, 38, 38, 235), (255, 255, 255, 255)))
     if has_kupca:
-        pill_defs.append(("KUPÇALI", (16, 185, 129, 240), (255, 255, 255, 255)))
-    for pill_name, _ in style["default_pills"]:
-        if len(pill_defs) < 3 and all(p[0] != pill_name for p in pill_defs):
-            pill_defs.append((
-                pill_name,
-                (accent_color[0], accent_color[1], accent_color[2], 240),
-                (15, 23, 42, 255),
-            ))
+        pill_defs.append(("KUPÇALI", (16, 185, 129, 235), (255, 255, 255, 255)))
 
-    x_text = 48
-    y_tag = max(18, int(height * 0.08))
+    x_text = 44
+    y_tag = max(16, int(height * 0.10))
     cur_x = x_text
     for p_label, p_bg, p_fg in pill_defs:
         cur_x = _draw_pill_tag(
@@ -183,16 +167,16 @@ def create_hero_badge(
     curr = listing.get("currency") or "AZN"
     try:
         num_price = float(price) if price is not None else 0.0
-        formatted_price = f"{int(num_price):,}".replace(",", " ") if num_price > 0 else "Münasib Qiymət"
+        formatted_price = f"{int(num_price):,}".replace(",", " ") if num_price > 0 else "Qiymət razılaşma"
     except (ValueError, TypeError):
-        formatted_price = "Münasib Qiymət"
+        formatted_price = "Qiymət razılaşma"
 
     price_str = f"{formatted_price} {curr}"
-    y_price = max(58, int(height * 0.25))
+    y_price = max(54, int(height * 0.30)) if pill_defs else max(28, int(height * 0.18))
     draw.text((x_text, y_price), price_str, font=font_price, fill=(255, 255, 255, 255))
 
     # 4. Clean Location & Specs Line
-    raw_loc = listing.get("location") or listing.get("address") or "Bakı şəhəri"
+    raw_loc = listing.get("location") or listing.get("address") or "Bakı"
     loc_clean = re.sub(r'\bq\.(?=\s|$|[,\.!])', 'qəs.', raw_loc, flags=re.IGNORECASE).strip()
     loc_clean = re.sub(r'\bm\.(?=\s|$|[,\.!])', 'm.', loc_clean, flags=re.IGNORECASE).strip()
     loc_clean = re.sub(r'\bküç\.(?=\s|$|[,\.!])', 'küç.', loc_clean, flags=re.IGNORECASE).strip()
@@ -207,30 +191,10 @@ def create_hero_badge(
             specs_parts.append(f"{int(float(area))} m²")
         except Exception:
             specs_parts.append(f"{area} m²")
-    specs_display = "  ·  ".join(specs_parts)
+    specs_display = "  |  ".join(specs_parts)
 
-    y_specs = max(112, int(height * 0.56))
+    y_specs = max(108, int(height * 0.70))
     draw.text((x_text, y_specs), specs_display, font=font_specs, fill=accent_color)
-
-    # 5. Punchy Hook Headline (for tall intro cards)
-    if height >= 230:
-        default_hooks = {
-            "luxury": "Premium təmirli, eksklüziv yaşayış fürsəti!",
-            "villa": "Geniş həyətli, tam hazır xüsusi mülk!",
-            "commercial": "Yüksək gəlirli hazır obyekt təklifi!",
-            "budget": "Əla yerləşmə və sərfəli qiymət fürsəti!",
-        }
-        resolved_hook = (hook_text or "").strip()
-        if not resolved_hook:
-            ab_meta = listing.get("ab_metadata") if isinstance(listing.get("ab_metadata"), dict) else {}
-            vp = ab_meta.get("visual_profile") if isinstance(ab_meta.get("visual_profile"), dict) else {}
-            resolved_hook = str(vp.get("hook_sentence_az") or "").strip()
-        if not resolved_hook:
-            resolved_hook = default_hooks.get(style_key, default_hooks["budget"])
-        if len(resolved_hook) > 58:
-            resolved_hook = resolved_hook[:55].rstrip() + "..."
-        y_hook = int(height * 0.75)
-        draw.text((x_text, y_hook), resolved_hook, font=font_hook, fill=(241, 245, 249, 250))
 
     if not output_path:
         output_path = Path("data/output/hero_badge.png")
@@ -305,67 +269,39 @@ def create_persistent_top_pill(
 def create_logo_watermark(
     output_path: Optional[Path] = None,
     logo_path: Optional[Path] = None,
-    brand_text: str = "BAKU ESTATE",
-    opacity: float = 0.78,
-    width: int = 180,
-    height: int = 40
+    brand_text: str = "",
+    opacity: float = 0.95,
+    width: int = 128,
+    height: int = 128
 ) -> Path:
     """
-    Generates a compact, semi-transparent brand logo watermark pill (icon + brand name)
-    for anti-theft content protection across the full video duration.
-    Compact pill dimensions: width=180, height=40 for mobile safe-zone placement at x=860, y=24.
+    Generates a clean, large circular logo emblem watermark (no side text)
+    using the exact assets/logo.png for top-right placement.
     """
     if logo_path is None:
         logo_path = Path(__file__).resolve().parent.parent.parent / "assets" / "logo.png"
 
-    w, h = width, height
-    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-
-    # Subtle translucent dark smoked glass pill
-    radius = h // 2
-    draw.rounded_rectangle(
-        [0, 0, w, h],
-        radius=radius,
-        fill=(10, 14, 22, 130),
-        outline=(245, 215, 145, 95),
-        width=1
-    )
-
-    icon_size = max(16, h - 12)
-    icon_x = 6
-    icon_y = (h - icon_size) // 2
+    size = max(width, height)
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
 
     if logo_path.exists():
         try:
             with Image.open(logo_path) as raw_logo:
                 logo = raw_logo.convert("RGBA")
                 lw, lh = logo.size
-                margin = int(min(lw, lh) * 0.14)
-                logo = logo.crop((margin, margin, lw - margin, lh - margin))
-                logo = logo.resize((icon_size, icon_size), Image.Resampling.LANCZOS)
+                side = min(lw, lh)
+                left = (lw - side) // 2
+                top = (lh - side) // 2
+                logo = logo.crop((left, top, left + side, top + side))
+                logo = logo.resize((size, size), Image.Resampling.LANCZOS)
 
-                # Circular mask for emblem
-                mask = Image.new("L", (icon_size, icon_size), 0)
-                ImageDraw.Draw(mask).ellipse([0, 0, icon_size, icon_size], fill=255)
-                img.paste(logo, (icon_x, icon_y), mask)
+                mask = Image.new("L", (size, size), 0)
+                ImageDraw.Draw(mask).ellipse([0, 0, size - 1, size - 1], fill=255)
+                img.paste(logo, (0, 0), mask)
         except Exception as e:
             logger.warning(f"Could not embed logo image {logo_path}: {e}")
 
-    font_brand_size = max(10, int(h * 0.32))  # 12-13pt for h=40
-    font_sub_size = max(7, int(h * 0.20))     # 8-9pt for h=40
-
-    font_brand = get_best_font(size=font_brand_size, bold=True)
-    font_sub = get_best_font(size=font_sub_size, bold=False)
-
-    text_x = icon_x + icon_size + 6
-    text_y_brand = max(4, int(h * 0.15))
-    text_y_sub = max(18, int(h * 0.54))
-
-    draw.text((text_x, text_y_brand), brand_text, font=font_brand, fill=(255, 245, 215, 240))
-    draw.text((text_x, text_y_sub), "VERIFIED LISTING", font=font_sub, fill=(210, 220, 235, 230))
-
-    # Apply global subtle opacity so watermark protects video without distracting
+    # Apply global opacity (high by default: 0.95)
     if 0.0 < opacity < 1.0:
         alpha = img.getchannel("A")
         alpha = alpha.point(lambda p: int(p * opacity))
@@ -375,7 +311,7 @@ def create_logo_watermark(
         output_path = Path("data/output/logo_watermark.png")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(str(output_path), "PNG")
-    logger.info(f"Created brand logo watermark: {output_path} ({w}x{h})")
+    logger.info(f"Created brand logo watermark: {output_path} ({size}x{size})")
     return output_path
 
 

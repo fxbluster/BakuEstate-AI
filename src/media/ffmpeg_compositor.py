@@ -546,20 +546,20 @@ class VideoCompositor:
             bottom_scrim_path = temp_dir / "bottom_scrim.png"
             create_bottom_scrim_png(bottom_scrim_path)
 
-            # 3. Generate bold scroll-stopping intro card (instant t=0 to t=3.8s) + persistent top pill (t>=3.8s)
+            # 3. Generate clean editorial intro card (instant t=0 to t=3.8s) + persistent top pill (t>=3.8s)
             hero_badge_path = temp_dir / "hero_badge.png"
-            create_hero_badge(listing, hero_badge_path, width=960, height=340, archetype=archetype)
+            create_hero_badge(listing, hero_badge_path, width=920, height=220, archetype=archetype)
 
             top_pill_path = temp_dir / "top_info_pill.png"
-            create_persistent_top_pill(listing, top_pill_path, width=840, height=60, archetype=archetype)
+            create_persistent_top_pill(listing, top_pill_path, width=760, height=58, archetype=archetype)
 
             # 4. Generate safe-zone CTA badge
             cta_badge_path = temp_dir / "cta_badge.png"
             create_cta_badge(listing, cta_badge_path)
 
-            # 5. Generate anti-theft brand logo watermark (persistent across entire video)
+            # 5. Generate large circular brand logo watermark (top-right, no side text)
             logo_watermark_path = temp_dir / "logo_watermark.png"
-            create_logo_watermark(logo_watermark_path)
+            create_logo_watermark(logo_watermark_path, width=128, height=128, opacity=0.95)
 
             # Build video filtergraph timings
             hero_end_time = min(3.8, max(1.8, total_duration - 1.5))
@@ -579,10 +579,10 @@ class VideoCompositor:
 
             v_filters = [
                 f"[0:v][1:v]overlay=0:0:format=auto[v_scrim]",
-                f"[v_scrim][4:v]overlay=x=860:y=24:format=auto[v_brand]",
+                f"[v_scrim][4:v]overlay=x=W-w-36:y=36:format=auto[v_brand]",
                 f"[2:v]fade=out:st={max(0.5, hero_end_time - 0.35):.2f}:d=0.35:alpha=1[v_hero_faded]",
-                f"[v_brand][v_hero_faded]overlay=x=(W-w)/2:y=220:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]",
-                f"[v_hero][5:v]overlay=x=(W-w)/2:y=108:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]",
+                f"[v_brand][v_hero_faded]overlay=x=(W-w)/2:y=240:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]",
+                f"[v_hero][5:v]overlay=x=40:y=70:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]",
                 f"[v_top][3:v]overlay=x=(W-w)/2:y=1540:enable='gte(t,{cta_start_time:.2f})':format=auto[v_cta]",
                 f"[v_cta]subtitles='{escaped_ass}'[v_out]"
             ]
