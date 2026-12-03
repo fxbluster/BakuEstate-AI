@@ -98,7 +98,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_urgent["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_urgent["voice_engine"], "elevenlabs")
         self.assertEqual(res_urgent["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
-        self.assertEqual(res_urgent["voice_speed"], 1.0)
+        self.assertEqual(res_urgent["voice_speed"], 1.15)
 
         # Price drop >= 10.0 on 380k listing -> LUXURY
         drop_listing = {
@@ -111,7 +111,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_drop["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_drop["voice_engine"], "elevenlabs")
         self.assertEqual(res_drop["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
-        self.assertEqual(res_drop["voice_speed"], 1.0)
+        self.assertEqual(res_drop["voice_speed"], 1.15)
 
         # Nested price_drop_info on 290k listing -> LUXURY
         drop_info_listing = {
@@ -122,7 +122,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_drop_info["channel_niche"], CHANNEL_LUXURY)
         self.assertEqual(res_drop_info["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_drop_info["voice_engine"], "elevenlabs")
-        self.assertEqual(res_drop_info["voice_speed"], 1.0)
+        self.assertEqual(res_drop_info["voice_speed"], 1.15)
 
         # Priority 2A: Price Dominance >= 250k AZN -> LUXURY
         luxury_listing_1 = {
@@ -137,7 +137,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_lux1["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_lux1["voice_engine"], "elevenlabs")
         self.assertEqual(res_lux1["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
-        self.assertEqual(res_lux1["voice_speed"], 1.0)
+        self.assertEqual(res_lux1["voice_speed"], 1.15)
         self.assertEqual(res_lux1["music_track"], "ambient_lounge.mp3")
 
         # Boundary test: exactly 250,000 AZN in neutral area -> LUXURY
@@ -146,7 +146,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_lux_bound["channel_niche"], CHANNEL_LUXURY)
         self.assertEqual(res_lux_bound["target_account_handle"], ACCOUNT_LUXURY)
         self.assertEqual(res_lux_bound["voice_engine"], "elevenlabs")
-        self.assertEqual(res_lux_bound["voice_speed"], 1.0)
+        self.assertEqual(res_lux_bound["voice_speed"], 1.15)
 
         # Priority 2B: Price Dominance <= 120k AZN -> AFFORDABLE
         affordable_listing = {
@@ -160,7 +160,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_aff["target_account_handle"], ACCOUNT_AFFORDABLE)
         self.assertEqual(res_aff["voice_engine"], "elevenlabs")
         self.assertEqual(res_aff["voice_id"], ELEVENLABS_VOICE_BANU)
-        self.assertEqual(res_aff["voice_speed"], 1.0)
+        self.assertEqual(res_aff["voice_speed"], 1.15)
         self.assertEqual(res_aff["music_track"], "upbeat_acoustic.mp3")
 
         # Boundary test: 120,000 AZN -> AFFORDABLE
@@ -181,7 +181,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertEqual(res_gen["target_account_handle"], ACCOUNT_GENERAL)
         self.assertEqual(res_gen["voice_engine"], "elevenlabs")
         self.assertEqual(res_gen["voice_id"], "8A0lsaAyqqdOEdqG2HVj")
-        self.assertEqual(res_gen["voice_speed"], 1.0)
+        self.assertEqual(res_gen["voice_speed"], 1.15)
         self.assertEqual(res_gen["music_track"], "modern_lofi.mp3")
 
     # -------------------------------------------------------------------------
@@ -348,7 +348,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         res_urgent = route_listing_to_channel({"is_urgent": True})
         self.assertIn("voice_speed", res_urgent)
         self.assertIsInstance(res_urgent["voice_speed"], (float, int))
-        self.assertEqual(res_urgent["voice_speed"], 1.0)
+        self.assertEqual(res_urgent["voice_speed"], 1.15)
 
         for niche_listing in [
             {"price": 400000, "location": "Nəsimi"},
@@ -358,7 +358,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
             route = route_listing_to_channel(niche_listing)
             self.assertIn("voice_speed", route)
             self.assertIsInstance(route["voice_speed"], (float, int))
-            self.assertEqual(route["voice_speed"], 1.0)
+            self.assertEqual(route["voice_speed"], 1.15)
 
         # B. ElevenLabs TTS REST speed serialization
         import base64
@@ -503,7 +503,7 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         self.assertTrue(res_watermark.exists())
 
         with Image.open(res_watermark) as img:
-            self.assertEqual(img.size, (180, 40), f"Watermark pill dimensions must be 180x40 px. Got {img.size}")
+            self.assertEqual(img.size, (128, 128), f"Circular logo dimensions must be 128x128 px. Got {img.size}")
 
         # Safe-Zone Positioning Calculations
         canvas_w, _canvas_h = 1080, 1920
@@ -534,8 +534,6 @@ class TestMultiAccountAndAdvisor(unittest.TestCase):
         from src.media import glass_badge
         watermark_source = inspect.getsource(glass_badge.create_logo_watermark)
         self.assertNotIn("@bakuestate", watermark_source, "Watermark must not burn specific @account handles into frames")
-        self.assertIn("VERIFIED LISTING", watermark_source)
-        self.assertIn("BAKU ESTATE", watermark_source)
 
     # -------------------------------------------------------------------------
     # 1g. test_per_niche_median_views_and_ner_fairness

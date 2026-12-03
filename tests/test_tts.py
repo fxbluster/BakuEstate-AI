@@ -346,7 +346,7 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(res_urgent_lux["channel_niche"], CHANNEL_LUXURY)
         self.assertEqual(res_urgent_lux["voice_engine"], "elevenlabs")
         self.assertEqual(res_urgent_lux["voice_id"], ELEVENLABS_VOICE_PREMIUM)
-        self.assertEqual(res_urgent_lux["voice_speed"], 1.0)
+        self.assertEqual(res_urgent_lux["voice_speed"], 1.15)
         self.assertIsInstance(res_urgent_lux["voice_speed"], float)
 
         # 2. LUXURY niche -> Premium
@@ -355,7 +355,7 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(res_lux["voice_engine"], "elevenlabs")
         self.assertEqual(res_lux["voice_id"], "IVMbfLv3KqUc4qDj6Yif")
         self.assertEqual(res_lux["voice_id"], ELEVENLABS_VOICE_PREMIUM)
-        self.assertEqual(res_lux["voice_speed"], 1.0)
+        self.assertEqual(res_lux["voice_speed"], 1.15)
         self.assertIsInstance(res_lux["voice_speed"], float)
 
         # 3. AFFORDABLE niche -> Ayan
@@ -364,7 +364,7 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(res_aff["voice_engine"], "elevenlabs")
         self.assertEqual(res_aff["voice_id"], "DZaip8UahF0Qri1FxU8M")
         self.assertEqual(res_aff["voice_id"], ELEVENLABS_VOICE_AYAN)
-        self.assertEqual(res_aff["voice_speed"], 1.0)
+        self.assertEqual(res_aff["voice_speed"], 1.15)
         self.assertIsInstance(res_aff["voice_speed"], float)
 
         # 4. GENERAL niche -> Official
@@ -373,7 +373,7 @@ class TestAccountRouterVoiceAndDistrict(unittest.TestCase):
         self.assertEqual(res_gen["voice_engine"], "elevenlabs")
         self.assertEqual(res_gen["voice_id"], "8A0lsaAyqqdOEdqG2HVj")
         self.assertEqual(res_gen["voice_id"], ELEVENLABS_VOICE_OFFICIAL)
-        self.assertEqual(res_gen["voice_speed"], 1.0)
+        self.assertEqual(res_gen["voice_speed"], 1.15)
         self.assertIsInstance(res_gen["voice_speed"], float)
 
     def test_geographic_district_routing_precedence(self):

@@ -551,7 +551,7 @@ class VideoCompositor:
             create_hero_badge(listing, hero_badge_path, width=920, height=220, archetype=archetype)
 
             top_pill_path = temp_dir / "top_info_pill.png"
-            create_persistent_top_pill(listing, top_pill_path, width=760, height=58, archetype=archetype)
+            create_persistent_top_pill(listing, top_pill_path, width=840, height=84, archetype=archetype)
 
             # 4. Generate safe-zone CTA badge
             cta_badge_path = temp_dir / "cta_badge.png"
@@ -582,7 +582,7 @@ class VideoCompositor:
                 f"[v_scrim][4:v]overlay=x=W-w-36:y=36:format=auto[v_brand]",
                 f"[2:v]fade=out:st={max(0.5, hero_end_time - 0.35):.2f}:d=0.35:alpha=1[v_hero_faded]",
                 f"[v_brand][v_hero_faded]overlay=x=(W-w)/2:y=240:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]",
-                f"[v_hero][5:v]overlay=x=40:y=70:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]",
+                f"[v_hero][5:v]overlay=x=36:y=54:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]",
                 f"[v_top][3:v]overlay=x=(W-w)/2:y=1540:enable='gte(t,{cta_start_time:.2f})':format=auto[v_cta]",
                 f"[v_cta]subtitles='{escaped_ass}'[v_out]"
             ]

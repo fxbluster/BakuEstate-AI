@@ -218,7 +218,7 @@ def route_listing_to_channel(
             "channel_niche": CHANNEL_LUXURY,
             "voice_engine": "elevenlabs",
             "voice_id": ELEVENLABS_VOICE_PREMIUM,
-            "voice_speed": 1.0,
+            "voice_speed": 1.15,
             "music_track": "ambient_lounge.mp3",
         }
     # Suburban districts or price <= affordable_max_azn (default 120,000 AZN) -> AFFORDABLE
@@ -228,7 +228,7 @@ def route_listing_to_channel(
             "channel_niche": CHANNEL_AFFORDABLE,
             "voice_engine": "elevenlabs",
             "voice_id": ELEVENLABS_VOICE_AYAN,
-            "voice_speed": 1.0,
+            "voice_speed": 1.15,
             "music_track": "upbeat_acoustic.mp3",
         }
     else:
@@ -237,7 +237,7 @@ def route_listing_to_channel(
             "channel_niche": CHANNEL_GENERAL,
             "voice_engine": "elevenlabs",
             "voice_id": ELEVENLABS_VOICE_OFFICIAL,
-            "voice_speed": 1.0,
+            "voice_speed": 1.15,
             "music_track": "modern_lofi.mp3",
         }
 

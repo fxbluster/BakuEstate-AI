@@ -211,10 +211,10 @@ def create_persistent_top_pill(
     listing: Dict[str, Any],
     output_path: Optional[Path] = None,
     width: int = 840,
-    height: int = 60,
+    height: int = 84,
     archetype: str = "budget",
 ) -> Path:
-    """Compact persistent top info bar shown after the intro card fades out."""
+    """Prominent persistent top info bar shown after the intro card fades out."""
     style_key = archetype.lower() if archetype.lower() in ARCHETYPE_STYLES else "budget"
     accent_map = {
         "budget": (255, 212, 59, 255),
@@ -229,9 +229,9 @@ def create_persistent_top_pill(
     draw.rounded_rectangle(
         [0, 0, width - 1, height - 1],
         radius=height // 2,
-        fill=(10, 14, 24, 195),
-        outline=(accent[0], accent[1], accent[2], 120),
-        width=1,
+        fill=(10, 14, 24, 218),
+        outline=(accent[0], accent[1], accent[2], 195),
+        width=2,
     )
 
     price = listing.get("price")
@@ -252,15 +252,21 @@ def create_persistent_top_pill(
             parts.append(f"{int(float(listing['area']))} m²")
         except Exception:
             parts.append(f"{listing['area']} m²")
-    text = "   ·   ".join(parts)
+    text = "  ·  ".join(parts)
 
-    font = get_best_font(size=24, bold=True)
+    font = get_best_font(size=32, bold=True)
     bbox = draw.textbbox((0, 0), text, font=font)
+    for sz in (28, 25, 22):
+        if (bbox[2] - bbox[0]) <= width - 56:
+            break
+        font = get_best_font(size=sz, bold=True)
+        bbox = draw.textbbox((0, 0), text, font=font)
+
     tw = bbox[2] - bbox[0]
     th = bbox[3] - bbox[1]
-    tx = max(24, (width - tw) // 2)
+    tx = max(28, (width - tw) // 2)
     ty = (height - th) // 2 - bbox[1]
-    draw.text((tx, ty), text, font=font, fill=(248, 250, 252, 250))
+    draw.text((tx, ty), text, font=font, fill=(255, 255, 255, 255))
 
     if not output_path:
         output_path = Path("data/output/top_info_pill.png")
@@ -344,12 +350,20 @@ def create_cta_badge(
         width=2
     )
 
-    try:
-        from config.settings import AGENCY_WHATSAPP_PHONE
-    except ImportError:
-        AGENCY_WHATSAPP_PHONE = os.getenv("AGENCY_WHATSAPP_PHONE", "994501234567")
+    agency_phone = ""
+    if listing:
+        agency_phone = str(
+            listing.get("agency_public_phone") or listing.get("public_phone") or ""
+        ).strip()
 
-    phone_raw = re.sub(r"\D", "", str(AGENCY_WHATSAPP_PHONE or "994501234567"))
+    if not agency_phone:
+        try:
+            from config.settings import AGENCY_WHATSAPP_PHONE
+            agency_phone = str(AGENCY_WHATSAPP_PHONE or "").strip()
+        except ImportError:
+            agency_phone = os.getenv("AGENCY_WHATSAPP_PHONE", "994501234567")
+
+    phone_raw = re.sub(r"\D", "", agency_phone or "994501234567")
     if len(phone_raw) == 12 and phone_raw.startswith("994"):
         formatted_phone = f"+994 {phone_raw[3:5]} {phone_raw[5:8]} {phone_raw[8:10]} {phone_raw[10:]}"
     elif len(phone_raw) == 10 and phone_raw.startswith("0"):
