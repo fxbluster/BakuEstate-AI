@@ -185,8 +185,182 @@ export function WorkerLivePanel({
     return [...raw].reverse();
   }, [selectedReplica]);
 
+  const simpleSummary = useMemo(() => {
+    const renderJobs = jobs
+      .filter(
+        (j) => j.job_type === "RENDER_INITIAL" || j.job_type === "RERENDER"
+      )
+      .slice(0, 5);
+
+    const activeBusy = displayedReplicas.find((r) => r.isBusy);
+    let systemHeadline = "Bulud serveri hazırda dayandırılıb.";
+    let systemTone: "emerald" | "violet" | "rose" = "rose";
+    if (activeBusy) {
+      const refTag = activeBusy.activeBinaId
+        ? `#${activeBusy.activeBinaId}`
+        : "elan";
+      systemHeadline = `Hazırda ${refTag} üçün video hazırlanır.`;
+      systemTone = "violet";
+    } else if (onlineCount > 0) {
+      systemHeadline =
+        "Server aktivdir və işləyir. Yeni video tapşırığı gözləyir.";
+      systemTone = "emerald";
+    }
+
+    const recentFailed = jobs.filter((j) => j.status === "FAILED").slice(0, 3);
+    const issueNotes: string[] = [];
+    for (const fj of recentFailed) {
+      const tag = fj.listings?.bina_id ? `#${fj.listings.bina_id}` : "Elan";
+      const err = (fj.error_message || "").trim();
+      issueNotes.push(
+        err ? `${tag}: ${err.slice(0, 120)}` : `${tag}: Tapşırıq uğursuz oldu.`
+      );
+    }
+
+    const hasTransientConn = logs.some(
+      (l) =>
+        /RemoteDisconnected|ConnectionResetError|Connection aborted/i.test(
+          l.msg || ""
+        )
+    );
+    const hasQuotaWarn = logs.some(
+      (l) => /429|quota|rate.?limit/i.test(l.msg || "")
+    );
+    if (hasTransientConn && issueNotes.length === 0) {
+      issueNotes.push(
+        "Keçici internet/bağlantı qırılması olub, sistem avtomatik özü bərpa edib."
+      );
+    }
+    if (hasQuotaWarn) {
+      issueNotes.push("API limit/kvota xəbərdarlığı qeydə alınıb.");
+    }
+
+    return {
+      systemHeadline,
+      systemTone,
+      renderJobs,
+      issueNotes,
+    };
+  }, [jobs, displayedReplicas, onlineCount, logs]);
+
   return (
     <div className="space-y-4">
+      {/* Simple Plain-Language Summary Card */}
+      <div className="exec-card p-5 space-y-4 border-gold-500/25">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-100">
+              Sadə Vəziyyət Xülasəsi
+            </h2>
+            <p className="text-xs text-slate-400">
+              Texniki detallarsız qısa hesabat — sistem işləyirmi, videolar hazırlanıbmı, problem varmı?
+            </p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+              simpleSummary.systemTone === "emerald"
+                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                : simpleSummary.systemTone === "violet"
+                  ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
+                  : "border-rose-500/40 bg-rose-500/15 text-rose-300"
+            }`}
+          >
+            {simpleSummary.systemTone === "rose" ? (
+              <AlertTriangle className="h-3.5 w-3.5" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            )}
+            <span>{simpleSummary.systemHeadline}</span>
+          </span>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5 space-y-2">
+            <p className="text-xs font-semibold text-slate-200">
+              Son Video Renderləri
+            </p>
+            {simpleSummary.renderJobs.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                Son tapşırıqlar arasında yeni video renderi yoxdur.
+              </p>
+            ) : (
+              <ul className="space-y-1.5 text-xs">
+                {simpleSummary.renderJobs.map((rj) => {
+                  const tag = rj.listings?.bina_id
+                    ? `#${rj.listings.bina_id}`
+                    : "Elan";
+                  const when = formatBakuDateTime(
+                    rj.finished_at || rj.started_at || rj.created_at
+                  );
+                  const stText =
+                    rj.status === "SUCCEEDED"
+                      ? "Hazırlandı"
+                      : rj.status === "RUNNING"
+                        ? "Hazırlanır..."
+                        : rj.status === "QUEUED"
+                          ? "Növbədədir"
+                          : "Problem yarandı";
+                  const stCls =
+                    rj.status === "SUCCEEDED"
+                      ? "text-emerald-300"
+                      : rj.status === "FAILED"
+                        ? "text-rose-300"
+                        : "text-amber-300";
+                  return (
+                    <li
+                      key={rj.id}
+                      className="flex items-center justify-between gap-2 border-b border-slate-900/70 pb-1 last:border-b-0"
+                    >
+                      <span className="truncate">
+                        {rj.listings?.bina_id ? (
+                          <Link
+                            href={`/listings/${rj.listings.bina_id}`}
+                            className="font-semibold text-gold-300 hover:underline"
+                          >
+                            {tag}
+                          </Link>
+                        ) : (
+                          <span className="font-semibold text-slate-200">
+                            {tag}
+                          </span>
+                        )}{" "}
+                        <span className={stCls}>• {stText}</span>
+                      </span>
+                      <span className="text-[11px] text-slate-400 shrink-0">
+                        {when}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5 space-y-2">
+            <p className="text-xs font-semibold text-slate-200">
+              Problem Yaşanırmı?
+            </p>
+            {simpleSummary.issueNotes.length === 0 ? (
+              <div className="flex items-center gap-2 text-xs text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>
+                  Hər şey qaydasındadır — son qeydlərdə kritik problem tapılmadı.
+                </span>
+              </div>
+            ) : (
+              <ul className="space-y-1.5 text-xs text-amber-200">
+                {simpleSummary.issueNotes.map((note, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
+                    <span>{note}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Fleet Summary Telemetry Card */}
       <div className="exec-card p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">

@@ -159,6 +159,11 @@ describe("WorkerMonitorClient Multi-Replica Railway Cloud Monitor", () => {
     // Switch console view to replica 2
     fireEvent.click(screen.getByRole("button", { name: /railway-worker-2/i }));
     expect(screen.getByText(/Replica 2 heartbeat OK/)).not.toBeNull();
+
+    // Simple plain-Azerbaijani summary card is rendered
+    expect(screen.getByText(/Sadə Vəziyyət Xülasəsi/i)).not.toBeNull();
+    expect(screen.getByText(/Son Video Renderləri/i)).not.toBeNull();
+    expect(screen.getByText(/Problem Yaşanırmı\?/i)).not.toBeNull();
   });
 
   it("displays Railway cloud diagnostic guidance when all replicas are offline and never renders Windows PowerShell startup script", () => {
