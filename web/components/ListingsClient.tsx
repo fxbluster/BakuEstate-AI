@@ -1334,7 +1334,7 @@ export function ListingsClient({
                             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-2.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.99]"
                           >
                             <Search className="h-3.5 w-3.5" />
-                            <span>🔍 Yoxla və Göndər</span>
+                            <span>Yoxla və Göndər</span>
                           </button>
 
                           <button
@@ -1346,7 +1346,7 @@ export function ListingsClient({
                             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-2.5 py-2 text-xs font-semibold text-slate-950 shadow-sm transition hover:brightness-110 active:scale-[0.99]"
                           >
                             <Send className="h-3.5 w-3.5" />
-                            <span>🚀 Paylaşıldı</span>
+                            <span>Paylaşıldı</span>
                           </button>
                         </div>
                       </div>

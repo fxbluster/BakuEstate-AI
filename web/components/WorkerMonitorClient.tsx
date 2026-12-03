@@ -87,12 +87,13 @@ export function WorkerLivePanel({
   jobs,
   statusCounts,
 }: WorkerLivePanelProps) {
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number | null>(null);
   const [selectedWorkerId, setSelectedWorkerId] = useState<string>(
     workers[0]?.worker_id ?? ""
   );
 
   useEffect(() => {
+    setNowMs(Date.now());
     const tickTimer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(tickTimer);
   }, []);
@@ -489,7 +490,7 @@ export function WorkerLivePanel({
               const isSelected =
                 selectedReplica?.worker.worker_id === rep.worker.worker_id;
               const uptimeText =
-                rep.isOnline && rep.meta.started_at
+                nowMs !== null && rep.isOnline && rep.meta.started_at
                   ? formatDurationAz(
                       rep.meta.started_at,
                       new Date(nowMs).toISOString()
@@ -556,7 +557,9 @@ export function WorkerLivePanel({
                     <span>
                       Son siqnal:{" "}
                       {rep.worker.last_seen_at
-                        ? `${formatBakuDateTime(rep.worker.last_seen_at)} (${formatRelativeAz(rep.worker.last_seen_at)})`
+                        ? nowMs !== null
+                          ? `${formatBakuDateTime(rep.worker.last_seen_at)} (${formatRelativeAz(rep.worker.last_seen_at)})`
+                          : formatBakuDateTime(rep.worker.last_seen_at)
                         : "—"}
                     </span>
                     <span>• İşləmə: {uptimeText}</span>
@@ -569,7 +572,7 @@ export function WorkerLivePanel({
                         <span className="text-xs font-semibold text-violet-200">
                           {rep.meta.current_phase || "Aktiv tapşırıq icra olunur"}
                         </span>
-                        {rep.activeStartedAt && (
+                        {nowMs !== null && rep.activeStartedAt && (
                           <span className="inline-flex items-center gap-1 font-mono text-[11px] text-violet-200 shrink-0">
                             <Clock className="h-3 w-3" />
                             {formatDurationAz(

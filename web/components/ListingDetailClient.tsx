@@ -1221,10 +1221,8 @@ export function ListingDetailClient({
                           </div>
                         </div>
                         <a
-                          href={coverSrc}
+                          href={`${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`}
                           download={`cover_${listing.bina_id ?? listing.id}_v${selectedRender.version_num}.png`}
-                          target="_blank"
-                          rel="noopener noreferrer"
                           className="shrink-0 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200 hover:bg-gold-500/25 transition"
                         >
                           Yüklə (.png)

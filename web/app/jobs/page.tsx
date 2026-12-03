@@ -118,7 +118,7 @@ export default async function JobsPage({
         initialStatusCounts={initialStatusCounts}
       />
 
-      {totalCount > pageSize && (
+      {initialTab !== "worker" && totalCount > pageSize && (
         <div className="exec-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
           <span className="text-slate-400">
             İş Növbəsi — Səhifə{" "}

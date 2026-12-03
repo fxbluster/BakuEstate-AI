@@ -100,6 +100,32 @@ export async function GET(
     );
   }
 
+  const isDownload = reqUrl.searchParams.get("download") === "1";
+  if (isDownload) {
+    const upstream = await fetch(playableUrl, { cache: "no-store" });
+    if (!upstream.ok || !upstream.body) {
+      return NextResponse.json(
+        { error: "Fayl yüklənə bilmədi." },
+        { status: 502 }
+      );
+    }
+    const ext = kind === "cover" ? "png" : "mp4";
+    const filename =
+      kind === "cover"
+        ? `bakuestate_cover_${renderId.slice(0, 8)}.${ext}`
+        : `bakuestate_video_${renderId.slice(0, 8)}.${ext}`;
+    return new NextResponse(upstream.body, {
+      status: 200,
+      headers: {
+        "Content-Type":
+          upstream.headers.get("content-type") ||
+          (kind === "cover" ? "image/png" : "video/mp4"),
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
+
   return NextResponse.redirect(playableUrl, {
     status: 307,
     headers: {

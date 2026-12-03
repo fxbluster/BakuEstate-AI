@@ -609,7 +609,7 @@ export function AnalyticsClient({
         subtitle: "Sosial mediada yayımlanan videolara toplam baxış sayı",
         value: views,
         badge: "Baxış Bazası",
-        rateText: "100%",
+        rateText: views > 0 ? "100%" : "0%",
       },
       stage2: {
         title: "2. Sosial Maraq və Şərhlər",
@@ -1131,10 +1131,15 @@ export function AnalyticsClient({
                 Qarmaq Növü (Hook Angle)
               </span>
               <span className="text-[11px] font-mono text-gold-400">
-                {abHookMetrics.priceFirst.avgNer >=
-                abHookMetrics.locationFirst.avgNer
-                  ? "🏆 Price-First Öndədir"
-                  : "🏆 Location-First Öndədir"}
+                {abHookMetrics.priceFirst.avgViews === 0 &&
+                abHookMetrics.locationFirst.avgViews === 0 &&
+                abHookMetrics.priceFirst.avgLeads === 0 &&
+                abHookMetrics.locationFirst.avgLeads === 0
+                  ? "Data gözlənilir"
+                  : abHookMetrics.priceFirst.avgNer >=
+                      abHookMetrics.locationFirst.avgNer
+                    ? "🏆 Price-First Öndədir"
+                    : "🏆 Location-First Öndədir"}
               </span>
             </div>
 
@@ -1178,10 +1183,15 @@ export function AnalyticsClient({
                 Xronometraj (Duration Bucket)
               </span>
               <span className="text-[11px] font-mono text-emerald-400">
-                {abDurationMetrics.short.avgViews >=
-                abDurationMetrics.long.avgViews
-                  ? "⚡ 25–30s Daha Çox Baxılır"
-                  : "⚡ 40–50s Daha Çox Baxılır"}
+                {abDurationMetrics.short.avgViews === 0 &&
+                abDurationMetrics.long.avgViews === 0 &&
+                abDurationMetrics.short.avgLeads === 0 &&
+                abDurationMetrics.long.avgLeads === 0
+                  ? "Data gözlənilir"
+                  : abDurationMetrics.short.avgViews >=
+                      abDurationMetrics.long.avgViews
+                    ? "⚡ 25–30s Daha Çox Baxılır"
+                    : "⚡ 40–50s Daha Çox Baxılır"}
               </span>
             </div>
 

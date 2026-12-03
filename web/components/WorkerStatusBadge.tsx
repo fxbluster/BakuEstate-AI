@@ -206,6 +206,11 @@ export function WorkerStatusBadge({
     };
   }, [initialWorkers, sharedCtx]);
 
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const workers = initialWorkers ? localWorkers : (sharedCtx?.workers ?? localWorkers);
   const loaded = initialWorkers ? localLoaded : (sharedCtx?.loaded ?? localLoaded);
 
@@ -237,7 +242,7 @@ export function WorkerStatusBadge({
         }`}
         title={
           primary
-            ? `Bulud Worker (${primary.worker_id}) • Son siqnal: ${formatRelativeAz(primary.last_seen_at)} — Monitoru aç`
+            ? `Bulud Worker (${primary.worker_id})${mounted ? ` • Son siqnal: ${formatRelativeAz(primary.last_seen_at)}` : ""} — Monitoru aç`
             : "Bulud Worker (Railway) monitorunu aç"
         }
       >
@@ -319,7 +324,7 @@ export function WorkerStatusBadge({
           </div>
           <p className="mt-0.5 text-xs text-slate-400 truncate">
             {primary
-              ? `${primary.worker_id} • Son siqnal: ${formatRelativeAz(primary.last_seen_at)}${isOnline && phaseText ? ` • ${phaseText}` : ""}`
+              ? `${primary.worker_id}${mounted ? ` • Son siqnal: ${formatRelativeAz(primary.last_seen_at)}` : ""}${isOnline && phaseText ? ` • ${phaseText}` : ""}`
               : "Hələ heç bir bulud worker siqnalı qeydə alınmayıb (Railway xidmətini yoxlayın)"}
           </p>
         </div>

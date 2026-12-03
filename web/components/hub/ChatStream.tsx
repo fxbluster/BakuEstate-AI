@@ -66,12 +66,12 @@ export function ChatStream({
                   ? "50–100 ₼ komissiya müdafiəsi, Kupça hüquqi zəmanəti, Beh müqavilələri və müştəri etirazları üzrə küçə strategiyası."
                   : (currentAgentId as string) === "usta"
                     ? "Bakı rayonları üzrə real m² qiymətləndirməsi, bina layihələri, təmir maya dəyəri və bina.az arbitraj təhlili."
-                    : "Sualınızı yazın və ya yuxarıdakı hazır şablonlardan istifadə edin."}
+                    : "Sualınızı yazın və ya aşağıdakı hazır şablonlardan istifadə edin."}
           </p>
 
           <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-obsidian-900/90 px-3 py-1 text-[11px] text-slate-400">
             <Sparkles className="h-3 w-3 text-gold-400" />
-            <span>Sualınızı yazın və ya yuxarıdakı hazır şablonlardan istifadə edin</span>
+            <span>Sualınızı yazın və ya aşağıdakı hazır şablonlardan istifadə edin</span>
           </div>
         </div>
       )}

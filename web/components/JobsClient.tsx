@@ -497,7 +497,7 @@ export function JobsClient({
             title="Bazada olan elanların bina.az-da satılıb-silinmədiyini yoxlayır"
           >
             <Activity className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Aktualığı Yoxla</span>
+            <span>Aktuallığı Yoxla</span>
           </button>
           <button
             type="button"
