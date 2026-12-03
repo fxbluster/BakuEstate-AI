@@ -526,58 +526,20 @@ def create_instagram_cover(
     white = (255, 255, 255, 255)
     stroke_col = (8, 12, 20, 255)
 
-    font_tag = get_best_font(size=44, bold=True)
-    font_line1 = get_best_font(size=108, bold=True)
-    font_line2 = get_best_font(size=124, bold=True)
-    font_line3 = get_best_font(size=78, bold=True)
-
-    # Center-safe zone (fits inside Instagram 4:5 grid crop: y=620..1320)
-    y_cur = 660
-
-    # Optional crisp top tag matching the bold yellow/black palette (or red for TƏCİLİ)
-    tag_text = None
-    tag_fg = yellow
-    if listing.get("is_urgent"):
-        tag_text = "TƏCİLİ SATILIR"
-        tag_bg = (210, 30, 30, 245)
-        tag_fg = white
-    elif listing.get("has_bill_of_sale"):
-        tag_text = "KUPÇALI"
-        tag_bg = (12, 16, 26, 235)
-        tag_fg = yellow
-    elif listing.get("is_owner"):
-        tag_text = "SAHİBİNDƏN"
-        tag_bg = (12, 16, 26, 235)
-        tag_fg = yellow
-    else:
-        tag_bg = (12, 16, 26, 235)
-
-    if tag_text:
-        tb = draw.textbbox((0, 0), tag_text, font=font_tag)
-        tw, th = tb[2] - tb[0], tb[3] - tb[1]
-        pw, ph = tw + 56, th + 28
-        px = (width - pw) // 2
-        draw.rounded_rectangle(
-            [px, y_cur, px + pw, y_cur + ph],
-            radius=18,
-            fill=tag_bg,
-            outline=yellow if not listing.get("is_urgent") else white,
-            width=3,
-        )
-        draw.text((px + 28, y_cur + 12 - tb[1]), tag_text, font=font_tag, fill=tag_fg)
-        y_cur += ph + 38
+    # Center-safe zone (fits inside Instagram 4:5 grid crop: y=600..1340)
+    y_cur = 620
 
     def _fit_font(text: str, base_size: int) -> Any:
         sz = base_size
-        while sz > 42:
+        while sz > 44:
             f = get_best_font(size=sz, bold=True)
             bb = draw.textbbox((0, 0), text, font=f)
-            if (bb[2] - bb[0]) <= (width - 80):
+            if (bb[2] - bb[0]) <= (width - 64):
                 return f
             sz -= 6
         return get_best_font(size=sz, bold=True)
 
-    def _draw_centered_outlined(text: str, y_pos: int, base_size: int, fill: Tuple[int, int, int, int], stroke_w: int = 10) -> int:
+    def _draw_centered_outlined(text: str, y_pos: int, base_size: int, fill: Tuple[int, int, int, int], stroke_w: int = 12, gap: int = 34) -> int:
         font = _fit_font(text, base_size)
         bb = draw.textbbox((0, 0), text, font=font)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
@@ -590,11 +552,27 @@ def create_instagram_cover(
             stroke_width=stroke_w,
             stroke_fill=stroke_col,
         )
-        return y_pos + th + 30
+        return y_pos + th + gap
 
-    y_cur = _draw_centered_outlined(line1, y_cur, 108, yellow, stroke_w=10)
-    y_cur = _draw_centered_outlined(line2, y_cur, 124, white, stroke_w=11)
-    _draw_centered_outlined(line3, y_cur + 4, 78, yellow, stroke_w=9)
+    # Optional top status line in the exact same bold outlined style (no mismatched tiny pill)
+    tag_text = None
+    tag_color = white
+    if listing.get("is_urgent"):
+        tag_text = "TƏCİLİ SATILIR!"
+        tag_color = (255, 85, 85, 255)
+    elif listing.get("has_bill_of_sale"):
+        tag_text = "KUPÇALI"
+        tag_color = white
+    elif listing.get("is_owner"):
+        tag_text = "SAHİBİNDƏN"
+        tag_color = white
+
+    if tag_text:
+        y_cur = _draw_centered_outlined(tag_text, y_cur, 76, tag_color, stroke_w=10, gap=30)
+
+    y_cur = _draw_centered_outlined(line1, y_cur, 122, yellow, stroke_w=12, gap=32)
+    y_cur = _draw_centered_outlined(line2, y_cur, 142, white, stroke_w=13, gap=34)
+    _draw_centered_outlined(line3, y_cur, 92, yellow, stroke_w=11, gap=24)
 
     if not output_path:
         output_path = Path("data/output/instagram_cover.png")
