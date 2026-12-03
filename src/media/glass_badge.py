@@ -443,3 +443,162 @@ def get_hero_overlay_filter(
         f"overlay=x=(W-w)/2:y={y_expr}:enable='between(t,{start_time:.2f},{end_time:.2f})':format=auto"
     )
     return overlay_filter, escaped_path
+
+
+def create_instagram_cover(
+    listing: Dict[str, Any],
+    hero_image_path: Path | str,
+    output_path: Optional[Path] = None,
+    width: int = 1080,
+    height: int = 1920,
+) -> Path:
+    """
+    Generates a 1080x1920 Instagram Reels cover image:
+    - Full-bleed property photo background with subtle dark center/bottom gradient
+    - Giant bold yellow typography in the center 4:5 profile-grid safe zone
+    - Crisp circular brand logo in the top-right corner
+    """
+    src = Path(hero_image_path)
+    if src.is_file():
+        with Image.open(src) as raw:
+            bg = raw.convert("RGB")
+            bw, bh = bg.size
+            scale = max(width / bw, height / bh)
+            nw, nh = int(bw * scale), int(bh * scale)
+            bg = bg.resize((nw, nh), Image.Resampling.LANCZOS)
+            left = (nw - width) // 2
+            top = (nh - height) // 2
+            bg = bg.crop((left, top, left + width, top + height)).convert("RGBA")
+    else:
+        bg = Image.new("RGBA", (width, height), (15, 23, 42, 255))
+
+    # Subtle dark gradient across center & lower half so yellow text pops cleanly
+    grad = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    gdraw = ImageDraw.Draw(grad)
+    for y in range(height):
+        # Stronger darkness in middle-lower band (y=480..1450)
+        if y < 480:
+            alpha = int(55 * (y / 480))
+        elif y <= 1420:
+            alpha = int(55 + 115 * ((y - 480) / 940))
+        else:
+            alpha = 170
+        gdraw.line([(0, y), (width, y)], fill=(6, 10, 18, alpha))
+    bg = Image.alpha_composite(bg, grad)
+    draw = ImageDraw.Draw(bg)
+
+    # Top-right circular brand logo (same clean emblem)
+    logo_tmp = Path(output_path).with_name("_tmp_cover_logo.png") if output_path else Path("data/output/_tmp_cover_logo.png")
+    create_logo_watermark(output_path=logo_tmp, width=128, height=128, opacity=0.95)
+    if logo_tmp.is_file():
+        with Image.open(logo_tmp) as lg:
+            bg.paste(lg.convert("RGBA"), (width - 128 - 36, 36), lg.convert("RGBA"))
+        logo_tmp.unlink(missing_ok=True)
+
+    # Extract concise uppercase specs for giant yellow cover text
+    raw_loc = str(listing.get("location") or listing.get("address") or "Bakı").strip()
+    loc_clean = re.sub(r'\bq\.(?=\s|$|[,\.!])', 'qəs.', raw_loc, flags=re.IGNORECASE).strip()
+    loc_upper = loc_clean.replace("i", "İ").replace("ı", "I").upper()
+
+    rooms = listing.get("rooms")
+    area = listing.get("area")
+    specs_bits: List[str] = []
+    if rooms:
+        specs_bits.append(f"{rooms} OTAQ")
+    if area:
+        try:
+            specs_bits.append(f"{int(float(area))} m²")
+        except Exception:
+            specs_bits.append(f"{area} m²")
+    line1 = " • ".join(specs_bits) if specs_bits else "SATILIR"
+
+    price = listing.get("price")
+    curr = listing.get("currency") or "AZN"
+    try:
+        num_price = float(price) if price is not None else 0.0
+        formatted_price = f"{int(num_price):,}".replace(",", " ") if num_price > 0 else "MÜNASİB"
+    except (ValueError, TypeError):
+        formatted_price = "MÜNASİB"
+    line2 = f"{formatted_price} {curr}"
+    line3 = loc_upper
+
+    yellow = (255, 214, 10, 255)
+    white = (255, 255, 255, 255)
+    stroke_col = (8, 12, 20, 255)
+
+    font_tag = get_best_font(size=44, bold=True)
+    font_line1 = get_best_font(size=108, bold=True)
+    font_line2 = get_best_font(size=124, bold=True)
+    font_line3 = get_best_font(size=78, bold=True)
+
+    # Center-safe zone (fits inside Instagram 4:5 grid crop: y=620..1320)
+    y_cur = 660
+
+    # Optional crisp top tag matching the bold yellow/black palette (or red for TƏCİLİ)
+    tag_text = None
+    tag_fg = yellow
+    if listing.get("is_urgent"):
+        tag_text = "TƏCİLİ SATILIR"
+        tag_bg = (210, 30, 30, 245)
+        tag_fg = white
+    elif listing.get("has_bill_of_sale"):
+        tag_text = "KUPÇALI"
+        tag_bg = (12, 16, 26, 235)
+        tag_fg = yellow
+    elif listing.get("is_owner"):
+        tag_text = "SAHİBİNDƏN"
+        tag_bg = (12, 16, 26, 235)
+        tag_fg = yellow
+    else:
+        tag_bg = (12, 16, 26, 235)
+
+    if tag_text:
+        tb = draw.textbbox((0, 0), tag_text, font=font_tag)
+        tw, th = tb[2] - tb[0], tb[3] - tb[1]
+        pw, ph = tw + 56, th + 28
+        px = (width - pw) // 2
+        draw.rounded_rectangle(
+            [px, y_cur, px + pw, y_cur + ph],
+            radius=18,
+            fill=tag_bg,
+            outline=yellow if not listing.get("is_urgent") else white,
+            width=3,
+        )
+        draw.text((px + 28, y_cur + 12 - tb[1]), tag_text, font=font_tag, fill=tag_fg)
+        y_cur += ph + 38
+
+    def _fit_font(text: str, base_size: int) -> Any:
+        sz = base_size
+        while sz > 42:
+            f = get_best_font(size=sz, bold=True)
+            bb = draw.textbbox((0, 0), text, font=f)
+            if (bb[2] - bb[0]) <= (width - 80):
+                return f
+            sz -= 6
+        return get_best_font(size=sz, bold=True)
+
+    def _draw_centered_outlined(text: str, y_pos: int, base_size: int, fill: Tuple[int, int, int, int], stroke_w: int = 10) -> int:
+        font = _fit_font(text, base_size)
+        bb = draw.textbbox((0, 0), text, font=font)
+        tw, th = bb[2] - bb[0], bb[3] - bb[1]
+        x_pos = (width - tw) // 2
+        draw.text(
+            (x_pos, y_pos - bb[1]),
+            text,
+            font=font,
+            fill=fill,
+            stroke_width=stroke_w,
+            stroke_fill=stroke_col,
+        )
+        return y_pos + th + 30
+
+    y_cur = _draw_centered_outlined(line1, y_cur, 108, yellow, stroke_w=10)
+    y_cur = _draw_centered_outlined(line2, y_cur, 124, white, stroke_w=11)
+    _draw_centered_outlined(line3, y_cur + 4, 78, yellow, stroke_w=9)
+
+    if not output_path:
+        output_path = Path("data/output/instagram_cover.png")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    bg.convert("RGB").save(str(output_path), "PNG", quality=95)
+    logger.info(f"Created Instagram cover: {output_path} ({width}x{height})")
+    return output_path
