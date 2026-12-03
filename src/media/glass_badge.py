@@ -145,34 +145,37 @@ def create_hero_badge(
         fill=accent_color,
     )
 
-    font_tag = get_best_font(size=max(16, int(20 * scale)), bold=True)
-    font_price = get_best_font(size=max(38, int(64 * scale)), bold=True)
-    font_specs = get_best_font(size=max(22, int(30 * scale)), bold=True)
-    font_hook = get_best_font(size=max(18, int(25 * scale)), bold=False)
+    font_tag = get_best_font(size=max(18, int(22 * scale)), bold=True)
+    font_price = get_best_font(size=max(42, int(78 * scale)), bold=True)
+    font_specs = get_best_font(size=max(24, int(35 * scale)), bold=True)
+    font_hook = get_best_font(size=max(20, int(27 * scale)), bold=True)
 
-    # 2. Colored Pill Badges Row
+    # 2. High-impact Scroll-Stopping Pill Badges Row (instant hook at t=0)
     has_kupca = bool(listing.get("has_bill_of_sale", False))
     is_urgent = bool(listing.get("is_urgent", False))
+    is_owner = bool(listing.get("is_owner", False))
     pill_defs: List[Tuple[str, Tuple[int, int, int, int], Tuple[int, int, int, int]]] = []
     if is_urgent:
-        pill_defs.append(("TƏCİLİ SATIŞ", (220, 38, 38, 235), (255, 255, 255, 255)))
+        pill_defs.append(("⚡ TƏCİLİ SATILIR!", (220, 38, 38, 245), (255, 255, 255, 255)))
+    elif is_owner:
+        pill_defs.append(("SAHİBİNDƏN • KOMİSSİYASIZ", (220, 38, 38, 240), (255, 255, 255, 255)))
     if has_kupca:
-        pill_defs.append(("KUPÇALI", (16, 185, 129, 230), (255, 255, 255, 255)))
+        pill_defs.append(("KUPÇALI", (16, 185, 129, 240), (255, 255, 255, 255)))
     for pill_name, _ in style["default_pills"]:
         if len(pill_defs) < 3 and all(p[0] != pill_name for p in pill_defs):
             pill_defs.append((
                 pill_name,
-                (accent_color[0], accent_color[1], accent_color[2], 235),
+                (accent_color[0], accent_color[1], accent_color[2], 240),
                 (15, 23, 42, 255),
             ))
 
     x_text = 48
-    y_tag = max(16, int(height * 0.09))
+    y_tag = max(18, int(height * 0.08))
     cur_x = x_text
     for p_label, p_bg, p_fg in pill_defs:
         cur_x = _draw_pill_tag(
             draw, cur_x, y_tag, p_label, font_tag, p_bg, p_fg,
-            pad_x=max(10, int(14 * scale)), pad_y=max(4, int(6 * scale)),
+            pad_x=max(12, int(16 * scale)), pad_y=max(5, int(7 * scale)),
         ) + 12
 
     # 3. Giant Bold Price
@@ -185,7 +188,7 @@ def create_hero_badge(
         formatted_price = "Münasib Qiymət"
 
     price_str = f"{formatted_price} {curr}"
-    y_price = max(54, int(height * 0.27))
+    y_price = max(58, int(height * 0.25))
     draw.text((x_text, y_price), price_str, font=font_price, fill=(255, 255, 255, 255))
 
     # 4. Clean Location & Specs Line
@@ -206,7 +209,7 @@ def create_hero_badge(
             specs_parts.append(f"{area} m²")
     specs_display = "  ·  ".join(specs_parts)
 
-    y_specs = max(106, int(height * 0.56))
+    y_specs = max(112, int(height * 0.56))
     draw.text((x_text, y_specs), specs_display, font=font_specs, fill=accent_color)
 
     # 5. Punchy Hook Headline (for tall intro cards)
@@ -224,10 +227,10 @@ def create_hero_badge(
             resolved_hook = str(vp.get("hook_sentence_az") or "").strip()
         if not resolved_hook:
             resolved_hook = default_hooks.get(style_key, default_hooks["budget"])
-        if len(resolved_hook) > 64:
-            resolved_hook = resolved_hook[:61].rstrip() + "..."
-        y_hook = int(height * 0.76)
-        draw.text((x_text, y_hook), resolved_hook, font=font_hook, fill=(226, 232, 240, 245))
+        if len(resolved_hook) > 58:
+            resolved_hook = resolved_hook[:55].rstrip() + "..."
+        y_hook = int(height * 0.75)
+        draw.text((x_text, y_hook), resolved_hook, font=font_hook, fill=(241, 245, 249, 250))
 
     if not output_path:
         output_path = Path("data/output/hero_badge.png")

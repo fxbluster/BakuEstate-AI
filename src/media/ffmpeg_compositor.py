@@ -546,9 +546,9 @@ class VideoCompositor:
             bottom_scrim_path = temp_dir / "bottom_scrim.png"
             create_bottom_scrim_png(bottom_scrim_path)
 
-            # 3. Generate bold scroll-stopping intro card (t=0s to t=3.8s) + persistent top pill (t>=3.8s)
+            # 3. Generate bold scroll-stopping intro card (instant t=0 to t=3.8s) + persistent top pill (t>=3.8s)
             hero_badge_path = temp_dir / "hero_badge.png"
-            create_hero_badge(listing, hero_badge_path, width=940, height=280, archetype=archetype)
+            create_hero_badge(listing, hero_badge_path, width=960, height=340, archetype=archetype)
 
             top_pill_path = temp_dir / "top_info_pill.png"
             create_persistent_top_pill(listing, top_pill_path, width=840, height=60, archetype=archetype)
@@ -580,8 +580,8 @@ class VideoCompositor:
             v_filters = [
                 f"[0:v][1:v]overlay=0:0:format=auto[v_scrim]",
                 f"[v_scrim][4:v]overlay=x=860:y=24:format=auto[v_brand]",
-                f"[2:v]fade=in:st=0:d=0.35:alpha=1[v_hero_faded]",
-                f"[v_brand][v_hero_faded]overlay=x=(W-w)/2:y=260:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]",
+                f"[2:v]fade=out:st={max(0.5, hero_end_time - 0.35):.2f}:d=0.35:alpha=1[v_hero_faded]",
+                f"[v_brand][v_hero_faded]overlay=x=(W-w)/2:y=220:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]",
                 f"[v_hero][5:v]overlay=x=(W-w)/2:y=108:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]",
                 f"[v_top][3:v]overlay=x=(W-w)/2:y=1540:enable='gte(t,{cta_start_time:.2f})':format=auto[v_cta]",
                 f"[v_cta]subtitles='{escaped_ass}'[v_out]"

@@ -494,22 +494,26 @@ def generate_photo_synced_script(
             return ""
         return t if t.endswith((".", "!", "?")) else f"{t}."
 
-    # Segment 0 (Montage): Opening hook + location/specs — plays rapid montage across diverse photos
+    # Segment 0 (Montage): Punchy 3-4s scroll-stopping hook (Where + Type/Specs + Price right away!)
     opening_parts: List[str] = []
     price_drop_hook = build_price_drop_opening(price_drop_info)
     if price_drop_hook:
         opening_parts.append(_ensure_period(price_drop_hook))
     elif normalized_angle == "urgent" or listing.get("is_urgent"):
         opening_parts.append("Təcili satış fürsəti!")
-    elif vp_data and vp_data.get("hook_sentence_az"):
-        opening_parts.append(_ensure_period(str(vp_data.get("hook_sentence_az"))))
+    elif listing.get("is_owner"):
+        opening_parts.append("Sahibindən, komissiyasız təklif!")
+    elif has_kupca:
+        opening_parts.append("Kupçalı əla fürsət!")
 
+    kupca_tag = "kupçalı " if has_kupca else ""
+    price_tag = f" cəmi {spoken_price}" if spoken_price else ""
     if rooms and area:
-        opening_parts.append(f"{loc_intro} {rooms} otaqlı, {int(area)} kvadrat metr sahəsi olan əmlak təqdim olunur.")
+        opening_parts.append(f"{loc_intro} {rooms} otaqlı, {int(area)} kvadrat metr {kupca_tag}əmlak{price_tag}!")
     elif area:
-        opening_parts.append(f"{loc_intro} {int(area)} kvadrat metr sahəsi olan əmlak təqdim olunur.")
+        opening_parts.append(f"{loc_intro} {int(area)} kvadrat metr {kupca_tag}əmlak{price_tag}!")
     else:
-        opening_parts.append(f"{loc_intro} əla təklif təqdim olunur.")
+        opening_parts.append(f"{loc_intro} {kupca_tag}əla təklif{price_tag}!")
 
     segments: List[Dict[str, Any]] = [
         {"type": "montage", "slide_index": -1, "text": " ".join(opening_parts).strip()}
