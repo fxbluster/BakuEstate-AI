@@ -244,8 +244,31 @@ class BinaScraper:
         contact_name = str(data.get("contactName") or "")
         description = str(data.get("description") or "")
 
-        # Determine owner status
-        owner_flag = is_direct_owner(contact_type, description)
+        agency_obj = data.get("agency") or data.get("shop") or data.get("company") or {}
+        if not isinstance(agency_obj, dict):
+            agency_obj = {}
+        agency_name = str(
+            agency_obj.get("name")
+            or agency_obj.get("title")
+            or data.get("agencyName")
+            or ""
+        ).strip()
+        agency_logo = str(
+            agency_obj.get("logo")
+            or agency_obj.get("image")
+            or data.get("agencyLogo")
+            or data.get("contactLogo")
+            or ""
+        ).strip()
+        has_agency_logo = bool(
+            agency_logo
+            or agency_name
+            or data.get("isAgency")
+            or data.get("isShop")
+        )
+
+        # Determine owner status (reject immediately if agency logo/name present)
+        owner_flag = False if has_agency_logo else is_direct_owner(contact_type, description)
 
         # Location extraction
         loc_obj = data.get("location")
@@ -317,6 +340,9 @@ class BinaScraper:
             "floors": floors,
             "has_bill_of_sale": has_bill_of_sale,
             "is_owner": owner_flag,
+            "has_agency_logo": has_agency_logo,
+            "agency_name": agency_name,
+            "agency_logo_url": agency_logo,
             "contact_type_name": contact_type,
             "contact_name": contact_name,
             "description": description,
@@ -351,7 +377,14 @@ class BinaScraper:
         contact_type_elem = soup.find("div", class_="contacts__type")
         contact_type = contact_type_elem.get_text(strip=True) if contact_type_elem else ""
 
-        owner_flag = is_direct_owner(contact_type, description)
+        agency_elem = soup.find(["div", "a", "span"], class_=re.compile(r"agency|shop|company", re.IGNORECASE))
+        agency_name = agency_elem.get_text(strip=True) if agency_elem else ""
+        contacts_block = soup.find(["div", "section"], class_=re.compile(r"contacts", re.IGNORECASE))
+        agency_logo_img = contacts_block.find("img") if contacts_block else None
+        agency_logo = str(agency_logo_img.get("src") or "") if agency_logo_img else ""
+        has_agency_logo = bool(agency_logo or agency_name)
+
+        owner_flag = False if has_agency_logo else is_direct_owner(contact_type, description)
 
         # Image URLs
         photo_urls = []
@@ -381,6 +414,9 @@ class BinaScraper:
             "floors": None,
             "has_bill_of_sale": False,
             "is_owner": owner_flag,
+            "has_agency_logo": has_agency_logo,
+            "agency_name": agency_name,
+            "agency_logo_url": agency_logo,
             "contact_type_name": contact_type,
             "contact_name": contact_name,
             "description": description,
@@ -637,10 +673,20 @@ class BinaScraper:
                 time.sleep(0.5)
                 continue
 
-            # Check owner filter for new listings
-            if self.owner_only and not details.get("is_owner"):
-                logger.info(f"Skipping ID {item_id_str}: Not direct owner (type: {details.get('contact_type_name')})")
-                continue
+            # Check owner filter for new listings (deterministic + AI seller gate)
+            if self.owner_only:
+                if not details.get("is_owner"):
+                    logger.info(f"Skipping ID {item_id_str}: Not direct owner (type: {details.get('contact_type_name')}, agency: {details.get('agency_name')})")
+                    continue
+                from src.ai.seller_filter import classify_seller_is_owner
+                seller_verdict = classify_seller_is_owner(details)
+                details["seller_classification"] = seller_verdict
+                if not seller_verdict.get("is_direct_owner"):
+                    logger.info(
+                        f"Skipping ID {item_id_str}: Filtered by AI seller gate "
+                        f"({seller_verdict.get('seller_category')}: {seller_verdict.get('reason')})"
+                    )
+                    continue
 
             # Fetch phone
             phone = self.fetch_contact_phone(item_id_str)
