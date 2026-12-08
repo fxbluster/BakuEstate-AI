@@ -80,19 +80,32 @@ export function SettingsClient({
     String(initialSettings.niche_rules_json?.viral_drop_pct ?? 10)
   );
   const [channelProfiles, setChannelProfiles] = useState<
-    Record<ChannelNiche, { handle: string; url: string }>
+    Record<ChannelNiche, { handle: string; url: string; tiktok_url: string }>
   >(() => {
     const raw = (initialSettings.niche_rules_json?.channels ?? {}) as Partial<
       Record<ChannelNiche, SocialChannelProfile>
     >;
     return {
-      LUXURY: { handle: raw.LUXURY?.handle ?? "", url: raw.LUXURY?.url ?? "" },
+      LUXURY: {
+        handle: raw.LUXURY?.handle ?? "",
+        url: raw.LUXURY?.url ?? "",
+        tiktok_url: raw.LUXURY?.tiktok_url ?? "",
+      },
       AFFORDABLE: {
         handle: raw.AFFORDABLE?.handle ?? "",
         url: raw.AFFORDABLE?.url ?? "",
+        tiktok_url: raw.AFFORDABLE?.tiktok_url ?? "",
       },
-      GENERAL: { handle: raw.GENERAL?.handle ?? "", url: raw.GENERAL?.url ?? "" },
-      TIKTOK: { handle: raw.TIKTOK?.handle ?? "", url: raw.TIKTOK?.url ?? "" },
+      GENERAL: {
+        handle: raw.GENERAL?.handle ?? "",
+        url: raw.GENERAL?.url ?? "",
+        tiktok_url: raw.GENERAL?.tiktok_url ?? "",
+      },
+      TIKTOK: {
+        handle: raw.TIKTOK?.handle ?? "",
+        url: raw.TIKTOK?.url ?? "",
+        tiktok_url: raw.TIKTOK?.tiktok_url ?? "",
+      },
     };
   });
 
@@ -147,15 +160,17 @@ export function SettingsClient({
               .map((k) => {
                 const h = channelProfiles[k].handle.trim();
                 const u = channelProfiles[k].url.trim();
+                const tu = channelProfiles[k].tiktok_url.trim();
                 return [
                   k,
                   {
                     ...(h ? { handle: h } : {}),
                     ...(u ? { url: u } : {}),
+                    ...(tu ? { tiktok_url: tu } : {}),
                   },
                 ] as const;
               })
-              .filter(([, v]) => Boolean(v.handle || v.url))
+              .filter(([, v]) => Boolean(v.handle || v.url || v.tiktok_url))
           ),
         },
         watermark_preset_json: {
@@ -474,7 +489,7 @@ export function SettingsClient({
                     htmlFor={`channel-url-${slot.niche}`}
                     className="text-[11px] text-slate-400"
                   >
-                    {slot.label} Profil Linki
+                    {slot.label} Instagram Profil Linki
                   </label>
                   <input
                     id={`channel-url-${slot.niche}`}
@@ -490,6 +505,30 @@ export function SettingsClient({
                       }))
                     }
                     placeholder="https://instagram.com/..."
+                    className="exec-input text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label
+                    htmlFor={`channel-tiktok-url-${slot.niche}`}
+                    className="text-[11px] text-slate-400"
+                  >
+                    {slot.label} TikTok Profil Linki
+                  </label>
+                  <input
+                    id={`channel-tiktok-url-${slot.niche}`}
+                    type="url"
+                    value={channelProfiles[slot.niche].tiktok_url}
+                    onChange={(e) =>
+                      setChannelProfiles((prev) => ({
+                        ...prev,
+                        [slot.niche]: {
+                          ...prev[slot.niche],
+                          tiktok_url: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="https://tiktok.com/@..."
                     className="exec-input text-xs"
                   />
                 </div>

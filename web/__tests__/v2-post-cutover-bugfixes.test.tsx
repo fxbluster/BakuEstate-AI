@@ -489,9 +489,11 @@ describe("v2 Post-Cutover Bugfixes (YOL C TDD)", () => {
     );
 
     const luxHandle = screen.getByLabelText(/Lüks Hesab Adı/i) as HTMLInputElement;
-    const luxUrl = screen.getByLabelText(/Lüks Profil Linki/i) as HTMLInputElement;
+    const luxUrl = screen.getByLabelText(/Lüks Instagram Profil Linki/i) as HTMLInputElement;
+    const luxTiktokUrl = screen.getByLabelText(/Lüks TikTok Profil Linki/i) as HTMLInputElement;
     expect(luxHandle.value).toBe("@my.vip");
     expect(luxUrl.value).toBe("https://instagram.com/my.vip");
+    fireEvent.change(luxTiktokUrl, { target: { value: "https://tiktok.com/@my.vip" } });
 
     const affHandle = screen.getByLabelText(/Sərfəli Hesab Adı/i) as HTMLInputElement;
     fireEvent.change(affHandle, { target: { value: "@serfeli.baku" } });
@@ -507,5 +509,6 @@ describe("v2 Post-Cutover Bugfixes (YOL C TDD)", () => {
     const sentBody = JSON.parse(String(fetchMock.mock.calls[0][1].body));
     expect(sentBody.niche_rules_json.channels.AFFORDABLE.handle).toBe("@serfeli.baku");
     expect(sentBody.niche_rules_json.channels.LUXURY.handle).toBe("@my.vip");
+    expect(sentBody.niche_rules_json.channels.LUXURY.tiktok_url).toBe("https://tiktok.com/@my.vip");
   });
 });

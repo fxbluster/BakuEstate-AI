@@ -201,7 +201,7 @@ export async function PATCH(request: Request) {
     ) {
       const rawChannels = rawRules.channels as Record<string, unknown>;
       const sanitizedChannels: Partial<
-        Record<ChannelNiche, { handle?: string; url?: string }>
+        Record<ChannelNiche, { handle?: string; url?: string; tiktok_url?: string }>
       > = {};
       const allowedNiches: ChannelNiche[] = [
         "LUXURY",
@@ -219,21 +219,35 @@ export async function PATCH(request: Request) {
           typeof rec.handle === "string" ? rec.handle.trim().slice(0, 80) : "";
         const url =
           typeof rec.url === "string" ? rec.url.trim().slice(0, 300) : "";
+        const tiktokUrl =
+          typeof rec.tiktok_url === "string"
+            ? rec.tiktok_url.trim().slice(0, 300)
+            : "";
 
         if (url && !/^https?:\/\//i.test(url)) {
           return NextResponse.json(
             {
               ok: false,
-              error: `${nicheKey} profil linki http:// və ya https:// ilə başlamalıdır.`,
+              error: `${nicheKey} Instagram profil linki http:// və ya https:// ilə başlamalıdır.`,
+            },
+            { status: 400 }
+          );
+        }
+        if (tiktokUrl && !/^https?:\/\//i.test(tiktokUrl)) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: `${nicheKey} TikTok profil linki http:// və ya https:// ilə başlamalıdır.`,
             },
             { status: 400 }
           );
         }
 
-        if (handle || url) {
+        if (handle || url || tiktokUrl) {
           sanitizedChannels[nicheKey] = {
             ...(handle ? { handle } : {}),
             ...(url ? { url } : {}),
+            ...(tiktokUrl ? { tiktok_url: tiktokUrl } : {}),
           };
         }
       }

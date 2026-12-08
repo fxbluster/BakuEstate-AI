@@ -112,6 +112,7 @@ export interface AgencyMember {
 export interface SocialChannelProfile {
   handle?: string;
   url?: string;
+  tiktok_url?: string;
 }
 
 export interface AgencySettings {

@@ -35,6 +35,7 @@ import {
 import type {
   BuyerLead,
   ChannelNiche,
+  SocialChannelProfile,
   DurationBucket,
   HookType,
   LeadTimelineEvent,
@@ -159,7 +160,10 @@ export interface AnalyticsClientProps {
   pagination?: PaginatedResult<EnrichedPublication>;
   initialDays?: number;
   initialNiche?: NicheFilter;
+  channelProfiles?: Partial<Record<ChannelNiche, SocialChannelProfile>>;
 }
+
+export type PlatformFilter = "ALL" | "INSTAGRAM_REELS" | "TIKTOK";
 
 export type NicheFilter = "ALL" | ChannelNiche;
 
@@ -217,11 +221,13 @@ export function AnalyticsClient({
   pagination,
   initialDays = 30,
   initialNiche = "ALL",
+  channelProfiles = {},
 }: AnalyticsClientProps) {
   const router = useRouter();
   const pathname = usePathname();
 
   const [selectedNiche, setSelectedNiche] = useState<NicheFilter>(initialNiche);
+  const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("ALL");
   const [windowDays, setWindowDays] = useState<number>(initialDays);
   const [commentFilter, setCommentFilter] = useState<
     "ALL" | "LEADS_ONLY" | "PRICE" | "MORTGAGE" | "LOCATION"
@@ -305,12 +311,19 @@ export function AnalyticsClient({
   }, [summary, publications, pubNicheMap]);
 
   const filteredPublications = useMemo(() => {
-    if (isServerPaginated || selectedNiche === "ALL") return publications;
     return publications.filter((p) => {
-      const niche = p.channel_niche || pubNicheMap.get(p.id);
-      return niche === selectedNiche;
+      if (!isServerPaginated && selectedNiche !== "ALL") {
+        const niche = p.channel_niche || pubNicheMap.get(p.id);
+        if (niche !== selectedNiche) return false;
+      }
+      if (platformFilter !== "ALL") {
+        const ch = (p.channel || "INSTAGRAM_REELS").toUpperCase();
+        if (platformFilter === "TIKTOK" && ch !== "TIKTOK") return false;
+        if (platformFilter === "INSTAGRAM_REELS" && ch === "TIKTOK") return false;
+      }
+      return true;
     });
-  }, [isServerPaginated, publications, selectedNiche, pubNicheMap]);
+  }, [isServerPaginated, publications, selectedNiche, platformFilter, pubNicheMap]);
 
   const nicheComments = useMemo(() => {
     if (isServerPaginated || selectedNiche === "ALL") return comments;
@@ -384,6 +397,22 @@ export function AnalyticsClient({
     }
     return map;
   }, [comments]);
+
+  const platformBreakdown = useMemo(() => {
+    const ig = { count: 0, views: 0, leads: 0 };
+    const tt = { count: 0, views: 0, leads: 0 };
+    for (const p of publications) {
+      if (!isServerPaginated && selectedNiche !== "ALL") {
+        const niche = p.channel_niche || pubNicheMap.get(p.id);
+        if (niche !== selectedNiche) continue;
+      }
+      const target = (p.channel || "").toUpperCase() === "TIKTOK" ? tt : ig;
+      target.count++;
+      target.views += p.views_count || 0;
+      target.leads += commentsByPub.get(p.id)?.leads ?? 0;
+    }
+    return { ig, tt };
+  }, [publications, isServerPaginated, selectedNiche, pubNicheMap, commentsByPub]);
 
   const rankedPublications = useMemo(() => {
     return filteredPublications.map((p) => {
@@ -871,6 +900,76 @@ export function AnalyticsClient({
               </button>
             );
           })}
+
+          <div className="ml-auto inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-obsidian-950/80 p-1">
+            {(
+              [
+                { id: "ALL", label: "Hamısı" },
+                { id: "INSTAGRAM_REELS", label: "Instagram Reels" },
+                { id: "TIKTOK", label: "TikTok" },
+              ] as const
+            ).map((plat) => (
+              <button
+                key={plat.id}
+                type="button"
+                onClick={() => setPlatformFilter(plat.id)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                  platformFilter === plat.id
+                    ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {plat.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Platforma Müqayisəsi & Bağlı Profil Linkləri */}
+        <div className="mt-3 pt-3 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/25 bg-fuchsia-950/20 px-2.5 py-1 text-fuchsia-200">
+              <span>📸 Instagram Reels:</span>
+              <span className="font-mono font-semibold">{platformBreakdown.ig.count} paylaşım</span>
+              <span className="text-slate-400">·</span>
+              <span className="font-mono">{formatCompactNumber(platformBreakdown.ig.views)} baxış</span>
+              <span className="text-slate-400">·</span>
+              <span className="font-mono text-emerald-300">{platformBreakdown.ig.leads} lead</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/25 bg-cyan-950/20 px-2.5 py-1 text-cyan-200">
+              <span>🎵 TikTok:</span>
+              <span className="font-mono font-semibold">{platformBreakdown.tt.count} paylaşım</span>
+              <span className="text-slate-400">·</span>
+              <span className="font-mono">{formatCompactNumber(platformBreakdown.tt.views)} baxış</span>
+              <span className="text-slate-400">·</span>
+              <span className="font-mono text-emerald-300">{platformBreakdown.tt.leads} lead</span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(["LUXURY", "AFFORDABLE", "GENERAL"] as const).map((niche) => {
+              const prof = channelProfiles[niche];
+              if (!prof?.url && !prof?.tiktok_url) return null;
+              const shortTag =
+                niche === "LUXURY" ? "Premium" : niche === "AFFORDABLE" ? "Sərfəli" : "Official";
+              return (
+                <span key={niche} className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-obsidian-950/80 px-2 py-0.5 text-[10px] text-slate-300">
+                  <span className="font-semibold text-slate-200">{shortTag}:</span>
+                  {prof.url && (
+                    <a href={prof.url} target="_blank" rel="noreferrer" className="text-fuchsia-300 hover:underline">
+                      IG
+                    </a>
+                  )}
+                  {prof.url && prof.tiktok_url && <span className="text-slate-600">/</span>}
+                  {prof.tiktok_url && (
+                    <a href={prof.tiktok_url} target="_blank" rel="noreferrer" className="text-cyan-300 hover:underline">
+                      TikTok
+                    </a>
+                  )}
+                </span>
+              );
+            })}
+          </div>
         </div>
       </div>
 

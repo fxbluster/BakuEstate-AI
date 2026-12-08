@@ -8,6 +8,7 @@ import {
   type NicheFilter,
 } from "@/components/AnalyticsClient";
 import type {
+  ChannelNiche,
   Listing,
   PaginatedResult,
   Publication,
@@ -91,10 +92,26 @@ export default async function AnalyticsPage({
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  const [summaryRes, pubsRes] = await Promise.all([
+  const [summaryRes, pubsRes, settingsRes] = await Promise.all([
     supabase.rpc("get_analytics_summary", { p_days: days }),
     pubsQuery.range(from, to),
+    member?.agency_id
+      ? supabase
+          .from("agency_settings")
+          .select("niche_rules_json")
+          .eq("agency_id", member.agency_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
+
+  const rawChannels = (
+    settingsRes.data?.niche_rules_json as
+      | { channels?: Partial<Record<ChannelNiche, { handle?: string; url?: string; tiktok_url?: string }>> }
+      | null
+      | undefined
+  )?.channels;
+  const channelProfiles =
+    rawChannels && typeof rawChannels === "object" ? rawChannels : {};
 
   const rawSummary = summaryRes.data as
     | (AnalyticsSummary & { ok?: boolean })
@@ -207,6 +224,7 @@ export default async function AnalyticsPage({
       pagination={pagination}
       initialDays={days}
       initialNiche={initialNiche}
+      channelProfiles={channelProfiles}
     />
   );
 }

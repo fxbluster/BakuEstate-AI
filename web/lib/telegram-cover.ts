@@ -36,7 +36,7 @@ export async function sendTelegramCoverPhoto(params: {
       body: JSON.stringify({
         chat_id: params.chatId,
         photo: playableCoverUrl,
-        caption: `📸 Instagram Qapaq (Cover) — #${params.binaId}`,
+        caption: `📸 Instagram / TikTok Qapaq (Cover) — #${params.binaId}`,
       }),
     });
   } catch (err) {
