@@ -83,9 +83,9 @@ function buildPublicCaption(
   const kupca = listing?.has_bill_of_sale
     ? "✅ Çıxarış (Kupça) var"
     : "📄 Müqavilə / Sənəd dəqiqləşdirilir";
-  const kupcaTag = listing?.has_bill_of_sale ? " #kupcali" : "";
+  const kupcaTag = listing?.has_bill_of_sale ? " #kupçalı" : "";
 
-  return `✨ Yeni Təklif: ${rooms} ${area} mənzil\n📍 Ərazi: ${location}\n💰 Qiymət: ${formattedPrice}\n📋 Sənəd: ${kupca}\n\n📲 Ətraflı məlumat və baxış üçün Direct və ya WhatsApp keçidinə yazın!\n\n#baku #azerbaijan #emlak #menzil #binaaz${kupcaTag} #baki #dasinmazemlak #reelsazerbaijan`;
+  return `📍 ${location} | ${rooms} ${area} — ${formattedPrice}\n📋 Sənəd: ${kupca}\n\n📲 Ətraflı məlumat və baxış üçün Direct və ya WhatsApp-a yazın!\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate${kupcaTag}`;
 }
 
 function buildInlineKeyboard(
