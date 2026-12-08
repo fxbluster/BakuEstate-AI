@@ -23,6 +23,11 @@ from typing import Dict, List, Optional, Any, Tuple, Iterable, Union
 import requests
 from bs4 import BeautifulSoup
 
+try:
+    from curl_cffi import requests as cffi_requests
+except ImportError:
+    cffi_requests = None
+
 from config.settings import (
     BINA_BASE_URL,
     BINA_PROXY_URL,
@@ -140,8 +145,15 @@ class BinaScraper:
         self.owner_only = owner_only
         self.min_price = min_price
         self.max_price = max_price
-        self.session = session or requests.Session()
-        self.session.headers.update(DEFAULT_HEADERS)
+        self._custom_session = session is not None
+        if session is not None:
+            self.session = session
+        elif cffi_requests is not None:
+            self.session = cffi_requests.Session(impersonate="chrome")
+        else:
+            self.session = requests.Session()
+        if hasattr(self.session, "headers"):
+            self.session.headers.update(DEFAULT_HEADERS)
         resolved_proxy = (
             proxy_url
             if proxy_url is not None
@@ -155,6 +167,20 @@ class BinaScraper:
             })
             redacted = re.sub(r"://[^/@]+@", "://***@", resolved_proxy)
             logger.info("BinaScraper configured with proxy: %s", redacted)
+
+    def _http_get(self, url: str, **kwargs: Any):
+        """Executes GET with Chrome TLS impersonation and 403 direct-connection fallback."""
+        resp = self.session.get(url, **kwargs)
+        if getattr(resp, "status_code", None) == 403 and self.proxy_url and not self._custom_session:
+            logger.warning("Got 403 via proxy for %s — retrying direct without proxy...", url)
+            direct_sess = (
+                cffi_requests.Session(impersonate="chrome")
+                if cffi_requests is not None
+                else requests.Session()
+            )
+            direct_sess.headers.update(DEFAULT_HEADERS)
+            return direct_sess.get(url, **kwargs)
+        return resp
 
     def build_listings_url(self, page: int = 1) -> str:
         """Constructs search URL with query parameters."""
@@ -173,7 +199,7 @@ class BinaScraper:
         """Fetches a page of search results and returns list of item IDs."""
         url = self.build_listings_url(page)
         logger.info(f"Fetching listings page {page}: {url}")
-        resp = self.session.get(url, timeout=15)
+        resp = self._http_get(url, timeout=15)
         if resp.status_code != 200:
             logger.error(f"Failed to fetch page {page}: status {resp.status_code}")
             return []
@@ -201,7 +227,7 @@ class BinaScraper:
         logger.info(f"Fetching listing details for ID {bina_id} ({detail_url})")
 
         try:
-            resp = self.session.get(detail_url, timeout=15)
+            resp = self._http_get(detail_url, timeout=15)
             if resp.status_code != 200:
                 logger.warning(f"Item {bina_id} returned status {resp.status_code}")
                 return None
@@ -440,7 +466,7 @@ class BinaScraper:
         logger.info(f"Extracting phone numbers from {phone_url}")
         headers = {**DEFAULT_HEADERS, "X-Requested-With": "XMLHttpRequest"}
         try:
-            resp = self.session.get(phone_url, headers=headers, timeout=10)
+            resp = self._http_get(phone_url, headers=headers, timeout=10)
             if resp.status_code == 200:
                 data = resp.json()
                 phones = data.get("phones", [])
@@ -466,7 +492,7 @@ class BinaScraper:
         """
         detail_url = f"{BINA_BASE_URL}/items/{str(bina_id).strip()}"
         try:
-            resp = self.session.get(detail_url, timeout=15, allow_redirects=True)
+            resp = self._http_get(detail_url, timeout=15, allow_redirects=True)
         except Exception as exc:
             logger.warning(f"Liveness check network error for {bina_id}: {exc}")
             return LIVENESS_TRANSIENT_ERROR
@@ -568,7 +594,7 @@ class BinaScraper:
 
             try:
                 logger.info(f"Downloading photo {idx+1}/{len(photo_urls[:max_photos])} for item {bina_id}: {url}")
-                resp = self.session.get(url, timeout=15)
+                resp = self._http_get(url, timeout=15)
                 if resp.status_code == 200 and len(resp.content) > 1000:
                     with open(file_path, "wb") as f:
                         f.write(resp.content)
