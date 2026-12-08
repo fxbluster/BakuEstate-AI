@@ -244,9 +244,13 @@ class BinaScraper:
         contact_name = str(data.get("contactName") or "")
         description = str(data.get("description") or "")
 
-        agency_obj = data.get("agency") or data.get("shop") or data.get("company") or {}
+        agency_obj = data.get("agency") or data.get("shop") or {}
         if not isinstance(agency_obj, dict):
             agency_obj = {}
+        company_obj = data.get("company")
+        if isinstance(company_obj, dict) and company_obj.get("targetType"):
+            agency_obj = company_obj
+
         agency_name = str(
             agency_obj.get("name")
             or agency_obj.get("title")
