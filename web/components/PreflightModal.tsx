@@ -348,6 +348,18 @@ export function PreflightModal({
             },
           });
         }
+      } else if (data.reason === "SCRAPE_ERROR" || res.status === 502) {
+        setResultData(data);
+        setTelegramError(null);
+        setStatusState("SCRAPE_FALLBACK_PROMPT");
+      } else if (data.reason === "PRICE_CHANGED") {
+        setResultData(data);
+        setTelegramError(null);
+        setStatusState("PRICE_CHANGED");
+      } else if (data.reason === "REMOVED_ON_BINA") {
+        setResultData(data);
+        setTelegramError(null);
+        setStatusState("REMOVED_ON_BINA");
       } else {
         setTelegramError(
           data.message || data.error || "Telegram-a göndərilərkən xəta baş verdi."
