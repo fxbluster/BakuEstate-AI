@@ -258,6 +258,7 @@ export function ListingsClient({
   const [selectedListingForPublish, setSelectedListingForPublish] =
     useState<ListingWithLatestRender | null>(null);
   const [publishUrl, setPublishUrl] = useState("");
+  const [publishTiktokUrl, setPublishTiktokUrl] = useState("");
   const [publishChannel, setPublishChannel] =
     useState<PublicationChannel>("INSTAGRAM_REELS");
   const [publishNotes, setPublishNotes] = useState("");
@@ -512,61 +513,83 @@ export function ListingsClient({
 
   function openPublishModal(item: ListingWithLatestRender) {
     setSelectedListingForPublish(item);
-    setPublishUrl(item.publication?.post_url || "");
-    setPublishChannel(item.publication?.channel || "INSTAGRAM_REELS");
+    const existingUrl = item.publication?.post_url || "";
+    if (item.publication?.channel === "TIKTOK" || existingUrl.includes("tiktok.com")) {
+      setPublishUrl("");
+      setPublishTiktokUrl(existingUrl);
+      setPublishChannel("INSTAGRAM_REELS");
+    } else {
+      setPublishUrl(existingUrl);
+      setPublishTiktokUrl("");
+      setPublishChannel(item.publication?.channel || "INSTAGRAM_REELS");
+    }
     setPublishNotes(item.publication?.notes || "");
   }
 
   async function handleConfirmPublish(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedListingForPublish || !publishUrl.trim()) return;
+    if (!selectedListingForPublish) return;
+    const igClean = publishUrl.trim();
+    const ttClean = publishTiktokUrl.trim();
+    if (!igClean && !ttClean) return;
 
     setSubmittingPublish(true);
     setFeedback(null);
     const supabase = createClient();
-    const cleanUrl = publishUrl.trim();
 
-    let channel: PublicationChannel = publishChannel;
-    if (cleanUrl.includes("tiktok.com")) {
-      channel = "TIKTOK";
-    } else if (cleanUrl.includes("instagram.com")) {
-      channel = "INSTAGRAM_REELS";
+    const entries: Array<{ channel: PublicationChannel; url: string }> = [];
+    if (igClean) {
+      let ch: PublicationChannel = publishChannel;
+      if (igClean.includes("tiktok.com")) ch = "TIKTOK";
+      else if (igClean.includes("instagram.com")) ch = "INSTAGRAM_REELS";
+      entries.push({ channel: ch, url: igClean });
+    }
+    if (ttClean) {
+      entries.push({ channel: "TIKTOK", url: ttClean });
     }
 
     const nicheInfo = resolveListingNiche(selectedListingForPublish);
     const nowIso = new Date().toISOString();
 
     try {
-      const { data: rpcData, error: rpcErr } = await supabase.rpc(
-        "confirm_publication_atomic",
-        {
-          p_listing_id: selectedListingForPublish.id,
-          p_channel: channel,
-          p_post_url: cleanUrl,
-          p_render_version_id: selectedListingForPublish.latestRender?.id || null,
-          p_published_at: nowIso,
-          p_notes: publishNotes.trim() || null,
-          p_target_account_handle: nicheInfo.handle,
-          p_channel_niche: nicheInfo.niche,
-        }
-      );
-
-      if (rpcErr) throw rpcErr;
-      if (
-        rpcData &&
-        typeof rpcData === "object" &&
-        "ok" in rpcData &&
-        (rpcData as { ok?: boolean }).ok === false
-      ) {
-        throw new Error(
-          (rpcData as { error?: string }).error || "Yayımlama təsdiqlənmədi."
+      let lastReturnedPub: Publication | null = null;
+      for (const entry of entries) {
+        const { data: rpcData, error: rpcErr } = await supabase.rpc(
+          "confirm_publication_atomic",
+          {
+            p_listing_id: selectedListingForPublish.id,
+            p_channel: entry.channel,
+            p_post_url: entry.url,
+            p_render_version_id: selectedListingForPublish.latestRender?.id || null,
+            p_published_at: nowIso,
+            p_notes: publishNotes.trim() || null,
+            p_target_account_handle: nicheInfo.handle,
+            p_channel_niche: nicheInfo.niche,
+          }
         );
+
+        if (rpcErr) throw rpcErr;
+        if (
+          rpcData &&
+          typeof rpcData === "object" &&
+          "ok" in rpcData &&
+          (rpcData as { ok?: boolean }).ok === false
+        ) {
+          throw new Error(
+            (rpcData as { error?: string }).error || "Yayımlama təsdiqlənmədi."
+          );
+        }
+
+        if (rpcData && typeof rpcData === "object" && "publication" in rpcData) {
+          lastReturnedPub =
+            (rpcData as { publication?: Publication }).publication ?? lastReturnedPub;
+        }
       }
 
-      const returnedPub =
-        rpcData && typeof rpcData === "object" && "publication" in rpcData
-          ? ((rpcData as { publication?: Publication }).publication ?? null)
-          : null;
+      const returnedPub = lastReturnedPub;
+      const primaryEntry = entries[0];
+      const channel = primaryEntry.channel;
+      const cleanUrl = primaryEntry.url;
 
       setListings((prev) =>
         prev.map((item) => {
@@ -1723,11 +1746,10 @@ export function ListingsClient({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  Canlı Video Linki (Instagram Reels və ya TikTok URL) *
+                  Instagram Reels Linki
                 </label>
                 <input
                   type="url"
-                  required
                   value={publishUrl}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -1738,11 +1760,24 @@ export function ListingsClient({
                       setPublishChannel("INSTAGRAM_REELS");
                     }
                   }}
-                  placeholder="https://www.instagram.com/reel/C7xyz... və ya https://www.tiktok.com/@baku/video/..."
+                  placeholder="https://www.instagram.com/reel/C7xyz..."
+                  className="exec-input text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  TikTok Video Linki (İxtiyari — ikisini birlikdə saxlaya bilərsiniz)
+                </label>
+                <input
+                  type="url"
+                  value={publishTiktokUrl}
+                  onChange={(e) => setPublishTiktokUrl(e.target.value)}
+                  placeholder="https://www.tiktok.com/@.../video/..."
                   className="exec-input text-xs"
                 />
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Link daxil edildikdə atomik RPC ilə paylaşım qeydə alınacaq.
+                  Hər iki platforma linkini birlikdə və ya tək-tək daxil edə bilərsiniz.
                 </p>
               </div>
 
