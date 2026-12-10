@@ -35,6 +35,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   ARCHETYPE_LABELS,
   type BadgeTone,
+  buildShareCaption,
   buildWhatsAppUrl,
   EVENT_ACTOR_LABELS,
   EVENT_TYPE_META,
@@ -1201,13 +1202,37 @@ export function ListingDetailClient({
                             </p>
                           </div>
                         </div>
-                        <a
-                          href={`${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`}
-                          download={`cover_${listing.bina_id ?? listing.id}_v${selectedRender.version_num}.png`}
-                          className="shrink-0 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200 hover:bg-gold-500/25 transition"
-                        >
-                          Yüklə (.png)
-                        </a>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(
+                                  buildShareCaption(listing)
+                                );
+                                setFeedback({
+                                  type: "ok",
+                                  text: "📋 Paylaşım mətni kopyalandı!",
+                                });
+                              } catch {
+                                setFeedback({
+                                  type: "err",
+                                  text: "Buferə kopyalamaq mümkün olmadı.",
+                                });
+                              }
+                            }}
+                            className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+                          >
+                            Mətni Kopyala
+                          </button>
+                          <a
+                            href={`${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`}
+                            download={`cover_${listing.bina_id ?? listing.id}_v${selectedRender.version_num}.png`}
+                            className="rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200 hover:bg-gold-500/25 transition"
+                          >
+                            Yüklə (.png)
+                          </a>
+                        </div>
                       </div>
                     );
                   })()}

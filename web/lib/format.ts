@@ -746,3 +746,60 @@ export function formatJobParamsEntries(
   }
   return entries;
 }
+
+export function buildShareCaption(
+  listing: {
+    title?: string | null;
+    location?: string | null;
+    address?: string | null;
+    district_normalized?: string | null;
+    price?: number | null;
+    price_azn_normalized?: number | null;
+    currency?: string | null;
+    rooms?: number | null;
+    area?: number | null;
+    floor?: number | null;
+    floors?: number | null;
+    has_bill_of_sale?: boolean | null;
+  },
+  agencyPhone = "+994 99 101 41 59"
+): string {
+  const loc =
+    listing.location ||
+    listing.address ||
+    listing.district_normalized ||
+    "Bakı";
+  const roomsStr = listing.rooms ? `${listing.rooms} otaqlı` : "";
+  const areaStr = listing.area ? `${listing.area} m²` : "—";
+  const floorStr = listing.floor
+    ? listing.floors
+      ? `${listing.floor}/${listing.floors} mərtəbə`
+      : `${listing.floor}-ci mərtəbə`
+    : "—";
+  const rawPrice = Number(listing.price_azn_normalized ?? listing.price ?? 0);
+  const priceStr =
+    !Number.isNaN(rawPrice) && rawPrice > 0
+      ? `${Math.round(rawPrice)
+          .toString()
+          .replace(/\B(?=(\d{3})+(?!\d))/g, " ")} AZN`
+      : "Münasib qiymət";
+  const kupcaStr = listing.has_bill_of_sale
+    ? "Dövlət Çıxarışı (Kupça) var"
+    : "Sənəd dəqiqləşdirilir / Müqavilə";
+  const kupcaTag = listing.has_bill_of_sale ? " #kupçalı" : "";
+  const title =
+    listing.title ||
+    `${listing.has_bill_of_sale ? "Kupçalı " : ""}${roomsStr ? `${roomsStr} ` : ""}Mənzil`;
+
+  return [
+    `📍 ${loc} | ${title}`,
+    ``,
+    `💰 Qiymət: ${priceStr}`,
+    `📐 Sahə: ${areaStr} | 🏢 Mərtəbə: ${floorStr}`,
+    `📄 Sənəd: ${kupcaStr}`,
+    ``,
+    `📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: ${agencyPhone}`,
+    ``,
+    `#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate${kupcaTag}`,
+  ].join("\n");
+}
