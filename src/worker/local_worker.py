@@ -2643,21 +2643,36 @@ def main() -> None:
     parser.add_argument("--live-dispatch", action="store_true", help="Send videos to real Telegram instead of mock")
     parser.add_argument("--allow-agents", action="store_true", help="Allow agent listings (default: direct owner only)")
     parser.add_argument("--once", action="store_true", help="Claim and execute at most one job, then exit")
+    parser.add_argument(
+        "--preflight-only",
+        action="store_true",
+        help="Run as a lightweight residential preflight-only worker (worker_id=res-..., poll=0.5s)",
+    )
 
     args = parser.parse_args()
 
     dispatch_mock = False if args.live_dispatch else TELEGRAM_MOCK_DISPATCH
+    worker_id = args.worker_id
+    poll_interval = args.poll_interval
+    enable_scheduler = not args.no_scheduler
+
+    if args.preflight_only:
+        if not str(worker_id).startswith("res-"):
+            worker_id = f"res-{socket.gethostname()}"
+        if poll_interval == DEFAULT_POLL_INTERVAL_SECONDS:
+            poll_interval = 0.5
+        enable_scheduler = False
 
     worker = BakuLocalWorker(
-        worker_id=args.worker_id,
-        poll_interval_seconds=args.poll_interval,
+        worker_id=worker_id,
+        poll_interval_seconds=poll_interval,
         heartbeat_interval_seconds=args.heartbeat_interval,
         lease_minutes=args.lease_minutes,
         scrape_times=parse_schedule_times(args.scrape_times),
         scrape_pages=args.pages,
         scrape_limit=args.limit,
         liveness_interval_hours=args.liveness_interval_hours,
-        enable_periodic_scheduler=not args.no_scheduler,
+        enable_periodic_scheduler=enable_scheduler,
         mock_dispatch=dispatch_mock,
         owner_only=not args.allow_agents,
     )
