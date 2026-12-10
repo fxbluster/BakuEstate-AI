@@ -1246,19 +1246,14 @@ class BakuLocalWorker:
 
         logger.info("Executing residential preflight check for bina_id: %s", bina_id)
         url = f"https://bina.az/items/{bina_id}"
-        headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/131.0.0.0 Safari/537.36"
-            ),
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "az,ru;q=0.9,en;q=0.8",
-        }
 
         start_t = time.time()
         try:
-            resp = self.pipeline.scraper.session.get(url, headers=headers, timeout=12)
+            http_get = getattr(self.pipeline.scraper, "_http_get", None)
+            if callable(http_get):
+                resp = http_get(url, timeout=12)
+            else:
+                resp = self.pipeline.scraper.session.get(url, timeout=12)
             elapsed_ms = int((time.time() - start_t) * 1000)
             status_code = resp.status_code
             html = resp.text or ""
