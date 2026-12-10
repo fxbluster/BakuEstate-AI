@@ -874,25 +874,18 @@ export async function POST(
         roomsStr ? roomsStr + " " : ""
       }Mənzil Satılır!`;
 
-    const highlights = listing.description
-      ? listing.description.slice(0, 240).trim() +
-        (listing.description.length > 240 ? "..." : "")
-      : "Mənzil əla təmirlidir, geniş otaqları var. Bütün infrastruktur piyada məsafəsindədir.";
-
+    const kupcaTag = listing.has_bill_of_sale ? " #kupçalı" : "";
     const agencyPhone = agencySettings?.public_phone || "";
-    const hashtags =
-      "#baku #azerbaijan #emlak #binaaz #dasinmazemlak #menzil #evler #bakuapartments";
+    const hashtags = `#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate${kupcaTag}`;
 
     const copyableCaptionText = [
-      `📍 ${title}`,
+      `📍 ${loc} | ${title}`,
       ``,
       `💰 Qiymət: ${formattedPrice} AZN`,
-      `📐 Sahə: ${areaStr || "—"}`,
-      `🏢 Mərtəbə: ${floorStr || "—"}`,
+      `📐 Sahə: ${areaStr || "—"} | 🏢 Mərtəbə: ${floorStr || "—"}`,
       `📄 Sənəd: ${kupchaBadge}`,
       ``,
-      highlights,
-      ...(agencyPhone ? [``, `📞 Əlaqə & Ətraflı Məlumat: ${agencyPhone}`] : []),
+      `📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın${agencyPhone ? `: ${agencyPhone}` : "!"}`,
       ``,
       hashtags,
     ].join("\n");
