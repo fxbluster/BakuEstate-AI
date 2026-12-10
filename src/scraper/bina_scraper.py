@@ -169,10 +169,28 @@ class BinaScraper:
             logger.info("BinaScraper configured with proxy: %s", redacted)
 
     def _http_get(self, url: str, **kwargs: Any):
-        """Executes GET with Chrome TLS impersonation and 403 direct-connection fallback."""
+        """Executes GET with Chrome TLS impersonation, proxy IP rotation on 403, and direct fallback."""
         resp = self.session.get(url, **kwargs)
         if getattr(resp, "status_code", None) == 403 and self.proxy_url and not self._custom_session:
-            logger.warning("Got 403 via proxy for %s — retrying direct without proxy...", url)
+            for attempt in range(1, 3):
+                logger.warning(
+                    "Got 403 via proxy for %s — rotating proxy session (attempt %d/2)...",
+                    url,
+                    attempt,
+                )
+                rot_sess = (
+                    cffi_requests.Session(impersonate="chrome")
+                    if cffi_requests is not None
+                    else requests.Session()
+                )
+                rot_sess.headers.update(DEFAULT_HEADERS)
+                if hasattr(rot_sess, "proxies") and isinstance(rot_sess.proxies, dict):
+                    rot_sess.proxies.update({"http": self.proxy_url, "https": self.proxy_url})
+                resp = rot_sess.get(url, **kwargs)
+                if getattr(resp, "status_code", None) != 403:
+                    return resp
+
+            logger.warning("Got 403 after proxy rotation for %s — retrying direct without proxy...", url)
             direct_sess = (
                 cffi_requests.Session(impersonate="chrome")
                 if cffi_requests is not None
