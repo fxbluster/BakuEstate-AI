@@ -315,6 +315,31 @@ export function AnalyticsClient({
   }, [publications]);
 
   const nicheCounts = useMemo(() => {
+    if (publications.length > 0 && (!summary?.by_niche || publications.length >= (summary?.totals.publications_count ?? 0))) {
+      const seenAll = new Set<string>();
+      const seenByNiche: Record<string, Set<string>> = {
+        LUXURY: new Set(),
+        AFFORDABLE: new Set(),
+        GENERAL: new Set(),
+        TIKTOK: new Set(),
+      };
+      for (const p of publications) {
+        const key = platformFilter === "ALL" ? (p.listing_id || p.id) : p.id;
+        seenAll.add(key);
+        const niche = p.channel_niche || pubNicheMap.get(p.id);
+        if (niche && seenByNiche[niche]) {
+          seenByNiche[niche].add(key);
+        }
+      }
+      return {
+        ALL: seenAll.size,
+        LUXURY: seenByNiche.LUXURY.size,
+        AFFORDABLE: seenByNiche.AFFORDABLE.size,
+        GENERAL: seenByNiche.GENERAL.size,
+        TIKTOK: seenByNiche.TIKTOK.size,
+      };
+    }
+
     if (summary?.by_niche) {
       return {
         ALL: summary.totals.publications_count,
@@ -325,21 +350,14 @@ export function AnalyticsClient({
       };
     }
 
-    const counts: Record<string, number> = {
-      ALL: publications.length,
+    return {
+      ALL: 0,
       LUXURY: 0,
       AFFORDABLE: 0,
       GENERAL: 0,
       TIKTOK: 0,
     };
-    for (const p of publications) {
-      const niche = p.channel_niche || pubNicheMap.get(p.id);
-      if (niche && counts[niche] !== undefined) {
-        counts[niche]++;
-      }
-    }
-    return counts;
-  }, [summary, publications, pubNicheMap]);
+  }, [summary, publications, pubNicheMap, platformFilter]);
 
   const filteredPublications = useMemo(() => {
     return publications.filter((p) => {
@@ -701,6 +719,68 @@ export function AnalyticsClient({
       (a, b) => (b.views_count || 0) - (a.views_count || 0)
     );
   }, [rankedPublications]);
+
+  const groupedLeaderboard = useMemo(() => {
+    if (platformFilter !== "ALL") {
+      return leaderboard.map((item) => {
+        const ov = metricOverrides[item.id];
+        return {
+          key: item.id,
+          primary: item,
+          totalViews: ov ? ov.views_count : item.views_count || 0,
+          totalLikes: ov ? ov.likes_count : item.likes_count || 0,
+          totalLeads: item.leads_count || 0,
+          maxNer: item.ner_score,
+          platforms: [item],
+        };
+      });
+    }
+
+    const groups = new Map<
+      string,
+      {
+        key: string;
+        primary: EnrichedPublication;
+        totalViews: number;
+        totalLikes: number;
+        totalLeads: number;
+        maxNer: number | null;
+        platforms: EnrichedPublication[];
+      }
+    >();
+
+    for (const item of leaderboard) {
+      const key = item.listing_id || item.id;
+      const ov = metricOverrides[item.id];
+      const views = ov ? ov.views_count : item.views_count || 0;
+      const likes = ov ? ov.likes_count : item.likes_count || 0;
+      const existing = groups.get(key);
+      if (!existing) {
+        groups.set(key, {
+          key,
+          primary: item,
+          totalViews: views,
+          totalLikes: likes,
+          totalLeads: item.leads_count || 0,
+          maxNer: item.ner_score ?? null,
+          platforms: [item],
+        });
+      } else {
+        existing.totalViews += views;
+        existing.totalLikes += likes;
+        existing.totalLeads += item.leads_count || 0;
+        if (
+          item.ner_score != null &&
+          (existing.maxNer == null || item.ner_score > existing.maxNer)
+        ) {
+          existing.maxNer = item.ner_score;
+        }
+        existing.platforms.push(item);
+      }
+    }
+
+    return Array.from(groups.values()).sort((a, b) => b.totalViews - a.totalViews);
+  }, [leaderboard, platformFilter, metricOverrides]);
 
   const abHookMetrics = useMemo(() => {
     if (summary?.by_hook_type) {
@@ -1470,18 +1550,21 @@ export function AnalyticsClient({
             </div>
           </div>
           <span className="text-xs text-slate-400">
-            Cəmi {totalCount} paylaşım
+            {platformFilter === "ALL"
+              ? `Cəmi ${groupedLeaderboard.length} video`
+              : `Cəmi ${totalCount} paylaşım`}
           </span>
         </div>
 
-        {leaderboard.length === 0 ? (
+        {groupedLeaderboard.length === 0 ? (
           <div className="py-10 text-center text-slate-500 text-xs">
             Seçilmiş niş üzrə hələlik telemetriya toplanmış video paylaşımı
             yoxdur.
           </div>
         ) : (
           <div className="divide-y divide-slate-800/60">
-            {leaderboard.map((item, index) => {
+            {groupedLeaderboard.map((group, index) => {
+              const item = group.primary;
               const thumb = item.listing?.photo_urls?.[0];
               const rank = (currentPage - 1) * pageSize + index + 1;
               const medalColor =
@@ -1500,7 +1583,7 @@ export function AnalyticsClient({
 
               return (
                 <div
-                  key={item.id}
+                  key={group.key}
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 hover:bg-obsidian-850/40 px-2 rounded-xl transition"
                 >
                   <div className="flex items-center gap-3">
@@ -1566,63 +1649,80 @@ export function AnalyticsClient({
                         <span className="rounded bg-obsidian-950 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 border border-slate-800">
                           {item.target_account_handle || itemNiche}
                         </span>
+                        {group.platforms.map((p) => {
+                          const ov = metricOverrides[p.id];
+                          const pViews = ov ? ov.views_count : p.views_count || 0;
+                          const isTt = (p.channel || "").toUpperCase() === "TIKTOK";
+                          return (
+                            <span
+                              key={p.id}
+                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold border ${
+                                isTt
+                                  ? "bg-sky-500/10 text-sky-300 border-sky-500/30"
+                                  : "bg-pink-500/10 text-pink-300 border-pink-500/30"
+                              }`}
+                            >
+                              <span>{isTt ? "TikTok" : "IG"}: {formatCompactNumber(pViews)}</span>
+                              {p.post_url && (
+                                <a
+                                  href={p.post_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline hover:text-white ml-0.5"
+                                >
+                                  Aç
+                                </a>
+                              )}
+                              {canEditMetrics && (
+                                <button
+                                  type="button"
+                                  title={`${isTt ? "TikTok" : "IG"} statistikasını yenilə`}
+                                  onClick={() => {
+                                    setEditingPub(p);
+                                    setEditViews(String(ov ? ov.views_count : p.views_count || 0));
+                                    setEditLikes(String(ov ? ov.likes_count : p.likes_count || 0));
+                                    setEditComments(String(ov ? ov.comments_count : p.comments_count || 0));
+                                    setEditShares(String(ov ? ov.shares_count : p.shares_count || 0));
+                                    setMetricsError(null);
+                                  }}
+                                  className="ml-0.5 opacity-75 hover:opacity-100"
+                                >
+                                  <Pencil className="h-2.5 w-2.5 inline" />
+                                </button>
+                              )}
+                            </span>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-4 sm:gap-6 self-end sm:self-center">
-                    {(() => {
-                      const ov = metricOverrides[item.id];
-                      const viewsVal = ov ? ov.views_count : item.views_count;
-                      const likesVal = ov ? ov.likes_count : item.likes_count;
-                      return (
-                        <>
-                          <div className="text-right">
-                            <p className="text-xs font-bold text-slate-100 flex items-center gap-1 justify-end">
-                              <Eye className="h-3 w-3 text-sky-400" />
-                              <span>{formatCompactNumber(viewsVal)}</span>
-                            </p>
-                            <p className="text-[10px] text-slate-400">baxış</p>
-                          </div>
+                    <div className="text-right">
+                      <p className="text-xs font-bold text-slate-100 flex items-center gap-1 justify-end">
+                        <Eye className="h-3 w-3 text-sky-400" />
+                        <span>{formatCompactNumber(group.totalViews)}</span>
+                      </p>
+                      <p className="text-[10px] text-slate-400">baxış</p>
+                    </div>
 
-                          <div className="text-right">
-                            <p className="text-xs font-bold text-rose-300 flex items-center gap-1 justify-end">
-                              <Heart className="h-3 w-3 text-rose-400" />
-                              <span>{formatCompactNumber(likesVal)}</span>
-                            </p>
-                            <p className="text-[10px] text-slate-400">like</p>
-                          </div>
-                        </>
-                      );
-                    })()}
-                    {canEditMetrics && (
-                      <button
-                        type="button"
-                        title="Statistikanı əl ilə yenilə"
-                        onClick={() => {
-                          const ov = metricOverrides[item.id];
-                          setEditingPub(item);
-                          setEditViews(String(ov ? ov.views_count : item.views_count || 0));
-                          setEditLikes(String(ov ? ov.likes_count : item.likes_count || 0));
-                          setEditComments(String(ov ? ov.comments_count : item.comments_count || 0));
-                          setEditShares(String(ov ? ov.shares_count : item.shares_count || 0));
-                          setMetricsError(null);
-                        }}
-                        className="rounded-lg border border-slate-800 bg-obsidian-950 p-1.5 text-slate-400 hover:text-gold-300 hover:border-gold-500/40 transition"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+                    <div className="text-right">
+                      <p className="text-xs font-bold text-rose-300 flex items-center gap-1 justify-end">
+                        <Heart className="h-3 w-3 text-rose-400" />
+                        <span>{formatCompactNumber(group.totalLikes)}</span>
+                      </p>
+                      <p className="text-[10px] text-slate-400">like</p>
+                    </div>
 
                     <div className="text-right">
                       <p className="text-xs font-bold text-gold-300 flex items-center gap-1 justify-end">
                         <Users className="h-3 w-3 text-gold-400" />
-                        <span>{item.leads_count || 0} lead</span>
+                        <span>{group.totalLeads} lead</span>
                       </p>
                       <p className="text-[10px] text-slate-400">
                         NER:{" "}
                         <span className="font-bold text-gold-300">
-                          {item.ner_score ?? "—"}
+                          {group.maxNer ?? "—"}
                         </span>
                       </p>
                     </div>
