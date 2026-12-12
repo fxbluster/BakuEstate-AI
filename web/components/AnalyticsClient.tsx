@@ -17,6 +17,7 @@ import {
   MessageCircle,
   MessageSquare,
   Pencil,
+  RefreshCw,
   Send,
   ShieldCheck,
   Sparkles,
@@ -249,6 +250,8 @@ export function AnalyticsClient({
   const [editShares, setEditShares] = useState("0");
   const [savingMetrics, setSavingMetrics] = useState(false);
   const [metricsError, setMetricsError] = useState<string | null>(null);
+  const [syncingIg, setSyncingIg] = useState(false);
+  const [syncIgMsg, setSyncIgMsg] = useState<string | null>(null);
   const canEditMetrics =
     memberRole === "ADMIN" || memberRole === "SMM" || memberRole === "BROKER";
 
@@ -889,6 +892,37 @@ export function AnalyticsClient({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            disabled={syncingIg}
+            onClick={async () => {
+              setSyncingIg(true);
+              setSyncIgMsg(null);
+              try {
+                const res = await fetch("/api/analytics/sync-instagram", {
+                  method: "POST",
+                });
+                const json = await res.json().catch(() => null);
+                if (res.ok && json?.ok) {
+                  setSyncIgMsg(`IG yeniləndi (${json.updated_count} video)`);
+                  router.refresh();
+                } else {
+                  setSyncIgMsg(json?.error || "IG sinxronizasiya xətası");
+                }
+              } catch {
+                setSyncIgMsg("Şəbəkə xətası");
+              } finally {
+                setSyncingIg(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition disabled:opacity-50"
+          >
+            <RefreshCw className={`h-3 w-3 ${syncingIg ? "animate-spin" : ""}`} />
+            <span>{syncingIg ? "IG Yenilənir..." : "IG Yenilə"}</span>
+          </button>
+          {syncIgMsg && (
+            <span className="text-[11px] text-emerald-300">{syncIgMsg}</span>
+          )}
           <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
           <span>
             SQL Telemetriya • {snapshotsCount} Snapshot • Son {windowDays} gün
