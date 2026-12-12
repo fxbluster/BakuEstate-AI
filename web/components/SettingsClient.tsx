@@ -535,6 +535,24 @@ export function SettingsClient({
               </div>
             ))}
           </div>
+          <div className="pt-2 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-slate-400">
+              TikTok API Bağla (Sandbox OAuth):
+            </span>
+            {[
+              { niche: "GENERAL", label: "@bakuestate.official" },
+              { niche: "AFFORDABLE", label: "@baku.serfeli.evler" },
+              { niche: "LUXURY", label: "@bakuestate.premium" },
+            ].map((item) => (
+              <a
+                key={item.niche}
+                href={`/api/auth/tiktok/start?niche=${item.niche}`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+              >
+                <span>TikTok Bağla ({item.label})</span>
+              </a>
+            ))}
+          </div>
         </div>
 
         {/* Auto Video Rendering Control */}
