@@ -1,0 +1,265 @@
+"""
+Periodic Official Instagram Graph API & TikTok Display API v2 Metrics Sync.
+Reads agency credentials from `agency_settings.niche_rules_json` (`ig_sync`,
+`tiktok_app`, `tiktok_sync`) and updates `publications` metrics cleanly.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
+
+import requests
+
+logger = logging.getLogger("BakuEstate-AI.OfficialSync")
+
+GRAPH_API_BASE = "https://graph.facebook.com/v21.0"
+TIKTOK_API_BASE = "https://open.tiktokapis.com/v2"
+
+
+def extract_ig_shortcode(url: Optional[str]) -> Optional[str]:
+    if not url:
+        return None
+    m = re.search(r"instagram\.com/(?:reel|p|tv)/([A-Za-z0-9_-]+)", url, re.I)
+    return m.group(1) if m else None
+
+
+def extract_tiktok_video_id(url: Optional[str]) -> Optional[str]:
+    if not url:
+        return None
+    m = re.search(r"/video/(\d+)", url, re.I)
+    if m:
+        return m.group(1)
+    if re.search(r"vt\.tiktok\.com|vm\.tiktok\.com", url, re.I):
+        try:
+            r = requests.head(url, allow_redirects=True, timeout=8)
+            m2 = re.search(r"/video/(\d+)", r.url or "", re.I)
+            return m2.group(1) if m2 else None
+        except Exception:
+            return None
+    return None
+
+
+def sync_agency_official_metrics(repo: Any, agency_id: str) -> Dict[str, Any]:
+    """Syncs IG Reels & TikTok stats for a single agency using stored API creds."""
+    if not repo or not repo.is_configured():
+        return {"ig_updated": 0, "tiktok_updated": 0}
+
+    settings_resp = repo.session.get(
+        repo._rest_url("agency_settings"),
+        params={"select": "agency_id,niche_rules_json", "agency_id": f"eq.{agency_id}"},
+        timeout=15,
+    )
+    if settings_resp.status_code >= 300 or not settings_resp.json():
+        return {"ig_updated": 0, "tiktok_updated": 0}
+
+    rules: Dict[str, Any] = settings_resp.json()[0].get("niche_rules_json") or {}
+    ig_sync: Dict[str, Dict[str, str]] = rules.get("ig_sync") or {}
+    tiktok_app: Dict[str, str] = rules.get("tiktok_app") or {}
+    tiktok_sync: Dict[str, Dict[str, Any]] = dict(rules.get("tiktok_sync") or {})
+
+    pubs_resp = repo.session.get(
+        repo._rest_url("publications"),
+        params={
+            "select": "id,post_url,channel,channel_niche,external_post_id",
+            "agency_id": f"eq.{agency_id}",
+            "status": "eq.PUBLISHED",
+        },
+        timeout=15,
+    )
+    if pubs_resp.status_code >= 300:
+        return {"ig_updated": 0, "tiktok_updated": 0}
+    pubs: List[Dict[str, Any]] = pubs_resp.json() or []
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    ig_updated = 0
+    tt_updated = 0
+
+    # 1. Instagram Reels sync
+    if ig_sync:
+        media_by_niche: Dict[str, List[Dict[str, Any]]] = {}
+        for niche, cred in ig_sync.items():
+            ig_uid = (cred or {}).get("ig_user_id")
+            tok = (cred or {}).get("access_token")
+            if not ig_uid or not tok:
+                continue
+            try:
+                mr = requests.get(
+                    f"{GRAPH_API_BASE}/{ig_uid}/media",
+                    params={
+                        "fields": "id,permalink,like_count,comments_count",
+                        "limit": 25,
+                        "access_token": tok,
+                    },
+                    timeout=12,
+                )
+                if mr.ok:
+                    media_by_niche[niche] = mr.json().get("data") or []
+            except Exception as exc:
+                logger.warning("IG media fetch failed for %s: %s", niche, exc)
+
+        all_ig_media = [m for items in media_by_niche.values() for m in items]
+        for pub in pubs:
+            if pub.get("channel") != "INSTAGRAM_REELS":
+                continue
+            niche_key = str(pub.get("channel_niche") or "GENERAL").upper()
+            cred = ig_sync.get(niche_key) or ig_sync.get("GENERAL") or {}
+            tok = cred.get("access_token")
+            pool = media_by_niche.get(niche_key) or all_ig_media
+            if not tok or not pool:
+                continue
+            sc = extract_ig_shortcode(pub.get("post_url"))
+            matched = next(
+                (
+                    m
+                    for m in pool
+                    if (pub.get("external_post_id") and m.get("id") == pub.get("external_post_id"))
+                    or (sc and f"/{sc}" in (m.get("permalink") or ""))
+                ),
+                None,
+            )
+            if not matched:
+                continue
+
+            views = 0
+            likes = int(matched.get("like_count") or 0)
+            comments = int(matched.get("comments_count") or 0)
+            shares = 0
+            try:
+                ir = requests.get(
+                    f"{GRAPH_API_BASE}/{matched['id']}/insights",
+                    params={"metric": "views,likes,comments,shares", "access_token": tok},
+                    timeout=12,
+                )
+                if ir.ok:
+                    for item in ir.json().get("data") or []:
+                        val = int(((item.get("values") or [{}])[0]).get("value") or 0)
+                        name = item.get("name")
+                        if name == "views":
+                            views = val
+                        elif name == "likes":
+                            likes = val
+                        elif name == "comments":
+                            comments = val
+                        elif name == "shares":
+                            shares = val
+            except Exception:
+                pass
+
+            patch = repo.session.patch(
+                repo._rest_url("publications"),
+                params={"id": f"eq.{pub['id']}", "agency_id": f"eq.{agency_id}"},
+                json={
+                    "external_post_id": matched["id"],
+                    "views_count": views,
+                    "likes_count": likes,
+                    "comments_count": comments,
+                    "shares_count": shares,
+                    "telemetry_status": "ACTIVE",
+                    "last_scraped_at": now_iso,
+                },
+                timeout=12,
+            )
+            if patch.status_code < 300:
+                ig_updated += 1
+
+    # 2. TikTok Display API v2 sync (with auto-refresh)
+    if tiktok_sync:
+        rules_dirty = False
+        videos_by_niche: Dict[str, List[Dict[str, Any]]] = {}
+        now_dt = datetime.now(timezone.utc)
+
+        for niche, cred in list(tiktok_sync.items()):
+            tok = (cred or {}).get("access_token")
+            if not tok:
+                continue
+            ref_tok = cred.get("refresh_token")
+            exp_raw = cred.get("expires_at")
+            needs_refresh = False
+            if exp_raw:
+                try:
+                    exp_dt = datetime.fromisoformat(exp_raw.replace("Z", "+00:00"))
+                    needs_refresh = (exp_dt - now_dt) < timedelta(minutes=5)
+                except Exception:
+                    needs_refresh = True
+
+            if needs_refresh and ref_tok and tiktok_app.get("client_key") and tiktok_app.get("client_secret"):
+                try:
+                    rr = requests.post(
+                        f"{TIKTOK_API_BASE}/oauth/token/",
+                        data={
+                            "client_key": tiktok_app["client_key"],
+                            "client_secret": tiktok_app["client_secret"],
+                            "grant_type": "refresh_token",
+                            "refresh_token": ref_tok,
+                        },
+                        timeout=12,
+                    )
+                    rj = rr.json() if rr.ok else {}
+                    if rj.get("access_token"):
+                        tok = rj["access_token"]
+                        tiktok_sync[niche] = {
+                            **cred,
+                            "access_token": tok,
+                            "refresh_token": rj.get("refresh_token") or ref_tok,
+                            "expires_at": (
+                                now_dt + timedelta(seconds=max(60, int(rj.get("expires_in") or 86400)))
+                            ).isoformat(),
+                        }
+                        rules_dirty = True
+                except Exception as exc:
+                    logger.warning("TikTok token refresh failed for %s: %s", niche, exc)
+
+            try:
+                vr = requests.post(
+                    f"{TIKTOK_API_BASE}/video/list/?fields=id,create_time,title,share_url,like_count,comment_count,share_count,view_count",
+                    headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+                    json={"max_count": 20},
+                    timeout=12,
+                )
+                if vr.ok:
+                    videos_by_niche[niche] = (vr.json().get("data") or {}).get("videos") or []
+            except Exception as exc:
+                logger.warning("TikTok video/list failed for %s: %s", niche, exc)
+
+        if rules_dirty:
+            repo.session.patch(
+                repo._rest_url("agency_settings"),
+                params={"agency_id": f"eq.{agency_id}"},
+                json={"niche_rules_json": {**rules, "tiktok_sync": tiktok_sync}},
+                timeout=12,
+            )
+
+        all_tt_videos = [v for items in videos_by_niche.values() for v in items]
+        for pub in pubs:
+            if pub.get("channel") != "TIKTOK":
+                continue
+            niche_key = str(pub.get("channel_niche") or "GENERAL").upper()
+            pool = videos_by_niche.get(niche_key) or all_tt_videos
+            if not pool:
+                continue
+            vid_id = pub.get("external_post_id") or extract_tiktok_video_id(pub.get("post_url"))
+            matched = next((v for v in pool if vid_id and v.get("id") == vid_id), None)
+            if not matched:
+                continue
+
+            patch = repo.session.patch(
+                repo._rest_url("publications"),
+                params={"id": f"eq.{pub['id']}", "agency_id": f"eq.{agency_id}"},
+                json={
+                    "external_post_id": matched["id"],
+                    "views_count": int(matched.get("view_count") or 0),
+                    "likes_count": int(matched.get("like_count") or 0),
+                    "comments_count": int(matched.get("comment_count") or 0),
+                    "shares_count": int(matched.get("share_count") or 0),
+                    "telemetry_status": "ACTIVE",
+                    "last_scraped_at": now_iso,
+                },
+                timeout=12,
+            )
+            if patch.status_code < 300:
+                tt_updated += 1
+
+    return {"ig_updated": ig_updated, "tiktok_updated": tt_updated}

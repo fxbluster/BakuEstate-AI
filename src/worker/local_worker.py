@@ -649,6 +649,35 @@ class BakuLocalWorker:
             except Exception as exc:
                 logger.error("Exception enqueuing SYNC_SOCIAL_METRICS jobs: %s", exc)
 
+        # 4. Periodic Official API Sync (Instagram Graph + TikTok Display v2 every 4 hours)
+        official_sync_bucket = int(utc_now.timestamp() // (4 * 3600))
+        official_sync_key = f"official_sync:{official_sync_bucket}"
+        if (
+            not str(self.worker_id).startswith("res-")
+            and official_sync_key not in self._enqueued_schedule_keys
+        ):
+            self._enqueued_schedule_keys.add(official_sync_key)
+            try:
+                from src.social.official_sync import sync_agency_official_metrics
+                ag_resp = self.repo.session.get(
+                    self.repo._rest_url("agency_settings"),
+                    params={"select": "agency_id"},
+                    timeout=10,
+                )
+                if ag_resp.status_code < 300:
+                    for row in (ag_resp.json() or []):
+                        aid = str(row.get("agency_id") or "").strip()
+                        if aid:
+                            res = sync_agency_official_metrics(self.repo, aid)
+                            logger.info(
+                                "Official 4h social sync for agency %s: ig=%s, tiktok=%s",
+                                aid,
+                                res.get("ig_updated", 0),
+                                res.get("tiktok_updated", 0),
+                            )
+            except Exception as exc:
+                logger.warning("Official 4h social sync error: %s", exc)
+
         # Trim old in-memory keys from prior days so set never grows unbounded
         if len(self._enqueued_schedule_keys) > 200:
             self._enqueued_schedule_keys = {
