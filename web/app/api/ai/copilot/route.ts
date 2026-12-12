@@ -1067,6 +1067,24 @@ Hər kart üçün:
         console.warn("[COPILOT AGENT CHAT] Error loading portfolio listings:", e);
       }
 
+      let growthRoadmapContext: string | undefined;
+      if (canonicalAgent === "analitika" || canonicalAgent === "mudir") {
+        try {
+          const [{ loadAgencyGrowthRoadmap }, { formatGrowthContextForAdvisor }] =
+            await Promise.all([
+              import("@/lib/growth-roadmap-server"),
+              import("@/lib/growth-roadmap"),
+            ]);
+          const roadmapPayload = await loadAgencyGrowthRoadmap(
+            supabaseAdmin,
+            operator.agencyId
+          );
+          growthRoadmapContext = formatGrowthContextForAdvisor(roadmapPayload);
+        } catch (e) {
+          console.warn("[COPILOT AGENT CHAT] Error loading growth roadmap:", e);
+        }
+      }
+
       const intentRoute = routeAgentIntent(payload.message, canonicalAgent);
       const systemInstruction = buildAgentSystemInstruction(canonicalAgent, {
         learnedInsights: domainInsights,
@@ -1076,6 +1094,7 @@ Hər kart üçün:
             }, initial_text: ${payload.context.initial_text || "yoxdur"}`
           : undefined,
         activePortfolioContext: activePortfolioSummary || undefined,
+        growthRoadmapContext,
       });
 
       const promptText = `

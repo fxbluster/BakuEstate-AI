@@ -247,9 +247,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   // Resolve per-agency & per-broker Telegram chat destinations to prevent cross-agency PII leakage
   const agencyChatMap = new Map<string, string>();
+  const agencySettingsRulesMap = new Map<string, Record<string, unknown>>();
   const { data: settingsRows, error: settingsErr } = await supabase
     .from("agency_settings")
-    .select("agency_id, telegram_chat_id");
+    .select("agency_id, telegram_chat_id, niche_rules_json");
   if (settingsErr) {
     console.error("Failed to load agency_settings:", settingsErr.message);
   } else {
@@ -258,6 +259,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const cId = String(row.telegram_chat_id ?? "").trim();
       if (aId && cId) {
         agencyChatMap.set(aId, cId);
+      }
+      if (aId && row.niche_rules_json && typeof row.niche_rules_json === "object") {
+        agencySettingsRulesMap.set(aId, row.niche_rules_json as Record<string, unknown>);
       }
     }
   }
@@ -368,6 +372,51 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const inDigestWindow = baku.minutesOfDay >= digestStartMin;
 
   if (inDigestWindow) {
+    // 2a. Independent 09:30 Baku Social Growth Plan Digest (decoupled from follow_up_tasks)
+    const bakuTodayStr = baku.dayStartIso.slice(0, 10);
+    for (const [agencyId, targetChatId] of agencyChatMap.entries()) {
+      const rules = agencySettingsRulesMap.get(agencyId) ?? {};
+      const growthPlan = (rules.growth_plan ?? {}) as Record<string, unknown>;
+      const remindersEnabled = growthPlan.telegram_reminders_enabled !== false;
+      const lastDigestDate =
+        typeof growthPlan.last_social_digest_date === "string"
+          ? growthPlan.last_social_digest_date
+          : null;
+
+      if (!remindersEnabled || lastDigestDate === bakuTodayStr) {
+        continue;
+      }
+
+      const { count: draftsCount } = await supabase
+        .from("listings")
+        .select("id", { count: "exact", head: true })
+        .eq("agency_id", agencyId)
+        .not("editorial_status", "in", '("PUBLISHED","ARCHIVED")');
+
+      const socialLines = [
+        `📅 <b>Gündəlik Paylaşım Planı (Bakı • ${bakuTodayStr})</b>`,
+        `🎬 Hazır / gözləyən elanlar: <b>${draftsCount ?? 0}</b>`,
+        `⏰ Əsas Bakı pik pəncərəsi: <b>19:00–21:30</b> (İkinci pəncərə: <b>12:00–14:00</b>)`,
+        `📲 Detallar üçün saytda <b>Analitika → Yol Xəritəsi</b> bölməsinə baxın.`,
+      ];
+
+      const sentSocial = await sendTelegramMessage(targetChatId, socialLines.join("\n"));
+      if (sentSocial) {
+        await supabase
+          .from("agency_settings")
+          .update({
+            niche_rules_json: {
+              ...rules,
+              growth_plan: {
+                ...growthPlan,
+                last_social_digest_date: bakuTodayStr,
+              },
+            },
+          })
+          .eq("agency_id", agencyId);
+      }
+    }
+
     const { data: normalTasks, error: normalErr } = await supabase
       .from("follow_up_tasks")
       .select(

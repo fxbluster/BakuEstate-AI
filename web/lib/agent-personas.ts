@@ -310,6 +310,7 @@ export interface AgentSystemInstructionOptions {
   learnedInsights?: string[];
   operatorContext?: string;
   activePortfolioContext?: string;
+  growthRoadmapContext?: string;
   districtMedians?: DistrictPriceMedianRow[];
   districtMediansContext?: string;
 }
@@ -367,6 +368,13 @@ export function buildAgentSystemInstruction(
       `\n--- CARİ BAZA VƏ REAL ELANLAR PORTFELİ ---`,
       options.activePortfolioContext,
       `QƏTİ QAYDA: İstifadəçi 'hansı videonu paylaşaq', 'hansı mənzili satırıq', 'nə təklif edək' dedikdə, ÜMUMİ VƏ NƏZƏRİYYƏ NAĞILI DANIŞMA! Birbaşa yuxarıdakı real elanlarımızdan (#kod, qiymət, ünvan, otaq, kupça) ən münasib olan 1 və ya 2 obyekti seç, adını və konkret əsasını göstərərək qərar ver və [🎬 Videoya Bax](stage:VIDEO_INSPECTION:<bina_id>) düyməsi təqdim et!`
+    );
+  }
+
+  if (options?.growthRoadmapContext) {
+    sections.push(
+      `\n--- SOSİAL BÖYÜMƏ YOL XƏRİTƏSİ VƏ BAKI SAATLARI ---`,
+      options.growthRoadmapContext
     );
   }
 

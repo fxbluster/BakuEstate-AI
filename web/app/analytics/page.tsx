@@ -7,8 +7,10 @@ import {
   type EnrichedPublication,
   type NicheFilter,
 } from "@/components/AnalyticsClient";
+import { loadAgencyGrowthRoadmap } from "@/lib/growth-roadmap-server";
 import type {
   ChannelNiche,
+  GrowthRoadmapPayload,
   Listing,
   PaginatedResult,
   Publication,
@@ -28,9 +30,12 @@ export default async function AnalyticsPage({
     pageSize?: string;
     days?: string;
     niche?: string;
+    tab?: string;
   }>;
 }) {
   const params = searchParams ? await searchParams : {};
+  const initialTab: "analytics" | "roadmap" =
+    params.tab === "roadmap" ? "roadmap" : "analytics";
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const pageSize = Math.min(
     100,
@@ -75,6 +80,15 @@ export default async function AnalyticsPage({
     createClient(),
     getServerSessionMember(),
   ]);
+
+  let initialRoadmap: GrowthRoadmapPayload | null = null;
+  if (member?.agency_id) {
+    try {
+      initialRoadmap = await loadAgencyGrowthRoadmap(supabase, member.agency_id);
+    } catch {
+      initialRoadmap = null;
+    }
+  }
 
   let pubsQuery = supabase
     .from("publications")
@@ -225,6 +239,9 @@ export default async function AnalyticsPage({
       initialDays={days}
       initialNiche={initialNiche}
       channelProfiles={channelProfiles}
+      initialTab={initialTab}
+      initialRoadmap={initialRoadmap}
+      memberRole={member?.role ?? null}
     />
   );
 }

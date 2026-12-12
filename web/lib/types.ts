@@ -92,7 +92,8 @@ export type PreflightStatus =
   | "FAILED"
   | "ERROR";
 
-export type ChannelNiche = "LUXURY" | "AFFORDABLE" | "GENERAL" | "TIKTOK";
+export type ActiveChannelNiche = "LUXURY" | "AFFORDABLE" | "GENERAL";
+export type ChannelNiche = ActiveChannelNiche | "TIKTOK";
 
 export type AgencyRole = "ADMIN" | "BROKER" | "SMM";
 
@@ -566,4 +567,81 @@ export interface WorkerStatusRow {
   current_job_params?: Record<string, unknown> | null;
   current_listing_bina_id?: string | null;
   current_listing_title?: string | null;
+}
+
+export type GrowthPhase =
+  | "WARMUP_14D"
+  | "CONSISTENCY_30D"
+  | "SCALE_60D"
+  | "FUNNEL_90D";
+
+export interface GrowthPlanConfig {
+  started_at: string;
+  daily_listing_cap_override: number | null;
+  weekly_video_target: number;
+  monthly_view_target: number;
+  monthly_lead_target: number;
+  telegram_reminders_enabled: boolean;
+  last_social_digest_date?: string | null;
+}
+
+export interface BayesianHourScore {
+  hour_baku: number;
+  prior_score: number;
+  real_mean: number;
+  sample_count: number;
+  avg_views: number;
+  bayesian_score: number;
+}
+
+export interface RecommendedSlot {
+  date_baku: string;
+  time_baku: string;
+  hour_baku: number;
+  niche: ActiveChannelNiche;
+  account_handle: string;
+  platforms_remaining: ("INSTAGRAM_REELS" | "TIKTOK")[];
+  platforms_completed: ("INSTAGRAM_REELS" | "TIKTOK")[];
+  ready_drafts_count: number;
+  needs_draft: boolean;
+  is_today: boolean;
+  reason: string;
+}
+
+export interface ChannelCadenceItem {
+  niche: ActiveChannelNiche;
+  account_handle: string;
+  channel: "INSTAGRAM_REELS" | "TIKTOK";
+  posts_this_week: number;
+  posts_total: number;
+  total_views: number;
+  avg_views: number;
+  best_baku_hour: number;
+}
+
+export interface GrowthRoadmapPayload {
+  baku_now_iso: string;
+  baku_today: string;
+  baku_hour: number;
+  days_since_start: number;
+  phase: GrowthPhase;
+  daily_listing_cap: number;
+  published_today_listings: number;
+  remaining_today_listings: number;
+  config: GrowthPlanConfig;
+  milestones: {
+    videos_this_week: number;
+    weekly_video_target: number;
+    videos_30d: number;
+    views_30d: number;
+    monthly_view_target: number;
+    leads_30d: number;
+    monthly_lead_target: number;
+    total_published_all_time: number;
+  };
+  ready_drafts_by_niche: Record<ActiveChannelNiche, number>;
+  hourly_scores: BayesianHourScore[];
+  channel_cadence: ChannelCadenceItem[];
+  today_next_slot: RecommendedSlot | null;
+  rolling_7d_slots: RecommendedSlot[];
 }

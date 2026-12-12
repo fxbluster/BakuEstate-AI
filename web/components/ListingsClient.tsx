@@ -25,6 +25,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { resolveCanonicalListingNiche } from "@/lib/niche-router";
 import { PreflightModal } from "./PreflightModal";
+import { DailySlotCue } from "./DailySlotCue";
 import { sortListings, SORT_OPTIONS, type SortMode } from "@/lib/listing-sorter";
 import {
   ARCHETYPE_LABELS,
@@ -212,6 +213,7 @@ export function ListingsClient({
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
+  const [roadmapRefreshKey, setRoadmapRefreshKey] = useState(0);
 
   const [listings, setListings] =
     useState<ListingWithLatestRender[]>(initialListings);
@@ -637,6 +639,7 @@ export function ListingsClient({
         text: `🚀 Elan ${label} atomik RPC ilə yayımlandı və telemetriya monitorinqi aktivləşdirildi!`,
       });
       setSelectedListingForPublish(null);
+      setRoadmapRefreshKey((k) => k + 1);
     } catch (err) {
       setFeedback({
         type: "err",
@@ -843,6 +846,9 @@ export function ListingsClient({
           )}
         </div>
       </div>
+
+      {/* Daily Publishing Cue */}
+      <DailySlotCue refreshKey={roadmapRefreshKey} />
 
       {/* Segmented Top Tabs */}
       <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl border border-slate-800/80 bg-obsidian-900/80 backdrop-blur-md">

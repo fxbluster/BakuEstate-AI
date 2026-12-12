@@ -1,4 +1,4 @@
-import type { ChannelNiche } from "@/lib/types";
+import type { ActiveChannelNiche, ChannelNiche } from "@/lib/types";
 
 export interface NicheRulesConfig {
   luxury_min_azn?: number | null;
@@ -47,8 +47,14 @@ export const DEFAULT_NICHE_RULES: NormalizedNicheRules = {
   viral_drop_pct: 10,
 };
 
+export const ACTIVE_CHANNEL_NICHES: readonly ActiveChannelNiche[] = [
+  "AFFORDABLE",
+  "GENERAL",
+  "LUXURY",
+];
+
 export const CHANNEL_ACCOUNT_HANDLES: Record<ChannelNiche, string> = {
-  TIKTOK: "@baku_emlak_ai",
+  TIKTOK: "@bakuestate.official",
   LUXURY: "@bakuestate.premium",
   AFFORDABLE: "@baku.serfeli.evler",
   GENERAL: "@bakuestate.official",
@@ -57,7 +63,7 @@ export const CHANNEL_ACCOUNT_HANDLES: Record<ChannelNiche, string> = {
 export const CHANNEL_NICHE_LABELS: Record<ChannelNiche, string> = {
   LUXURY: "Lüks Portfel",
   AFFORDABLE: "Sərfəli / Büdcə",
-  TIKTOK: "Viral / Endirim",
+  TIKTOK: "Ümumi Portfel (Arxiv)",
   GENERAL: "Ümumi Portfel",
 };
 

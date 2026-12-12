@@ -16,6 +16,7 @@ import {
   Layers,
   MessageCircle,
   MessageSquare,
+  Pencil,
   Send,
   ShieldCheck,
   Sparkles,
@@ -23,7 +24,9 @@ import {
   Trophy,
   Users,
   Video,
+  X,
 } from "lucide-react";
+import { GrowthRoadmapPanel } from "./GrowthRoadmapPanel";
 import {
   DURATION_BUCKET_LABELS,
   formatAzn,
@@ -33,10 +36,12 @@ import {
   INTENT_CATEGORY_META,
 } from "@/lib/format";
 import type {
+  AgencyRole,
   BuyerLead,
   ChannelNiche,
   SocialChannelProfile,
   DurationBucket,
+  GrowthRoadmapPayload,
   HookType,
   LeadTimelineEvent,
   Listing,
@@ -161,6 +166,9 @@ export interface AnalyticsClientProps {
   initialDays?: number;
   initialNiche?: NicheFilter;
   channelProfiles?: Partial<Record<ChannelNiche, SocialChannelProfile>>;
+  initialTab?: "analytics" | "roadmap";
+  initialRoadmap?: GrowthRoadmapPayload | null;
+  memberRole?: AgencyRole | null;
 }
 
 export type PlatformFilter = "ALL" | "INSTAGRAM_REELS" | "TIKTOK";
@@ -222,9 +230,27 @@ export function AnalyticsClient({
   initialDays = 30,
   initialNiche = "ALL",
   channelProfiles = {},
+  initialTab = "analytics",
+  initialRoadmap = null,
+  memberRole = "ADMIN",
 }: AnalyticsClientProps) {
   const router = useRouter();
   const pathname = usePathname();
+
+  const [activeView, setActiveView] = useState<"analytics" | "roadmap">(initialTab);
+  const [roadmap, setRoadmap] = useState<GrowthRoadmapPayload | null>(initialRoadmap);
+  const [metricOverrides, setMetricOverrides] = useState<
+    Record<string, { views_count: number; likes_count: number; comments_count: number; shares_count: number }>
+  >({});
+  const [editingPub, setEditingPub] = useState<EnrichedPublication | null>(null);
+  const [editViews, setEditViews] = useState("0");
+  const [editLikes, setEditLikes] = useState("0");
+  const [editComments, setEditComments] = useState("0");
+  const [editShares, setEditShares] = useState("0");
+  const [savingMetrics, setSavingMetrics] = useState(false);
+  const [metricsError, setMetricsError] = useState<string | null>(null);
+  const canEditMetrics =
+    memberRole === "ADMIN" || memberRole === "SMM" || memberRole === "BROKER";
 
   const [selectedNiche, setSelectedNiche] = useState<NicheFilter>(initialNiche);
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("ALL");
@@ -819,6 +845,30 @@ export function AnalyticsClient({
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-obsidian-900/90 p-1">
+            <button
+              type="button"
+              onClick={() => setActiveView("analytics")}
+              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+                activeView === "analytics"
+                  ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Analitika
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView("roadmap")}
+              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+                activeView === "roadmap"
+                  ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Yol Xəritəsi
+            </button>
+          </div>
+          <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-obsidian-900/90 p-1">
             {WINDOW_DAY_OPTIONS.map((d) => (
               <button
                 key={d}
@@ -846,7 +896,22 @@ export function AnalyticsClient({
         </div>
       </div>
 
+      {/* Roadmap View */}
+      {activeView === "roadmap" && roadmap ? (
+        <GrowthRoadmapPanel
+          roadmap={roadmap}
+          memberRole={memberRole}
+          onRoadmapUpdated={(next) => setRoadmap(next)}
+        />
+      ) : activeView === "roadmap" ? (
+        <div className="exec-card p-6 text-xs text-slate-400">
+          Yol xəritəsi məlumatları mövcud deyil.
+        </div>
+      ) : null}
+
       {/* 1. Account Filter Tabs */}
+      {activeView === "analytics" && (
+        <>
       <div className="exec-card p-3 bg-obsidian-900/90 border-slate-800/80">
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800/60">
           <div className="flex items-center gap-2">
@@ -1439,21 +1504,48 @@ export function AnalyticsClient({
                   </div>
 
                   <div className="flex items-center gap-4 sm:gap-6 self-end sm:self-center">
-                    <div className="text-right">
-                      <p className="text-xs font-bold text-slate-100 flex items-center gap-1 justify-end">
-                        <Eye className="h-3 w-3 text-sky-400" />
-                        <span>{formatCompactNumber(item.views_count)}</span>
-                      </p>
-                      <p className="text-[10px] text-slate-400">baxış</p>
-                    </div>
+                    {(() => {
+                      const ov = metricOverrides[item.id];
+                      const viewsVal = ov ? ov.views_count : item.views_count;
+                      const likesVal = ov ? ov.likes_count : item.likes_count;
+                      return (
+                        <>
+                          <div className="text-right">
+                            <p className="text-xs font-bold text-slate-100 flex items-center gap-1 justify-end">
+                              <Eye className="h-3 w-3 text-sky-400" />
+                              <span>{formatCompactNumber(viewsVal)}</span>
+                            </p>
+                            <p className="text-[10px] text-slate-400">baxış</p>
+                          </div>
 
-                    <div className="text-right">
-                      <p className="text-xs font-bold text-rose-300 flex items-center gap-1 justify-end">
-                        <Heart className="h-3 w-3 text-rose-400" />
-                        <span>{formatCompactNumber(item.likes_count)}</span>
-                      </p>
-                      <p className="text-[10px] text-slate-400">like</p>
-                    </div>
+                          <div className="text-right">
+                            <p className="text-xs font-bold text-rose-300 flex items-center gap-1 justify-end">
+                              <Heart className="h-3 w-3 text-rose-400" />
+                              <span>{formatCompactNumber(likesVal)}</span>
+                            </p>
+                            <p className="text-[10px] text-slate-400">like</p>
+                          </div>
+                        </>
+                      );
+                    })()}
+                    {canEditMetrics && (
+                      <button
+                        type="button"
+                        title="Statistikanı əl ilə yenilə"
+                        onClick={() => {
+                          const ov = metricOverrides[item.id];
+                          setEditingPub(item);
+                          setEditViews(String(ov ? ov.views_count : item.views_count || 0));
+                          setEditLikes(String(ov ? ov.likes_count : item.likes_count || 0));
+                          setEditComments(String(ov ? ov.comments_count : item.comments_count || 0));
+                          setEditShares(String(ov ? ov.shares_count : item.shares_count || 0));
+                          setMetricsError(null);
+                        }}
+                        className="rounded-lg border border-slate-800 bg-obsidian-950 p-1.5 text-slate-400 hover:text-gold-300 hover:border-gold-500/40 transition"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
 
                     <div className="text-right">
                       <p className="text-xs font-bold text-gold-300 flex items-center gap-1 justify-end">
@@ -1702,6 +1794,127 @@ export function AnalyticsClient({
           </div>
         )}
       </div>
+        </>
+      )}
+
+      {/* Manual Metric Edit Modal */}
+      {editingPub && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-obsidian-900 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-100">
+                Statistikanı Əl ilə Yenilə
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingPub(null)}
+                className="text-slate-400 hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <label className="space-y-1">
+                <span className="text-slate-400">Baxış</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={editViews}
+                  onChange={(e) => setEditViews(e.target.value)}
+                  className="w-full rounded-xl border border-slate-800 bg-obsidian-950 px-3 py-2 text-slate-100"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-400">Bəyənmə</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={editLikes}
+                  onChange={(e) => setEditLikes(e.target.value)}
+                  className="w-full rounded-xl border border-slate-800 bg-obsidian-950 px-3 py-2 text-slate-100"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-400">Şərh</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={editComments}
+                  onChange={(e) => setEditComments(e.target.value)}
+                  className="w-full rounded-xl border border-slate-800 bg-obsidian-950 px-3 py-2 text-slate-100"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-slate-400">Paylaşım</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={editShares}
+                  onChange={(e) => setEditShares(e.target.value)}
+                  className="w-full rounded-xl border border-slate-800 bg-obsidian-950 px-3 py-2 text-slate-100"
+                />
+              </label>
+            </div>
+            {metricsError && (
+              <p className="text-xs text-rose-400">{metricsError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingPub(null)}
+                className="exec-btn-secondary text-xs"
+              >
+                Ləğv et
+              </button>
+              <button
+                type="button"
+                disabled={savingMetrics}
+                onClick={async () => {
+                  setSavingMetrics(true);
+                  setMetricsError(null);
+                  try {
+                    const payload = {
+                      publication_id: editingPub.id,
+                      views_count: Math.max(0, Number(editViews) || 0),
+                      likes_count: Math.max(0, Number(editLikes) || 0),
+                      comments_count: Math.max(0, Number(editComments) || 0),
+                      shares_count: Math.max(0, Number(editShares) || 0),
+                    };
+                    const res = await fetch("/api/analytics/manual-metrics", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(payload),
+                    });
+                    const json = await res.json().catch(() => null);
+                    if (!res.ok || !json?.ok) {
+                      setMetricsError(json?.error || "Yadda saxlanılmadı.");
+                      return;
+                    }
+                    setMetricOverrides((prev) => ({
+                      ...prev,
+                      [editingPub.id]: {
+                        views_count: payload.views_count,
+                        likes_count: payload.likes_count,
+                        comments_count: payload.comments_count,
+                        shares_count: payload.shares_count,
+                      },
+                    }));
+                    setEditingPub(null);
+                    router.refresh();
+                  } catch {
+                    setMetricsError("Şəbəkə xətası.");
+                  } finally {
+                    setSavingMetrics(false);
+                  }
+                }}
+                className="exec-btn-primary text-xs"
+              >
+                {savingMetrics ? "Saxlanılır..." : "Yadda Saxla"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
