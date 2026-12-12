@@ -541,6 +541,9 @@ export function buildGrowthRoadmapPayload(params: {
   const hourlyScores = computeBayesianHourScores(hourlyRows);
 
   const todayListingsSet = new Set<string>();
+  const weekListingsSet = new Set<string>();
+  const monthListingsSet = new Set<string>();
+  const allTimeListingsSet = new Set<string>();
   const completedPlatformsTodayByNiche: Record<ActiveChannelNiche, Set<"INSTAGRAM_REELS" | "TIKTOK">> = {
     AFFORDABLE: new Set(),
     GENERAL: new Set(),
@@ -552,8 +555,6 @@ export function buildGrowthRoadmapPayload(params: {
     LUXURY: 0,
   };
 
-  let videosThisWeek = 0;
-  let videos30d = 0;
   let views30d = 0;
   const cutoff30d = addDaysToBakuDate(bakuNow.date_baku, -30);
 
@@ -590,16 +591,19 @@ export function buildGrowthRoadmapPayload(params: {
     const ch: "INSTAGRAM_REELS" | "TIKTOK" = p.channel === "TIKTOK" ? "TIKTOK" : "INSTAGRAM_REELS";
     const views = Math.max(0, Number(p.views_count || 0));
 
+    const videoKey = p.listing_id || `${ch}|${p.published_at || ""}`;
+    allTimeListingsSet.add(videoKey);
+
     if (pBaku.date_baku === bakuNow.date_baku) {
       if (p.listing_id) todayListingsSet.add(p.listing_id);
       completedPlatformsTodayByNiche[niche].add(ch);
     }
     if (pBaku.date_baku >= bakuNow.week_start_baku) {
-      videosThisWeek += 1;
+      weekListingsSet.add(videoKey);
       postsThisWeekByNiche[niche] += 1;
     }
     if (pBaku.date_baku >= cutoff30d) {
-      videos30d += 1;
+      monthListingsSet.add(videoKey);
       views30d += views;
     }
 
@@ -610,6 +614,10 @@ export function buildGrowthRoadmapPayload(params: {
     const hv = cad.hourViews.get(pBaku.hour_baku) || { sum: 0, cnt: 0 };
     cad.hourViews.set(pBaku.hour_baku, { sum: hv.sum + views, cnt: hv.cnt + 1 });
   }
+
+  const videosThisWeek = weekListingsSet.size;
+  const videos30d = monthListingsSet.size;
+  const totalUniqueVideos = allTimeListingsSet.size;
 
   const topGlobalHours = [...hourlyScores]
     .sort((a, b) => b.bayesian_score - a.bayesian_score || b.hour_baku - a.hour_baku)
@@ -731,7 +739,7 @@ export function buildGrowthRoadmapPayload(params: {
       monthly_view_target: config.monthly_view_target,
       leads_30d: params.leads30d,
       monthly_lead_target: config.monthly_lead_target,
-      total_published_all_time: publishedRows.length,
+      total_published_all_time: totalUniqueVideos,
     },
     ready_drafts_by_niche: params.readyDraftsByNiche,
     hourly_scores: hourlyScores,

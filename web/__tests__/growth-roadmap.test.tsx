@@ -136,6 +136,17 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
           duration_bucket: "25-35s",
         },
         {
+          listing_id: "l1",
+          channel: "TIKTOK",
+          channel_niche: "GENERAL",
+          published_at: "2026-12-11T15:05:00Z",
+          status: "PUBLISHED",
+          views_count: 0,
+          likes_count: 0,
+          comments_count: 0,
+          shares_count: 0,
+        },
+        {
           listing_id: "l3",
           channel: "INSTAGRAM_REELS",
           channel_niche: "AFFORDABLE",
@@ -153,6 +164,7 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
       leads30d: 0,
     });
 
+    expect(payload.milestones.videos_this_week).toBe(3); // l1 (IG+TT deduplicated), l2, l3
     expect(payload.engagement_health).toBeDefined();
     // IG: (20+5+10 + 2+0+0) / 1200 = 37 / 1200 = 3.08%
     expect(payload.engagement_health?.ig_er_pct).toBeCloseTo(3.08, 2);

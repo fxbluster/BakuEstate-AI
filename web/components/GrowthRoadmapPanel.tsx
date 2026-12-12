@@ -148,7 +148,7 @@ export function GrowthRoadmapPanel({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3.5 space-y-2">
             <div className="flex justify-between text-xs">
-              <span className="text-slate-400">Həftəlik Paylaşım</span>
+              <span className="text-slate-400">Həftəlik Video</span>
               <span className="font-mono font-bold text-slate-100">
                 {roadmap.milestones.videos_this_week}/{roadmap.milestones.weekly_video_target}
               </span>
