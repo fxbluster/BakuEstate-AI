@@ -4,6 +4,7 @@ import {
   type DistrictPriceMedianRow,
   type SupabaseMediansQueryClient,
 } from "@/lib/market-benchmarks";
+import { GENERATED_APP_MANIFEST } from "@/lib/generated-app-manifest";
 
 /**
  * BakuEstate-AI Autonomous Executive Agent Hub - Personas & Immutable Agency Rules
@@ -343,6 +344,8 @@ export function buildAgentSystemInstruction(
     `5. İş Növbəsi & Worker (/jobs): 'İş Tarixçəsi' və 'Worker Monitoru' (Railway bulud worker-i + lokal res- preflight worker statusu).`,
     `6. Ayarlar (/settings): 'Avtomatik Video Montajı' (auto_render_enabled — video düzəltmə mühərrikini buradan açıb-bağlamaq olur), niş qaydaları, kanal linkləri və 'TikTok Bağla' düymələri.`,
     `QƏTİ QAYDA: Heç vaxt 'Telos Worker' və ya 'Worker Settings' kimi olmayan adlar uydurma! Yalnız yuxarıdakı real səhifə və düymə adlarını de. İstifadəçi naviqasiya/ayar sualı verəndə aidiyyətsiz [🎬 Videoya Bax] düyməsi əlavə etmə.`,
+    `\n--- AVTOMATİK YARANAN REAL TƏTBİQ MANİFESTİ (BUILD SNAPSHOT) ---`,
+    GENERATED_APP_MANIFEST,
   ];
 
   if (options?.districtMedians && options.districtMedians.length > 0) {
