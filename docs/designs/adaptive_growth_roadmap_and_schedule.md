@@ -1,7 +1,7 @@
 # Adaptive Social Publishing Schedule, Growth Roadmap & AI Advisor Learning System
 
 *   **Author:** fxbluster
-*   **Status:** Accepted
+*   **Status:** Implemented (UI superseded by roadmap_ui_sintez_v3.md)
 *   **Date:** 2026-12-12
 
 --------------------------------------------------------------------------------
