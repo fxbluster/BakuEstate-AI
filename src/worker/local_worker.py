@@ -649,8 +649,8 @@ class BakuLocalWorker:
             except Exception as exc:
                 logger.error("Exception enqueuing SYNC_SOCIAL_METRICS jobs: %s", exc)
 
-        # 4. Periodic Official API Sync (Instagram Graph + TikTok Display v2 every 4 hours)
-        official_sync_bucket = int(utc_now.timestamp() // (4 * 3600))
+        # 4. Periodic Official API Sync (Instagram Graph + TikTok Display v2 every 1 hour)
+        official_sync_bucket = int(utc_now.timestamp() // 3600)
         official_sync_key = f"official_sync:{official_sync_bucket}"
         if (
             not str(self.worker_id).startswith("res-")
