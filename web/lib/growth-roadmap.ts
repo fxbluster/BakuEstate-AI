@@ -256,6 +256,37 @@ export interface RoadmapPublicationInput {
   duration_bucket?: string | null;
 }
 
+export function computePostingStreak(
+  publishedDatesBaku: Iterable<string>,
+  bakuToday: string
+): number {
+  const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+  if (!dateRe.test(bakuToday)) return 0;
+
+  const validDates = new Set<string>();
+  for (const d of publishedDatesBaku) {
+    if (dateRe.test(d) && d <= bakuToday) {
+      validDates.add(d);
+    }
+  }
+  if (validDates.size === 0) return 0;
+
+  const yesterday = addDaysToBakuDate(bakuToday, -1);
+  let cursor = validDates.has(bakuToday)
+    ? bakuToday
+    : validDates.has(yesterday)
+      ? yesterday
+      : null;
+  if (!cursor) return 0;
+
+  let streak = 0;
+  while (cursor && validDates.has(cursor) && streak < 3650) {
+    streak += 1;
+    cursor = addDaysToBakuDate(cursor, -1);
+  }
+  return streak;
+}
+
 export function computeEngagementHealth(
   publications: RoadmapPublicationInput[]
 ): NonNullable<GrowthRoadmapPayload["engagement_health"]> {
@@ -544,6 +575,7 @@ export function buildGrowthRoadmapPayload(params: {
   const weekListingsSet = new Set<string>();
   const monthListingsSet = new Set<string>();
   const allTimeListingsSet = new Set<string>();
+  const publishedDatesSet = new Set<string>();
   const completedPlatformsTodayByNiche: Record<ActiveChannelNiche, Set<"INSTAGRAM_REELS" | "TIKTOK">> = {
     AFFORDABLE: new Set(),
     GENERAL: new Set(),
@@ -593,6 +625,7 @@ export function buildGrowthRoadmapPayload(params: {
 
     const videoKey = p.listing_id || `${ch}|${p.published_at || ""}`;
     allTimeListingsSet.add(videoKey);
+    publishedDatesSet.add(pBaku.date_baku);
 
     if (pBaku.date_baku === bakuNow.date_baku) {
       if (p.listing_id) todayListingsSet.add(p.listing_id);
@@ -740,6 +773,7 @@ export function buildGrowthRoadmapPayload(params: {
       leads_30d: params.leads30d,
       monthly_lead_target: config.monthly_lead_target,
       total_published_all_time: totalUniqueVideos,
+      streak_days: computePostingStreak(publishedDatesSet, bakuNow.date_baku),
     },
     ready_drafts_by_niche: params.readyDraftsByNiche,
     hourly_scores: hourlyScores,

@@ -638,6 +638,7 @@ export interface GrowthRoadmapPayload {
     leads_30d: number;
     monthly_lead_target: number;
     total_published_all_time: number;
+    streak_days?: number;
   };
   ready_drafts_by_niche: Record<ActiveChannelNiche, number>;
   hourly_scores: BayesianHourScore[];

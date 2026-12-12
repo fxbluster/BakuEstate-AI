@@ -6,6 +6,7 @@ import {
   buildGrowthRoadmapPayload,
   buildHourlyPerfFromPublications,
   computeBayesianHourScores,
+  computePostingStreak,
   formatGrowthContextForAdvisor,
   getBakuDateParts,
 } from "@/lib/growth-roadmap";
@@ -189,5 +190,39 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     expect(screen.getByText(/Qalib Hook: PRICE_FIRST/i)).not.toBeNull();
     expect(screen.getByText(/Qalib Müddət: 25-35s/i)).not.toBeNull();
     expect(screen.getByText(/Baxış Var, Amma 0 Müştəri/i)).not.toBeNull();
+  });
+
+  it("computes Baku posting streak across edge cases", () => {
+    expect(computePostingStreak([], "2026-12-13")).toBe(0);
+    expect(computePostingStreak(["bad-date", "2026-12-14"], "2026-12-13")).toBe(0);
+    expect(
+      computePostingStreak(["2026-12-13", "2026-12-13", "2026-12-12", "2026-12-10"], "2026-12-13")
+    ).toBe(2);
+    expect(computePostingStreak(["2026-12-12", "2026-12-11"], "2026-12-13")).toBe(2);
+    expect(computePostingStreak(["2026-12-11"], "2026-12-13")).toBe(0);
+
+    const payload = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-13T10:00:00Z"),
+      growthPlanRaw: { started_at: "2026-12-10T00:00:00Z" },
+      publications: [
+        {
+          listing_id: "a",
+          channel: "INSTAGRAM_REELS",
+          published_at: "2026-12-12T20:30:00Z",
+          status: "PUBLISHED",
+          views_count: 100,
+        },
+        {
+          listing_id: "b",
+          channel: "TIKTOK",
+          published_at: "2026-12-12T10:00:00Z",
+          status: "PUBLISHED",
+          views_count: 100,
+        },
+      ],
+      readyDraftsByNiche: { AFFORDABLE: 1, GENERAL: 1, LUXURY: 1 },
+      leads30d: 0,
+    });
+    expect(payload.milestones.streak_days).toBe(2);
   });
 });
