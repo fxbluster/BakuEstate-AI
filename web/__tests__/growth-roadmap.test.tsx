@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import {
   BAKU_HOURLY_PRIORS,
   buildGrowthRoadmapPayload,
@@ -98,9 +98,15 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     expect(screen.getByText(/Yol Xəritəsi/i)).not.toBeNull();
 
     render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
+    expect(screen.getByText(/İndi Bunu Paylaş/i)).not.toBeNull();
+    expect(screen.getByText(/7 Günlük Plan/i)).not.toBeNull();
+    expect(screen.getByText(/Sistem Məsləhəti/i)).not.toBeNull();
+
+    // Layer 4 is collapsed by default
+    expect(screen.queryByText(/6 Kanal Balansı/i)).toBeNull();
+    const detailsBtn = screen.getByRole("button", { name: /Texniki Detallar & Ayarlar/i });
+    fireEvent.click(detailsBtn);
     expect(screen.getByText(/6 Kanal Balansı/i)).not.toBeNull();
-    expect(screen.getByText(/Növbəti 7 Günlük Adaptiv Paylaşım Planı/i)).not.toBeNull();
-    expect(screen.getByText(/Diaqnostika, Platforma Sağlamlığı/i)).not.toBeNull();
 
     vi.unstubAllGlobals();
   });
@@ -224,5 +230,49 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
       leads30d: 0,
     });
     expect(payload.milestones.streak_days).toBe(2);
+  });
+
+  it("renders Sintez edge states: completed today, >100% ring clamp, and BROKER hiding config form", () => {
+    const base = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-13T10:00:00Z"),
+      growthPlanRaw: { started_at: "2026-12-10T00:00:00Z", weekly_video_target: 0 },
+      publications: [],
+      readyDraftsByNiche: { AFFORDABLE: 0, GENERAL: 0, LUXURY: 0 },
+      leads30d: 0,
+    });
+
+    const completedPayload = {
+      ...base,
+      remaining_today_listings: 0,
+      today_next_slot: null,
+      milestones: {
+        ...base.milestones,
+        videos_this_week: 10,
+        weekly_video_target: 7,
+        streak_days: 4,
+      },
+    };
+
+    const { container } = render(
+      <GrowthRoadmapPanel roadmap={completedPayload} memberRole="BROKER" />
+    );
+    expect(screen.getByText(/Bu günün planı tamamlandı/i)).not.toBeNull();
+    expect(screen.getByText(/4 gün seriya/i)).not.toBeNull();
+    expect(screen.getByText("10/7")).not.toBeNull();
+    // SVG ring stroke-dashoffset clamped >= 0 even at 10/7 (>100%)
+    const circles = container.querySelectorAll("circle[data-ring-progress]");
+    expect(circles.length).toBe(3);
+    circles.forEach((c) => {
+      const offset = Number(c.getAttribute("stroke-dashoffset"));
+      expect(offset).toBeGreaterThanOrEqual(0);
+    });
+
+    // Today's bucket in 7-day timeline shows Tamamlanıb when remaining_today_listings === 0
+    expect(screen.getAllByText(/Tamamlanıb/i).length).toBeGreaterThan(0);
+
+    // Expanding Texniki Detallar & Ayarlar as BROKER must NOT show config form
+    fireEvent.click(screen.getByRole("button", { name: /Texniki Detallar & Ayarlar/i }));
+    expect(screen.getByText(/6 Kanal Balansı/i)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /Hədəfləri Yadda Saxla/i })).toBeNull();
   });
 });
