@@ -42,7 +42,11 @@ def extract_tiktok_video_id(url: Optional[str]) -> Optional[str]:
     return None
 
 
-def sync_agency_official_metrics(repo: Any, agency_id: str) -> Dict[str, Any]:
+def sync_agency_official_metrics(
+    repo: Any,
+    agency_id: str,
+    on_ig_comments: Optional[Any] = None,
+) -> Dict[str, Any]:
     """Syncs IG Reels & TikTok stats for a single agency using stored API creds."""
     if not repo or not repo.is_configured():
         return {"ig_updated": 0, "tiktok_updated": 0}
@@ -63,7 +67,7 @@ def sync_agency_official_metrics(repo: Any, agency_id: str) -> Dict[str, Any]:
     pubs_resp = repo.session.get(
         repo._rest_url("publications"),
         params={
-            "select": "id,post_url,channel,channel_niche,external_post_id",
+            "select": "id,listing_id,post_url,channel,channel_niche,external_post_id",
             "agency_id": f"eq.{agency_id}",
             "status": "eq.PUBLISHED",
         },
@@ -164,6 +168,24 @@ def sync_agency_official_metrics(repo: Any, agency_id: str) -> Dict[str, Any]:
             )
             if patch.status_code < 300:
                 ig_updated += 1
+
+            if on_ig_comments and comments > 0:
+                try:
+                    cr = requests.get(
+                        f"{GRAPH_API_BASE}/{matched['id']}/comments",
+                        params={
+                            "fields": "id,text,username,like_count,timestamp",
+                            "limit": 50,
+                            "access_token": tok,
+                        },
+                        timeout=12,
+                    )
+                    if cr.ok:
+                        comm_items = cr.json().get("data") or []
+                        if comm_items:
+                            on_ig_comments(pub, comm_items)
+                except Exception as exc:
+                    logger.warning("IG comments fetch failed for %s: %s", matched["id"], exc)
 
     # 2. TikTok Display API v2 sync (with auto-refresh)
     if tiktok_sync:

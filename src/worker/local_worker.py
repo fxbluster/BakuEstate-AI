@@ -649,8 +649,8 @@ class BakuLocalWorker:
             except Exception as exc:
                 logger.error("Exception enqueuing SYNC_SOCIAL_METRICS jobs: %s", exc)
 
-        # 4. Periodic Official API Sync (Instagram Graph + TikTok Display v2 every 1 hour)
-        official_sync_bucket = int(utc_now.timestamp() // 3600)
+        # 4. Periodic Official API Sync (Instagram Graph + TikTok Display v2 every 30 minutes)
+        official_sync_bucket = int(utc_now.timestamp() // 1800)
         official_sync_key = f"official_sync:{official_sync_bucket}"
         if (
             not str(self.worker_id).startswith("res-")
@@ -668,15 +668,19 @@ class BakuLocalWorker:
                     for row in (ag_resp.json() or []):
                         aid = str(row.get("agency_id") or "").strip()
                         if aid:
-                            res = sync_agency_official_metrics(self.repo, aid)
+                            res = sync_agency_official_metrics(
+                                self.repo,
+                                aid,
+                                on_ig_comments=lambda pub, comms, _aid=aid: self._process_official_ig_comments(_aid, pub, comms),
+                            )
                             logger.info(
-                                "Official 4h social sync for agency %s: ig=%s, tiktok=%s",
+                                "Official 30m social sync for agency %s: ig=%s, tiktok=%s",
                                 aid,
                                 res.get("ig_updated", 0),
                                 res.get("tiktok_updated", 0),
                             )
             except Exception as exc:
-                logger.warning("Official 4h social sync error: %s", exc)
+                logger.warning("Official 30m social sync error: %s", exc)
 
         # Trim old in-memory keys from prior days so set never grows unbounded
         if len(self._enqueued_schedule_keys) > 200:
@@ -1836,6 +1840,70 @@ class BakuLocalWorker:
             )
         except Exception as exc:
             logger.warning("Failed linking buyer_lead_id %s to social_comment %s: %s", buyer_lead_id, comment_id, exc)
+
+    def _process_official_ig_comments(
+        self,
+        agency_id: str,
+        pub: Dict[str, Any],
+        comments_list: List[Dict[str, Any]],
+    ) -> int:
+        """Runs IntentClassifier + dedup + lead creation + Telegram alert on IG Graph comments."""
+        from src.social.intent_classifier import IntentClassifier
+
+        pub_id = str(pub.get("id") or "").strip()
+        listing_id = pub.get("listing_id")
+        if not pub_id:
+            return 0
+
+        listing = self.repo.get_listing_by_id(str(listing_id)) if listing_id else None
+        classifier = IntentClassifier()
+        leads_captured = 0
+
+        for comm in comments_list:
+            p_comm_id = str(comm.get("id") or "").strip()
+            author_handle = str(comm.get("username") or "").strip()
+            comment_text = str(comm.get("text") or "").strip()
+            like_count = int(comm.get("like_count") or 0)
+            if not p_comm_id or not author_handle or not comment_text:
+                continue
+
+            decision = classifier.classify(comment_text, listing_context=listing)
+            comment_uuid, is_new = self._upsert_social_comment_dedup(
+                agency_id=agency_id,
+                publication_id=pub_id,
+                platform_comment_id=p_comm_id,
+                author_handle=author_handle,
+                comment_text=comment_text,
+                like_count=like_count,
+                is_intent_lead=decision.is_intent_lead,
+                intent_category=decision.intent_category,
+                intent_confidence=decision.intent_confidence,
+                suggested_reply=decision.suggested_reply,
+                buyer_lead_id=None,
+            )
+            if not is_new or not decision.is_intent_lead:
+                continue
+
+            lead_row = self.repo.create_social_buyer_lead(
+                author_handle=author_handle,
+                listing_id=str(listing_id) if listing_id else None,
+                suggested_reply=decision.suggested_reply,
+                platform="INSTAGRAM",
+            )
+            buyer_lead_id = str(lead_row["id"]) if (lead_row and lead_row.get("id")) else None
+            if buyer_lead_id:
+                leads_captured += 1
+                self._link_buyer_lead_to_comment(comment_uuid, buyer_lead_id)
+
+            self._notify_social_inbound_lead(
+                listing=listing,
+                author_handle=author_handle,
+                comment_text=comment_text,
+                intent_category=decision.intent_category,
+                suggested_reply=decision.suggested_reply,
+                platform="INSTAGRAM",
+            )
+        return leads_captured
 
     def _handle_sync_social_metrics(self, job: Dict[str, Any]) -> Dict[str, Any]:
         """
