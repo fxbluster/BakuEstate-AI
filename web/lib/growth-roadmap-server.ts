@@ -26,7 +26,9 @@ export async function loadAgencyGrowthRoadmap(
       .maybeSingle(),
     supabase
       .from("publications")
-      .select("listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count")
+      .select(
+        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, render_versions(hook_type, duration_bucket)"
+      )
       .eq("agency_id", agencyId)
       .eq("status", "PUBLISHED"),
     supabase
@@ -53,7 +55,29 @@ export async function loadAgencyGrowthRoadmap(
     LUXURY: channelsRaw.LUXURY?.handle,
   };
 
-  const publications = (pubsRes.data || []) as RoadmapPublicationInput[];
+  const publications: RoadmapPublicationInput[] = (pubsRes.data || []).map((row) => {
+    const r = row as Record<string, unknown>;
+    const rvRaw = r.render_versions as
+      | { hook_type?: string | null; duration_bucket?: string | null }
+      | Array<{ hook_type?: string | null; duration_bucket?: string | null }>
+      | null
+      | undefined;
+    const rv = Array.isArray(rvRaw) ? rvRaw[0] : rvRaw;
+    return {
+      listing_id: (r.listing_id as string | null) ?? null,
+      channel: (r.channel as string | null) ?? null,
+      channel_niche: (r.channel_niche as string | null) ?? null,
+      target_account_handle: (r.target_account_handle as string | null) ?? null,
+      published_at: (r.published_at as string | null) ?? null,
+      status: (r.status as string | null) ?? null,
+      views_count: (r.views_count as number | null) ?? null,
+      likes_count: (r.likes_count as number | null) ?? null,
+      comments_count: (r.comments_count as number | null) ?? null,
+      shares_count: (r.shares_count as number | null) ?? null,
+      hook_type: rv?.hook_type ?? null,
+      duration_bucket: rv?.duration_bucket ?? null,
+    };
+  });
 
   const readyDraftsByNiche: Record<ActiveChannelNiche, number> = {
     AFFORDABLE: 0,

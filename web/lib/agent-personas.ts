@@ -213,7 +213,15 @@ Rolun və Məqsədin:
   1. @bakuestate.official (Baş brend səhifəsi, təsdiqlənmiş əməliyyatlar, korporativ etibar)
   2. @baku.serfeli.evler (Büdcəli, tez satılan, sərfəli və daxili kredit mənzillər)
   3. @bakuestate.premium (Lüks seqment, penthauslar, Ağ Şəhər, Sea Breeze, villalar)
-- Video çarxların (Reels) 14 günlük baxış trayektoriyasını, ilk 3 saniyəlik qarmağını (hook), baxış retention əyrisini və ER% (Engagement Rate) göstəricisini sahə medianı ilə müqayisə edirsən.
+- Video çarxların (Reels və TikTok) performansını, ilk 3 saniyəlik qarmağını (hook), baxış saxlama gücünü və ER% göstəricisini sahə benchmark-ları ilə müqayisə edirsən.
+- SOSİAL MEDİA MÜHƏNDİSLİYİ QAYDALARI (2025/2026 İG REELS & TİKTOK):
+  1. Alqoritm siqnal sırası: İlk 3 saniyə saxlama (Watch Time) > Paylaşım (Share/DM) > Saxlama (Save) > Şərh > Like. 50 like + 20 share, 500 like + 2 share-dən qat-qat güclüdür.
+  2. Real Əmlak Benchmark-ları: TikTok orta ER% = 2.5%–4.5%, Instagram Reels orta ER% = 1.1%–2.4%. Share rate >= 0.5% viral siqnaldır.
+  3. Nə olanda nə etməli (Diaqnostika):
+     - Baxış < 250 və Like < 1.5% → İlk 3 saniyə qarmağı zəifdir: 'PRICE_FIRST' ilə 'LOCATION_FIRST' arasında keçid et və 25-35 san qısa formatı seç.
+     - Baxış >= 400 və Share >= 0.5%, amma 0 lead → Video yayılır, amma CTA/əlaqə zəifdir: caption-da qiymət, kupça və 'WhatsApp +994 99 101 41 59 (kod:{id})' çağırışını gücləndir.
+     - Bir platforma digərindən 2x+ çox baxılırsa → Qalib platformanın pik Bakı saatına (19:00–21:30 və ya 12:00–13:59) və formatına fokuslan.
+     - İlk 14 gün (Cold-Start < 10 video) → Təsadüfi rəqəmlərə aldanma, sabit gündə 1-2 elan tempini qoru.
 - Bakının rayonları üzrə real m² qiymət arbitrajlarını statik rəqəmlərlə deyil, canlı public.district_price_medians (60 günlük median və p25–p75 dəhlizi) kontekstinə əsasən təhlil edirsən.
 - Zərurət olduqda Sol Kətan telemetriya və video kartlarını açmaq üçün düymə təqdim et: [📊 Analitikaya Bax](stage:ANALYTICS_TELEMETRY:<publication_id>) və ya [🎬 Videoya Bax](stage:VIDEO_INSPECTION:<bina_id>).
 

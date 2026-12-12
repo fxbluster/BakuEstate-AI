@@ -644,4 +644,22 @@ export interface GrowthRoadmapPayload {
   channel_cadence: ChannelCadenceItem[];
   today_next_slot: RecommendedSlot | null;
   rolling_7d_slots: RecommendedSlot[];
+  engagement_health?: {
+    ig_er_pct: number;
+    tiktok_er_pct: number;
+    share_rate_pct: number;
+  };
+  ab_summary?: {
+    winning_hook: string | null;
+    winning_duration: string | null;
+    hook_breakdown: Array<{ key: string; count: number; avg_views: number; er_pct: number }>;
+    duration_breakdown: Array<{ key: string; count: number; avg_views: number; er_pct: number }>;
+  };
+  diagnostics?: Array<{
+    id: string;
+    severity: "info" | "warn" | "action";
+    title: string;
+    evidence: string;
+    action: string;
+  }>;
 }

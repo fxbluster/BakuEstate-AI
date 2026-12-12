@@ -184,6 +184,118 @@ export function GrowthRoadmapPanel({
         </div>
       </div>
 
+      {/* Diaqnostika, Platforma Sağlamlığı & A/B Qalibləri */}
+      {(roadmap.engagement_health || roadmap.ab_summary || (roadmap.diagnostics && roadmap.diagnostics.length > 0)) && (
+        <div className="exec-card p-5 space-y-4 bg-obsidian-900/90 border-slate-800/80">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-100">
+                Diaqnostika, Platforma Sağlamlığı &amp; A/B Qalibləri
+              </h3>
+              <p className="text-xs text-slate-400">
+                2025/2026 alqoritm siqnalları (Paylaşım 3x &gt; Şərh 2x &gt; Bəyənmə 1x) əsasında adaptiv qərarlar
+              </p>
+            </div>
+            {roadmap.ab_summary && (roadmap.ab_summary.winning_hook || roadmap.ab_summary.winning_duration) && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                {roadmap.ab_summary.winning_hook && (
+                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-300">
+                    Qalib Hook: {roadmap.ab_summary.winning_hook}
+                  </span>
+                )}
+                {roadmap.ab_summary.winning_duration && (
+                  <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-sky-300">
+                    Qalib Müddət: {roadmap.ab_summary.winning_duration}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {roadmap.engagement_health && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3">
+                <div className="text-[11px] text-slate-400">IG Reels ER% (Hədəf: 1.1–2.4%)</div>
+                <div className="mt-1 text-lg font-mono font-bold text-slate-100">
+                  {roadmap.engagement_health.ig_er_pct}%
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3">
+                <div className="text-[11px] text-slate-400">TikTok ER% (Hədəf: 2.5–4.5%)</div>
+                <div className="mt-1 text-lg font-mono font-bold text-slate-100">
+                  {roadmap.engagement_health.tiktok_er_pct}%
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3">
+                <div className="text-[11px] text-slate-400">Paylaşım Nisbəti (Share Rate)</div>
+                <div className="mt-1 text-lg font-mono font-bold text-gold-300">
+                  {roadmap.engagement_health.share_rate_pct}%
+                </div>
+              </div>
+            </div>
+          )}
+
+          {roadmap.ab_summary && (roadmap.ab_summary.hook_breakdown.length > 0 || roadmap.ab_summary.duration_breakdown.length > 0) && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {roadmap.ab_summary.hook_breakdown.length > 0 && (
+                <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3 space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Hook Performansı
+                  </div>
+                  <div className="space-y-1.5">
+                    {roadmap.ab_summary.hook_breakdown.map((h) => (
+                      <div key={h.key} className="flex items-center justify-between text-xs font-mono">
+                        <span className="text-slate-200">{h.key} ({h.count})</span>
+                        <span className="text-slate-300">
+                          {formatCompactNumber(h.avg_views)} baxış • ER {h.er_pct}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {roadmap.ab_summary.duration_breakdown.length > 0 && (
+                <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3 space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Xronometraj Performansı
+                  </div>
+                  <div className="space-y-1.5">
+                    {roadmap.ab_summary.duration_breakdown.map((d) => (
+                      <div key={d.key} className="flex items-center justify-between text-xs font-mono">
+                        <span className="text-slate-200">{d.key} ({d.count})</span>
+                        <span className="text-slate-300">
+                          {formatCompactNumber(d.avg_views)} baxış • ER {d.er_pct}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {roadmap.diagnostics && roadmap.diagnostics.length > 0 && (
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {roadmap.diagnostics.map((d) => {
+                const badgeCls =
+                  d.severity === "action"
+                    ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                    : d.severity === "warn"
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                      : "border-sky-500/40 bg-sky-500/10 text-sky-200";
+                return (
+                  <div key={d.id} className={`rounded-xl border p-3 space-y-1 text-xs ${badgeCls}`}>
+                    <div className="font-bold">{d.title}</div>
+                    <div className="opacity-85">{d.evidence}</div>
+                    <div className="pt-1 font-medium text-slate-100">→ {d.action}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 6-Channel Cadence Matrix & Top Bayesian Baku Hours */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="exec-card p-5 space-y-3 bg-obsidian-900/90 border-slate-800/80">

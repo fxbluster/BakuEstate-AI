@@ -249,6 +249,225 @@ export interface RoadmapPublicationInput {
   published_at?: string | null;
   status?: string | null;
   views_count?: number | null;
+  likes_count?: number | null;
+  comments_count?: number | null;
+  shares_count?: number | null;
+  hook_type?: string | null;
+  duration_bucket?: string | null;
+}
+
+export function computeEngagementHealth(
+  publications: RoadmapPublicationInput[]
+): NonNullable<GrowthRoadmapPayload["engagement_health"]> {
+  let igViews = 0;
+  let igInteractions = 0;
+  let ttViews = 0;
+  let ttInteractions = 0;
+  let totalViews = 0;
+  let totalShares = 0;
+
+  for (const p of publications) {
+    if (p.status !== "PUBLISHED") continue;
+    const views = Math.max(0, Number(p.views_count || 0));
+    const likes = Math.max(0, Number(p.likes_count || 0));
+    const comments = Math.max(0, Number(p.comments_count || 0));
+    const shares = Math.max(0, Number(p.shares_count || 0));
+    const interactions = likes + comments + shares;
+
+    totalViews += views;
+    totalShares += shares;
+    if (p.channel === "TIKTOK") {
+      ttViews += views;
+      ttInteractions += interactions;
+    } else {
+      igViews += views;
+      igInteractions += interactions;
+    }
+  }
+
+  return {
+    ig_er_pct: igViews > 0 ? Number(((igInteractions / igViews) * 100).toFixed(2)) : 0,
+    tiktok_er_pct: ttViews > 0 ? Number(((ttInteractions / ttViews) * 100).toFixed(2)) : 0,
+    share_rate_pct: totalViews > 0 ? Number(((totalShares / totalViews) * 100).toFixed(2)) : 0,
+  };
+}
+
+function summarizeAbDimension(
+  publications: RoadmapPublicationInput[],
+  pickKey: (p: RoadmapPublicationInput) => string | null | undefined
+): {
+  winner: string | null;
+  breakdown: Array<{ key: string; count: number; avg_views: number; er_pct: number }>;
+} {
+  const groups = new Map<
+    string,
+    { count: number; views: number; interactions: number; weightedScore: number }
+  >();
+
+  for (const p of publications) {
+    if (p.status !== "PUBLISHED") continue;
+    const rawKey = (pickKey(p) || "").trim();
+    if (!rawKey) continue;
+    const views = Math.max(0, Number(p.views_count || 0));
+    const likes = Math.max(0, Number(p.likes_count || 0));
+    const comments = Math.max(0, Number(p.comments_count || 0));
+    const shares = Math.max(0, Number(p.shares_count || 0));
+    const interactions = likes + comments + shares;
+    const weighted = views + shares * 30 + comments * 15 + likes * 5;
+
+    const prev = groups.get(rawKey) || { count: 0, views: 0, interactions: 0, weightedScore: 0 };
+    groups.set(rawKey, {
+      count: prev.count + 1,
+      views: prev.views + views,
+      interactions: prev.interactions + interactions,
+      weightedScore: prev.weightedScore + weighted,
+    });
+  }
+
+  const breakdown = Array.from(groups.entries())
+    .map(([key, g]) => ({
+      key,
+      count: g.count,
+      avg_views: g.count > 0 ? Math.round(g.views / g.count) : 0,
+      er_pct: g.views > 0 ? Number(((g.interactions / g.views) * 100).toFixed(2)) : 0,
+      _avgWeighted: g.count > 0 ? g.weightedScore / g.count : 0,
+    }))
+    .sort((a, b) => b._avgWeighted - a._avgWeighted || b.avg_views - a.avg_views);
+
+  const winner = breakdown.length >= 2 || (breakdown.length === 1 && breakdown[0].count >= 2)
+    ? breakdown[0].key
+    : null;
+
+  return {
+    winner,
+    breakdown: breakdown.map(({ key, count, avg_views, er_pct }) => ({
+      key,
+      count,
+      avg_views,
+      er_pct,
+    })),
+  };
+}
+
+export function computeAbSummary(
+  publications: RoadmapPublicationInput[]
+): NonNullable<GrowthRoadmapPayload["ab_summary"]> {
+  const hooks = summarizeAbDimension(publications, (p) => p.hook_type);
+  const durations = summarizeAbDimension(publications, (p) => p.duration_bucket);
+  return {
+    winning_hook: hooks.winner,
+    winning_duration: durations.winner,
+    hook_breakdown: hooks.breakdown,
+    duration_breakdown: durations.breakdown,
+  };
+}
+
+export function computeSocialDiagnostics(params: {
+  publishedRows: RoadmapPublicationInput[];
+  leads30d: number;
+  videosThisWeek: number;
+  weeklyTarget: number;
+  daysSinceStart: number;
+}): NonNullable<GrowthRoadmapPayload["diagnostics"]> {
+  const { publishedRows, leads30d, videosThisWeek, weeklyTarget, daysSinceStart } = params;
+  const diagnostics: NonNullable<GrowthRoadmapPayload["diagnostics"]> = [];
+
+  let totalViews = 0;
+  let igCount = 0;
+  let igViews = 0;
+  let ttCount = 0;
+  let ttViews = 0;
+
+  for (const p of publishedRows) {
+    const v = Math.max(0, Number(p.views_count || 0));
+    totalViews += v;
+    if (p.channel === "TIKTOK") {
+      ttCount += 1;
+      ttViews += v;
+    } else {
+      igCount += 1;
+      igViews += v;
+    }
+  }
+
+  const avgViews = publishedRows.length > 0 ? totalViews / publishedRows.length : 0;
+
+  if (publishedRows.length < 5) {
+    diagnostics.push({
+      id: "cold-start",
+      severity: "info",
+      title: "Soyuq Start Mərhələsi (< 5 paylaşım)",
+      evidence: `${publishedRows.length} paylaşım mövcuddur; alqoritm hələ auditoriyanı öyrənir.`,
+      action:
+        "İlk 5-10 videoda 25-35s formatı və PRICE_FIRST vs LOCATION_FIRST hook-larını Bakı pik saatlarında (19:00-21:00) test edin.",
+    });
+  }
+
+  if (publishedRows.length >= 3 && avgViews < 250) {
+    diagnostics.push({
+      id: "low-hook-views",
+      severity: "action",
+      title: "İlk 2 Saniyə Zəifdir (Aşağı Baxış)",
+      evidence: `Orta baxış ${Math.round(avgViews)} (hədəf ≥ 250).`,
+      action:
+        "İlk 2 saniyədə qiymət + ərazi şokunu ('220,000 AZN — Elmlərdə...') vizual kadrla birləşdirin və videonu 25-35s-ə sıxın.",
+    });
+  }
+
+  if (totalViews >= 1500 && leads30d === 0) {
+    diagnostics.push({
+      id: "viral-no-leads",
+      severity: "action",
+      title: "Baxış Var, Amma 0 Müştəri (CTA Boşluğu)",
+      evidence: `${totalViews} ümumi baxışa qarşı 0 qeydə alınmış müraciət.`,
+      action:
+        "Video sonuna və caption-a konkret WhatsApp/DM çağırışı ('Qiymət və plan üçün DM-ə + yazın') əlavə edin.",
+    });
+  }
+
+  if (igCount >= 1 && ttCount >= 1) {
+    const igAvg = igViews / igCount;
+    const ttAvg = ttViews / ttCount;
+    const minAvg = Math.max(1, Math.min(igAvg, ttAvg));
+    const maxAvg = Math.max(igAvg, ttAvg);
+    if (maxAvg >= 2 * minAvg) {
+      const igLeads = igAvg > ttAvg;
+      diagnostics.push({
+        id: "platform-gap",
+        severity: "warn",
+        title: igLeads
+          ? "Instagram TikTok-dan 2x+ Güclüdür"
+          : "TikTok Instagram-dan 2x+ Güclüdür",
+        evidence: `IG ort: ${Math.round(igAvg)} vs TikTok ort: ${Math.round(ttAvg)} baxış.`,
+        action: igLeads
+          ? "IG Reels formatını əsas saxlayın, TikTok üçün ilk 1.5 saniyəni daha dinamik montaj edin."
+          : "TikTok-da daha aqressiv A/B sınağı aparın, IG üçün isə saxlanma (Save) dəyəri olan məlumatları önə çıxarın.",
+      });
+    }
+  }
+
+  if (daysSinceStart >= 3 && videosThisWeek < weeklyTarget) {
+    diagnostics.push({
+      id: "behind-weekly-target",
+      severity: "warn",
+      title: "Həftəlik Paylaşım Tempi Geri Qalır",
+      evidence: `Bu həftə ${videosThisWeek}/${weeklyTarget} paylaşım edilib.`,
+      action:
+        "Hazır qaralamalardan bugünkü növbəti Bakı pik saatına (19:00-21:00) ən azı 1 paylaşım çıxarın.",
+    });
+  }
+
+  if (diagnostics.length === 0) {
+    diagnostics.push({
+      id: "healthy-cadence",
+      severity: "info",
+      title: "Stabil İnkişaf Ritmi",
+      evidence: `Orta baxış ${Math.round(avgViews)}, həftəlik paylaşım ${videosThisWeek}/${weeklyTarget}.`,
+      action: "Qalib hook və pik saat strategiyasını qoruyaraq gündəlik limiti doldurun.",
+    });
+  }
+
+  return diagnostics;
 }
 
 export function buildHourlyPerfFromPublications(
@@ -484,6 +703,15 @@ export function buildGrowthRoadmapPayload(params: {
   }
 
   const todayNextSlot = rolling7dSlots.find((s) => s.is_today) || null;
+  const engagementHealth = computeEngagementHealth(publishedRows);
+  const abSummary = computeAbSummary(publishedRows);
+  const diagnostics = computeSocialDiagnostics({
+    publishedRows,
+    leads30d: params.leads30d,
+    videosThisWeek,
+    weeklyTarget: config.weekly_video_target,
+    daysSinceStart,
+  });
 
   return {
     baku_now_iso: bakuNow.iso_baku,
@@ -510,6 +738,9 @@ export function buildGrowthRoadmapPayload(params: {
     channel_cadence: channelCadence,
     today_next_slot: todayNextSlot,
     rolling_7d_slots: rolling7dSlots,
+    engagement_health: engagementHealth,
+    ab_summary: abSummary,
+    diagnostics,
   };
 }
 
@@ -524,10 +755,28 @@ export function formatGrowthContextForAdvisor(payload: GrowthRoadmapPayload): st
     ? `${payload.today_next_slot.time_baku} ${payload.today_next_slot.account_handle} (${payload.today_next_slot.platforms_remaining.join("+")})`
     : "Bu gün üçün limit tamamlanıb";
 
+  const eh = payload.engagement_health
+    ? `IG_ER=${payload.engagement_health.ig_er_pct}% TT_ER=${payload.engagement_health.tiktok_er_pct}% ShareRate=${payload.engagement_health.share_rate_pct}%.`
+    : "";
+  const ab = payload.ab_summary
+    ? `WinningHook=${payload.ab_summary.winning_hook || "none"} WinningDuration=${payload.ab_summary.winning_duration || "none"}.`
+    : "";
+  const diag = payload.diagnostics?.length
+    ? `Diagnostics=[${payload.diagnostics
+        .slice(0, 2)
+        .map((d) => `${d.title} -> ${d.action}`)
+        .join(" | ")}].`
+    : "";
+
   return [
     `GROWTH_ROADMAP (Baku ${payload.baku_today} ${String(payload.baku_hour).padStart(2, "0")}:00):`,
     `Phase=${payload.phase} (Day ${payload.days_since_start}), DailyCap=${payload.daily_listing_cap}, RemainingToday=${payload.remaining_today_listings}.`,
     `30d=${payload.milestones.videos_30d} posts / ${payload.milestones.views_30d} views (target ${payload.milestones.monthly_view_target}) / ${payload.milestones.leads_30d} leads.`,
     `TopBayesianBakuHours=${top3Hours}. NextSlot=${nextCue}.`,
-  ].join(" ");
+    eh,
+    ab,
+    diag,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

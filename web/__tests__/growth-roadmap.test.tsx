@@ -6,6 +6,7 @@ import {
   buildGrowthRoadmapPayload,
   buildHourlyPerfFromPublications,
   computeBayesianHourScores,
+  formatGrowthContextForAdvisor,
   getBakuDateParts,
 } from "@/lib/growth-roadmap";
 import { DailySlotCue } from "@/components/DailySlotCue";
@@ -98,7 +99,83 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
     expect(screen.getByText(/6 Kanal Balansı/i)).not.toBeNull();
     expect(screen.getByText(/Növbəti 7 Günlük Adaptiv Paylaşım Planı/i)).not.toBeNull();
+    expect(screen.getByText(/Diaqnostika, Platforma Sağlamlığı/i)).not.toBeNull();
 
     vi.unstubAllGlobals();
+  });
+
+  it("computes engagement_health, ab_summary winners, and diagnostics triggers", () => {
+    const payload = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-12T12:00:00Z"),
+      growthPlanRaw: { started_at: "2026-12-01T00:00:00Z" },
+      publications: [
+        {
+          listing_id: "l1",
+          channel: "INSTAGRAM_REELS",
+          channel_niche: "GENERAL",
+          published_at: "2026-12-11T15:00:00Z",
+          status: "PUBLISHED",
+          views_count: 1000,
+          likes_count: 20,
+          comments_count: 5,
+          shares_count: 10,
+          hook_type: "PRICE_FIRST",
+          duration_bucket: "25-35s",
+        },
+        {
+          listing_id: "l2",
+          channel: "TIKTOK",
+          channel_niche: "GENERAL",
+          published_at: "2026-12-11T16:00:00Z",
+          status: "PUBLISHED",
+          views_count: 3000,
+          likes_count: 100,
+          comments_count: 20,
+          shares_count: 30,
+          hook_type: "PRICE_FIRST",
+          duration_bucket: "25-35s",
+        },
+        {
+          listing_id: "l3",
+          channel: "INSTAGRAM_REELS",
+          channel_niche: "AFFORDABLE",
+          published_at: "2026-12-10T15:00:00Z",
+          status: "PUBLISHED",
+          views_count: 200,
+          likes_count: 2,
+          comments_count: 0,
+          shares_count: 0,
+          hook_type: "LOCATION_FIRST",
+          duration_bucket: "40-50s",
+        },
+      ],
+      readyDraftsByNiche: { AFFORDABLE: 1, GENERAL: 1, LUXURY: 0 },
+      leads30d: 0,
+    });
+
+    expect(payload.engagement_health).toBeDefined();
+    // IG: (20+5+10 + 2+0+0) / 1200 = 37 / 1200 = 3.08%
+    expect(payload.engagement_health?.ig_er_pct).toBeCloseTo(3.08, 2);
+    // TikTok: (100+20+30) / 3000 = 150 / 3000 = 5%
+    expect(payload.engagement_health?.tiktok_er_pct).toBeCloseTo(5, 2);
+    // Share rate: (10+30+0) / 4200 = 0.95%
+    expect(payload.engagement_health?.share_rate_pct).toBeCloseTo(0.95, 2);
+
+    expect(payload.ab_summary?.winning_hook).toBe("PRICE_FIRST");
+    expect(payload.ab_summary?.winning_duration).toBe("25-35s");
+
+    const diagIds = (payload.diagnostics || []).map((d) => d.id);
+    expect(diagIds).toContain("cold-start");
+    expect(diagIds).toContain("viral-no-leads");
+    expect(diagIds).toContain("platform-gap");
+
+    const advisorText = formatGrowthContextForAdvisor(payload);
+    expect(advisorText).toContain("IG_ER=3.08%");
+    expect(advisorText).toContain("WinningHook=PRICE_FIRST");
+
+    render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
+    expect(screen.getByText(/Qalib Hook: PRICE_FIRST/i)).not.toBeNull();
+    expect(screen.getByText(/Qalib Müddət: 25-35s/i)).not.toBeNull();
+    expect(screen.getByText(/Baxış Var, Amma 0 Müştəri/i)).not.toBeNull();
   });
 });
