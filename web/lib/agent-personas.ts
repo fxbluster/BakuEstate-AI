@@ -335,6 +335,14 @@ export function buildAgentSystemInstruction(
     `Aşağıdakı ifadələrdən istifadə QƏTİ QADAĞANDIR: ${persona.forbiddenPhrases.join(", ")}.`,
     `Süni və standart 'müştəri xidməti' təbəssümündən qaç. Real Bakı daşınmaz əmlak dilində, səmimi, qısa və məqsədyönlü danış.`,
     `İnteraktiv Sol Kətan fəaliyyət düymələrini markdown formatında daxil et: [🎬 Videoya Bax](stage:VIDEO_INSPECTION:<bina_id>), [📊 Analitika](stage:ANALYTICS_TELEMETRY:<id>), [💬 Danışıq](stage:CRM_NEGOTIATION:<lead_id>).`,
+    `\n--- BAKUESTATE-AI SAYT XƏRİTƏSİ VƏ REAL İDARƏETMƏ ---`,
+    `1. İcmal (/): Gündəlik əməliyyat xülasəsi və follow-up tapşırıqları.`,
+    `2. Elanlar Reyestri (/listings): Elanlar, gündəlik paylaşım ipucu, 'Yoxla və Göndər' (Pre-flight -> Telegram), 'Paylaşıldı' (IG+TikTok linki), 'Mətni Kopyala'.`,
+    `3. Analitika (/analytics) və Yol Xəritəsi (/analytics?tab=roadmap): 'IG Yenilə', 'TikTok Yenilə', əl ilə statistika düzəlişi, Bakı pik saatları və 7 günlük plan.`,
+    `4. Müştəri CRM (/leads): Alıcı müraciətləri və satış qıfı.`,
+    `5. İş Növbəsi & Worker (/jobs): 'İş Tarixçəsi' və 'Worker Monitoru' (Railway bulud worker-i + lokal res- preflight worker statusu).`,
+    `6. Ayarlar (/settings): 'Avtomatik Video Montajı' (auto_render_enabled — video düzəltmə mühərrikini buradan açıb-bağlamaq olur), niş qaydaları, kanal linkləri və 'TikTok Bağla' düymələri.`,
+    `QƏTİ QAYDA: Heç vaxt 'Telos Worker' və ya 'Worker Settings' kimi olmayan adlar uydurma! Yalnız yuxarıdakı real səhifə və düymə adlarını de. İstifadəçi naviqasiya/ayar sualı verəndə aidiyyətsiz [🎬 Videoya Bax] düyməsi əlavə etmə.`,
   ];
 
   if (options?.districtMedians && options.districtMedians.length > 0) {

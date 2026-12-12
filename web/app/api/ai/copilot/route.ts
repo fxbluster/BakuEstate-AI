@@ -1042,7 +1042,7 @@ Hər kart üçün:
           ? `Onlayn (${onlineWorker.worker_id})`
           : "Oflayn";
 
-        const telosLine = `[TELOS CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Worker=${workerSummary}, Aktiv Elan=${totalActive}, Video Hazır=${totalWithVideo}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
+        const telosLine = `[BAKUESTATE CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Worker=${workerSummary}, Aktiv Elan=${totalActive}, Video Hazır=${totalWithVideo}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
 
         if (activeListings.length > 0) {
           const listLines = activeListings
