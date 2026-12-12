@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   Bell,
@@ -331,7 +332,7 @@ export function GrowthRoadmapPanel({
             <span className="text-xs text-slate-400">
               Gün {roadmap.days_since_start} • Günlük limit: {roadmap.published_today_listings}/{roadmap.daily_listing_cap} elan
             </span>
-            <a
+            <Link
               href="/listings"
               className="inline-flex items-center gap-1.5 rounded-xl bg-gold-500 px-3.5 py-2 text-xs font-bold text-obsidian-950 hover:bg-gold-400 transition"
             >
@@ -343,7 +344,7 @@ export function GrowthRoadmapPanel({
                     : "Hazır videonu aç"}
               </span>
               <ArrowRight className="h-3.5 w-3.5" />
-            </a>
+            </Link>
           </div>
         </div>
 
@@ -494,13 +495,13 @@ export function GrowthRoadmapPanel({
                     <div className="opacity-80">{d.evidence}</div>
                     <div className="pt-1 font-medium text-white">→ {d.action}</div>
                   </div>
-                  <a
+                  <Link
                     href="/listings"
                     className="inline-flex items-center gap-1 self-start text-[11px] font-semibold underline underline-offset-2 opacity-90 hover:opacity-100"
                   >
                     <span>Elanlara keç</span>
                     <ArrowRight className="h-3 w-3" />
-                  </a>
+                  </Link>
                 </div>
               );
             })}
