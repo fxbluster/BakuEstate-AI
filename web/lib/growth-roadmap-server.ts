@@ -40,7 +40,7 @@ export async function loadAgencyGrowthRoadmap(
     supabase
       .from("listings")
       .select(
-        "id, bina_id, title, price_azn_normalized, district, photo_urls, canonical_niche, editorial_status, render_versions!inner(status)"
+        "id, bina_id, title, price_azn_normalized, district_normalized, photo_urls, canonical_niche, editorial_status, render_versions!inner(status)"
       )
       .eq("agency_id", agencyId)
       .eq("render_versions.status", "COMPLETED"),
@@ -115,8 +115,8 @@ export async function loadAgencyGrowthRoadmap(
     id: string;
     bina_id?: string | null;
     title?: string | null;
-    price_azn_normalized?: number | null;
-    district?: string | null;
+    price_azn_normalized?: number | string | null;
+    district_normalized?: string | null;
     photo_urls?: unknown;
     canonical_niche?: string | null;
     editorial_status?: string | null;
@@ -129,12 +129,16 @@ export async function loadAgencyGrowthRoadmap(
     if (!readyDraftItemsByNiche[niche] && row.bina_id) {
       const photos = Array.isArray(row.photo_urls) ? row.photo_urls : [];
       const firstPhoto = typeof photos[0] === "string" ? photos[0] : null;
+      const parsedPrice =
+        row.price_azn_normalized !== null && row.price_azn_normalized !== undefined
+          ? Number(row.price_azn_normalized)
+          : NaN;
       readyDraftItemsByNiche[niche] = {
         listing_id: row.id,
         bina_id: row.bina_id,
         title: row.title?.trim() || `Elan #${row.bina_id}`,
-        price_azn: typeof row.price_azn_normalized === "number" ? row.price_azn_normalized : null,
-        district: row.district ?? null,
+        price_azn: Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : null,
+        district: row.district_normalized ?? null,
         thumbnail_url: firstPhoto,
       };
     }
