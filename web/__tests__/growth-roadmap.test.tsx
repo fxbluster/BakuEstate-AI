@@ -492,4 +492,44 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     // (25 + 4 + 6) / 850 = 4.12% proves legacy fallback row metrics were ingested
     expect(payload.engagement_health?.ig_er_pct).toBeCloseTo(4.12, 2);
   });
+
+  it("renders IG account insights with 100-follower lock reminder and unlocked demographics", () => {
+    const payload = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-13T10:00:00Z"),
+      growthPlanRaw: { started_at: "2026-12-10T00:00:00Z" },
+      publications: [],
+      readyDraftsByNiche: { AFFORDABLE: 1, GENERAL: 1, LUXURY: 1 },
+      leads30d: 0,
+    });
+
+    payload.ig_account_insights = {
+      GENERAL: {
+        username: "bakuestate.official",
+        followers_count: 14,
+        follows_7d: 5,
+        profile_links_taps_7d: 2,
+        demographics_unlocked: false,
+        top_cities: [],
+        top_ages: [],
+        gender_split: [],
+        synced_at: "2026-12-13T10:00:00Z",
+      },
+      AFFORDABLE: {
+        username: "baku.serfeli.evler",
+        followers_count: 140,
+        follows_7d: 22,
+        profile_links_taps_7d: 9,
+        demographics_unlocked: true,
+        top_cities: [{ label: "Baku", value: 115 }],
+        top_ages: [{ label: "25-34", value: 70 }],
+        gender_split: [{ label: "M", value: 85 }],
+        synced_at: "2026-12-13T10:00:00Z",
+      },
+    };
+
+    render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
+    expect(screen.getByText(/100 izləyicidən sonra açılır \(14\/100\)/i)).not.toBeNull();
+    expect(screen.getByText(/Baku \(115\)/i)).not.toBeNull();
+    expect(screen.getByText(/25-34 \(70\)/i)).not.toBeNull();
+  });
 });

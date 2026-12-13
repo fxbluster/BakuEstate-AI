@@ -34,6 +34,7 @@ vi.mock("@/lib/supabase/admin", () => ({
               }),
             }),
           }),
+          update: () => ({ eq: vi.fn().mockResolvedValue({ error: null }) }),
         };
       }
       if (table === "publications") {
@@ -280,5 +281,87 @@ describe("POST /api/analytics/sync-instagram (v21.0 Insights)", () => {
     expect(json.ok).toBe(true);
     expect(json.updated_count).toBe(0);
     expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches account-level IG insights and unlocks demographics when followers_count >= 100", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/media?")) {
+        return { ok: true, json: async () => ({ data: [] }) };
+      }
+      if (url.includes("fields=followers_count,username")) {
+        return {
+          ok: true,
+          json: async () => ({ followers_count: 145, username: "bakuestate.official" }),
+        };
+      }
+      if (url.includes("metric=follows_and_unfollows,profile_links_taps")) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              { name: "follows_and_unfollows", total_value: { value: 18 } },
+              { name: "profile_links_taps", total_value: { value: 7 } },
+            ],
+          }),
+        };
+      }
+      if (url.includes("breakdown=city")) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                total_value: {
+                  breakdowns: [{ results: [{ dimension_values: ["Baku"], value: 110 }] }],
+                },
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes("breakdown=age")) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                total_value: {
+                  breakdowns: [{ results: [{ dimension_values: ["25-34"], value: 64 }] }],
+                },
+              },
+            ],
+          }),
+        };
+      }
+      if (url.includes("breakdown=gender")) {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                total_value: {
+                  breakdowns: [{ results: [{ dimension_values: ["M"], value: 80 }] }],
+                },
+              },
+            ],
+          }),
+        };
+      }
+      return { ok: false, json: async () => ({}) };
+    });
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await POST(new Request("http://localhost/api/analytics/sync-instagram", { method: "POST" }));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.ok).toBe(true);
+    expect(json.account_insights?.GENERAL?.followers_count).toBe(145);
+    expect(json.account_insights?.GENERAL?.follows_7d).toBe(18);
+    expect(json.account_insights?.GENERAL?.profile_links_taps_7d).toBe(7);
+    expect(json.account_insights?.GENERAL?.demographics_unlocked).toBe(true);
+    expect(json.account_insights?.GENERAL?.top_cities[0]).toEqual({ label: "Baku", value: 110 });
   });
 });

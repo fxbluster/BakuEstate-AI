@@ -686,4 +686,17 @@ export interface GrowthRoadmapPayload {
     evidence: string;
     action: string;
   }>;
+  ig_account_insights?: Record<string, IgAccountInsightsSummary>;
+}
+
+export interface IgAccountInsightsSummary {
+  username?: string | null;
+  followers_count: number;
+  follows_7d: number;
+  profile_links_taps_7d: number;
+  demographics_unlocked: boolean;
+  top_cities: Array<{ label: string; value: number }>;
+  top_ages: Array<{ label: string; value: number }>;
+  gender_split: Array<{ label: string; value: number }>;
+  synced_at: string;
 }

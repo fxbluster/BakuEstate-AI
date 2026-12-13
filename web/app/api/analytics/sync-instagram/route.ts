@@ -2,7 +2,121 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 
+import type { IgAccountInsightsSummary } from "@/lib/types";
+
 export const dynamic = "force-dynamic";
+
+function parseBreakdownResults(json: unknown, limit = 5): Array<{ label: string; value: number }> {
+  try {
+    const data = (json as { data?: Array<{ total_value?: { breakdowns?: Array<{ results?: Array<{ dimension_values?: string[]; value?: number }> }> } }> })?.data;
+    const results = data?.[0]?.total_value?.breakdowns?.[0]?.results;
+    if (!Array.isArray(results)) return [];
+    return results
+      .map((r) => ({
+        label: Array.isArray(r.dimension_values) ? r.dimension_values.join(" ") : "Digər",
+        value: Number(r.value || 0),
+      }))
+      .filter((x) => x.value > 0)
+      .sort((a, b) => b.value - a.value)
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchIgAccountInsights(
+  igUserId: string,
+  accessToken: string
+): Promise<IgAccountInsightsSummary | null> {
+  try {
+    const profileRes = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(
+        igUserId
+      )}?fields=followers_count,username&access_token=${encodeURIComponent(accessToken)}`,
+      { cache: "no-store" }
+    );
+    if (!profileRes.ok) return null;
+    const profileJson = (await profileRes.json().catch(() => ({}))) as {
+      followers_count?: number;
+      username?: string;
+    };
+    const followersCount = Number(profileJson.followers_count || 0);
+    const nowSec = Math.floor(Date.now() / 1000);
+    const weekAgoSec = nowSec - 7 * 86400;
+
+    let follows7d = 0;
+    let profileLinksTaps7d = 0;
+
+    try {
+      const actRes = await fetch(
+        `https://graph.facebook.com/v21.0/${encodeURIComponent(
+          igUserId
+        )}/insights?metric=follows_and_unfollows,profile_links_taps&period=day&metric_type=total_value&since=${weekAgoSec}&until=${nowSec}&access_token=${encodeURIComponent(
+          accessToken
+        )}`,
+        { cache: "no-store" }
+      );
+      if (actRes.ok) {
+        const actJson = (await actRes.json().catch(() => ({}))) as {
+          data?: Array<{ name?: string; total_value?: { value?: number } }>;
+        };
+        for (const item of actJson.data || []) {
+          if (item.name === "follows_and_unfollows") {
+            follows7d = Number(item.total_value?.value || 0);
+          } else if (item.name === "profile_links_taps") {
+            profileLinksTaps7d = Number(item.total_value?.value || 0);
+          }
+        }
+      }
+    } catch {
+      // Optional account activity metric
+    }
+
+    const demographicsUnlocked = followersCount >= 100;
+    let topCities: Array<{ label: string; value: number }> = [];
+    let topAges: Array<{ label: string; value: number }> = [];
+    let genderSplit: Array<{ label: string; value: number }> = [];
+
+    if (demographicsUnlocked) {
+      const fetchDemo = async (breakdown: "city" | "age" | "gender") => {
+        try {
+          const r = await fetch(
+            `https://graph.facebook.com/v21.0/${encodeURIComponent(
+              igUserId
+            )}/insights?metric=follower_demographics&period=lifetime&metric_type=total_value&timeframe=last_30_days&breakdown=${breakdown}&access_token=${encodeURIComponent(
+              accessToken
+            )}`,
+            { cache: "no-store" }
+          );
+          if (!r.ok) return [];
+          const j = await r.json().catch(() => ({}));
+          return parseBreakdownResults(j, 5);
+        } catch {
+          return [];
+        }
+      };
+      [topCities, topAges, genderSplit] = await Promise.all([
+        fetchDemo("city"),
+        fetchDemo("age"),
+        fetchDemo("gender"),
+      ]);
+    }
+
+    return {
+      username: profileJson.username ?? null,
+      followers_count: followersCount,
+      follows_7d: follows7d,
+      profile_links_taps_7d: profileLinksTaps7d,
+      demographics_unlocked: demographicsUnlocked,
+      top_cities: topCities,
+      top_ages: topAges,
+      gender_split: genderSplit,
+      synced_at: new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
 
 function extractIgShortcode(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -206,9 +320,30 @@ export async function POST(request: Request) {
     }
   }
 
+  const accountInsights: Record<string, IgAccountInsightsSummary> = {
+    ...((rules.ig_account_insights as Record<string, IgAccountInsightsSummary>) || {}),
+  };
+  let accountInsightsUpdated = false;
+  for (const [niche, cred] of Object.entries(igSync)) {
+    if (!cred?.ig_user_id || !cred?.access_token) continue;
+    const summary = await fetchIgAccountInsights(cred.ig_user_id, cred.access_token);
+    if (summary) {
+      accountInsights[niche] = summary;
+      accountInsightsUpdated = true;
+    }
+  }
+
+  if (accountInsightsUpdated) {
+    await supabase
+      .from("agency_settings")
+      .update({ niche_rules_json: { ...rules, ig_account_insights: accountInsights } })
+      .eq("agency_id", agencyId);
+  }
+
   return NextResponse.json({
     ok: true,
     updated_count: updatedCount,
+    account_insights: accountInsightsUpdated ? accountInsights : undefined,
     errors,
   });
 }

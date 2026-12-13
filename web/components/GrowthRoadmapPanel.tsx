@@ -556,6 +556,86 @@ export function GrowthRoadmapPanel({
             })}
           </div>
         )}
+
+        {/* Instagram Hesab İzləyiciləri & Demoqrafiya (100+ izləyici qaydası) */}
+        {(() => {
+          const igEntries = Object.entries(roadmap.ig_account_insights || {});
+          const hasAny = igEntries.length > 0;
+          return (
+            <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-200">
+                  Instagram Hesab İzləyiciləri &amp; Demoqrafiya
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">
+                  Meta qaydası: 100+ izləyicidən sonra açılır
+                </span>
+              </div>
+
+              {!hasAny ? (
+                <p className="text-slate-400">
+                  Yuxarıdakı <strong>IG Yenilə</strong> düyməsinə basdıqda izləyici sayı, bio link klikləri və (100 izləyicidən sonra) yaş, cinsiyyət, Bakı/şəhər bölgüsü burada görünəcək.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+                  {igEntries.map(([niche, info]) => (
+                    <div
+                      key={niche}
+                      className="rounded-lg border border-slate-800 bg-obsidian-900/70 p-2.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between font-mono">
+                        <span className="font-semibold text-slate-100">
+                          {info.username ? `@${info.username}` : niche}
+                        </span>
+                        <span className="text-gold-300 font-bold">
+                          {info.followers_count} izləyici
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 text-[11px] text-slate-400 font-mono">
+                        <span>7G Follow: +{info.follows_7d}</span>
+                        <span>Link klik: {info.profile_links_taps_7d}</span>
+                      </div>
+                      {info.demographics_unlocked ? (
+                        <div className="space-y-1 pt-1 text-[11px] text-slate-300">
+                          {info.top_cities.length > 0 && (
+                            <div>
+                              Şəhər:{" "}
+                              {info.top_cities
+                                .slice(0, 2)
+                                .map((c) => `${c.label} (${c.value})`)
+                                .join(", ")}
+                            </div>
+                          )}
+                          {info.top_ages.length > 0 && (
+                            <div>
+                              Yaş:{" "}
+                              {info.top_ages
+                                .slice(0, 2)
+                                .map((a) => `${a.label} (${a.value})`)
+                                .join(", ")}
+                            </div>
+                          )}
+                          {info.gender_split.length > 0 && (
+                            <div>
+                              Cins:{" "}
+                              {info.gender_split
+                                .map((g) => `${g.label} (${g.value})`)
+                                .join(" / ")}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="pt-1 text-[11px] text-amber-300/90">
+                          Yaş/Cins/Şəhər 100 izləyicidən sonra açılır ({info.followers_count}/100)
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Qat 3: 7 Günlük Plan (date_baku üzrə qruplaşdırılmış interaktiv timeline) */}

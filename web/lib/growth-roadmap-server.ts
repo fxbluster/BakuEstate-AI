@@ -8,7 +8,7 @@ import {
   type HourlyPerfRow,
   type RoadmapPublicationInput,
 } from "@/lib/growth-roadmap";
-import type { ActiveChannelNiche, GrowthRoadmapPayload } from "@/lib/types";
+import type { ActiveChannelNiche, GrowthRoadmapPayload, IgAccountInsightsSummary } from "@/lib/types";
 
 export async function loadAgencyGrowthRoadmap(
   supabase: SupabaseClient,
@@ -117,7 +117,7 @@ export async function loadAgencyGrowthRoadmap(
     hourlyRows = buildHourlyPerfFromPublications(publications);
   }
 
-  return buildGrowthRoadmapPayload({
+  const payload = buildGrowthRoadmapPayload({
     now,
     growthPlanRaw,
     publications,
@@ -126,4 +126,13 @@ export async function loadAgencyGrowthRoadmap(
     leads30d: leadsRes.count || 0,
     channelHandles,
   });
+
+  const igAccountInsights = nicheRules.ig_account_insights as
+    | Record<string, IgAccountInsightsSummary>
+    | undefined;
+  if (igAccountInsights && typeof igAccountInsights === "object") {
+    payload.ig_account_insights = igAccountInsights;
+  }
+
+  return payload;
 }
