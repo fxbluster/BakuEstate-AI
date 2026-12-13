@@ -43,6 +43,100 @@ def extract_tiktok_video_id(url: Optional[str]) -> Optional[str]:
     return None
 
 
+def _parse_ig_breakdown(payload: Dict[str, Any], limit: int = 5) -> List[Dict[str, Any]]:
+    try:
+        results = payload["data"][0]["total_value"]["breakdowns"][0]["results"]
+        out: List[Dict[str, Any]] = []
+        for r in results:
+            dims = r.get("dimension_values") or []
+            val = int(r.get("value") or 0)
+            if val > 0:
+                out.append({"label": " ".join(str(d) for d in dims) or "Digər", "value": val})
+        out.sort(key=lambda x: x["value"], reverse=True)
+        return out[:limit]
+    except Exception:
+        return []
+
+
+def _fetch_ig_account_insights(ig_uid: str, tok: str) -> Optional[Dict[str, Any]]:
+    try:
+        pr = requests.get(
+            f"{GRAPH_API_BASE}/{ig_uid}",
+            params={"fields": "followers_count,username", "access_token": tok},
+            timeout=10,
+        )
+        if not pr.ok:
+            return None
+        pj = pr.json() or {}
+        followers_count = int(pj.get("followers_count") or 0)
+        now_sec = int(datetime.now(timezone.utc).timestamp())
+        week_ago_sec = now_sec - 7 * 86400
+
+        follows_7d = 0
+        profile_links_taps_7d = 0
+        try:
+            ar = requests.get(
+                f"{GRAPH_API_BASE}/{ig_uid}/insights",
+                params={
+                    "metric": "follows_and_unfollows,profile_links_taps",
+                    "period": "day",
+                    "metric_type": "total_value",
+                    "since": week_ago_sec,
+                    "until": now_sec,
+                    "access_token": tok,
+                },
+                timeout=10,
+            )
+            if ar.ok:
+                for item in (ar.json() or {}).get("data") or []:
+                    name = item.get("name")
+                    val = int(((item.get("total_value") or {}).get("value")) or 0)
+                    if name == "follows_and_unfollows":
+                        follows_7d = val
+                    elif name == "profile_links_taps":
+                        profile_links_taps_7d = val
+        except Exception:
+            pass
+
+        demographics_unlocked = followers_count >= 100
+        top_cities: List[Dict[str, Any]] = []
+        top_ages: List[Dict[str, Any]] = []
+        gender_split: List[Dict[str, Any]] = []
+        if demographics_unlocked:
+            for bd, target in (("city", top_cities), ("age", top_ages), ("gender", gender_split)):
+                try:
+                    dr = requests.get(
+                        f"{GRAPH_API_BASE}/{ig_uid}/insights",
+                        params={
+                            "metric": "follower_demographics",
+                            "period": "lifetime",
+                            "metric_type": "total_value",
+                            "timeframe": "last_30_days",
+                            "breakdown": bd,
+                            "access_token": tok,
+                        },
+                        timeout=10,
+                    )
+                    if dr.ok:
+                        target.extend(_parse_ig_breakdown(dr.json() or {}))
+                except Exception:
+                    pass
+
+        return {
+            "username": pj.get("username"),
+            "followers_count": followers_count,
+            "follows_7d": follows_7d,
+            "profile_links_taps_7d": profile_links_taps_7d,
+            "demographics_unlocked": demographics_unlocked,
+            "top_cities": top_cities,
+            "top_ages": top_ages,
+            "gender_split": gender_split,
+            "synced_at": datetime.now(timezone.utc).isoformat(),
+        }
+    except Exception:
+        return None
+
+
 def sync_agency_official_metrics(
     repo: Any,
     agency_id: str,
@@ -216,6 +310,26 @@ def sync_agency_official_metrics(
                             on_ig_comments(pub, comm_items)
                 except Exception as exc:
                     logger.warning("IG comments fetch failed for %s: %s", matched["id"], exc)
+
+        ig_account_insights: Dict[str, Any] = dict(rules.get("ig_account_insights") or {})
+        ig_insights_dirty = False
+        for niche, cred in ig_sync.items():
+            ig_uid = (cred or {}).get("ig_user_id")
+            tok = (cred or {}).get("access_token")
+            if not ig_uid or not tok:
+                continue
+            summary = _fetch_ig_account_insights(ig_uid, tok)
+            if summary:
+                ig_account_insights[niche] = summary
+                ig_insights_dirty = True
+        if ig_insights_dirty:
+            rules = {**rules, "ig_account_insights": ig_account_insights}
+            repo.session.patch(
+                repo._rest_url("agency_settings"),
+                params={"agency_id": f"eq.{agency_id}"},
+                json={"niche_rules_json": rules},
+                timeout=12,
+            )
 
     # 2. TikTok Display API v2 sync (with auto-refresh)
     if tiktok_sync:
