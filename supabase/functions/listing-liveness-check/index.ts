@@ -88,9 +88,11 @@ Deno.serve(async (req: Request) => {
 
   const authHeader = req.headers.get("authorization") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const xCronSecret = (req.headers.get("x-cron-secret") || "").trim();
   const isAuthorized =
     (serviceKey && timingSafeEqual(token, serviceKey)) ||
-    (cronSecret && timingSafeEqual(token, cronSecret));
+    (cronSecret && timingSafeEqual(token, cronSecret)) ||
+    (cronSecret && xCronSecret && timingSafeEqual(xCronSecret, cronSecret));
 
   if (!isAuthorized) {
     return new Response(JSON.stringify({ ok: false, error: "Unauthorized" }), {
