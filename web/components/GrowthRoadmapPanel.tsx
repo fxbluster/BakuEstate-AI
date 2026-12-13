@@ -687,11 +687,24 @@ export function GrowthRoadmapPanel({
                   </span>
                 ) : bucket.slots.length > 0 ? (
                   <div className="space-y-1">
-                    <div className="font-mono text-xs font-semibold text-gold-300">
-                      {bucket.slots[0].time_baku}
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono text-xs font-semibold text-gold-300">
+                        {bucket.slots[0].time_baku}
+                      </span>
+                      {bucket.slots.some((s) => s.is_info_day) ? (
+                        <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300">
+                          Məlumat
+                        </span>
+                      ) : bucket.slots[0].day_type === "SUNDAY" ? (
+                        <span className="rounded bg-gold-500/20 px-1.5 py-0.5 text-[9px] font-bold text-gold-300">
+                          Hesabat
+                        </span>
+                      ) : null}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      {bucket.slots.length} video ({bucket.slots.length * 2} post)
+                      {bucket.slots.some((s) => s.is_info_day)
+                        ? `${bucket.slots.length} məlumat (${bucket.slots.length * 2} post)`
+                        : `${bucket.slots.length} video (${bucket.slots.length * 2} post)`}
                     </div>
                   </div>
                 ) : (
