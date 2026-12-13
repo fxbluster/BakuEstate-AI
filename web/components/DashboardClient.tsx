@@ -4,13 +4,16 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   CalendarClock,
   CheckCircle2,
   Clock,
+  Copy,
   CopyCheck,
   ExternalLink,
   RefreshCw,
   TrendingDown,
+  Video,
   XCircle,
   Sparkles,
 } from "lucide-react";
@@ -27,6 +30,7 @@ import {
 } from "@/lib/format";
 import type {
   FollowUpTask,
+  GrowthRoadmapPayload,
   Listing,
   ListingEvent,
   WorkerStatusRow,
@@ -53,6 +57,9 @@ export interface DuplicatePair {
 interface DashboardClientProps {
   initialTasks: FollowUpTask[];
   initialPriceAlerts: ListingEvent[];
+  initialRemovedAlerts?: ListingEvent[];
+  publishedListingIds?: string[];
+  initialRoadmap?: GrowthRoadmapPayload | null;
   initialDuplicates: DuplicatePair[];
   initialWorkers: WorkerStatusRow[];
   kpi: {
@@ -62,9 +69,15 @@ interface DashboardClientProps {
   };
 }
 
+const SOLD_COMMENT_TEMPLATE =
+  "❌ Bu mənzil artıq SATILIB. Oxşar əmlaklar üçün WhatsApp/DM yazın — sizə yeni siyahı göndərək.";
+
 export function DashboardClient({
   initialTasks,
   initialPriceAlerts,
+  initialRemovedAlerts = [],
+  publishedListingIds = [],
+  initialRoadmap = null,
   initialDuplicates,
   initialWorkers,
   kpi,
@@ -77,6 +90,85 @@ export function DashboardClient({
     type: "ok" | "err";
     text: string;
   } | null>(null);
+
+  const [queuedRenderIds, setQueuedRenderIds] = useState<Record<string, boolean>>({});
+  const [copiedAlertId, setCopiedAlertId] = useState<string | null>(null);
+
+  const publishedSet = useMemo(
+    () => new Set(publishedListingIds),
+    [publishedListingIds]
+  );
+
+  const todaySlots = useMemo(
+    () => (initialRoadmap?.rolling_7d_slots || []).filter((s) => s.is_today),
+    [initialRoadmap]
+  );
+
+  const publishedRemovedAlerts = useMemo(
+    () =>
+      initialRemovedAlerts.filter(
+        (ev) => ev.listing_id && publishedSet.has(ev.listing_id)
+      ),
+    [initialRemovedAlerts, publishedSet]
+  );
+
+  const publishedPriceDrops = useMemo(
+    () =>
+      initialPriceAlerts.filter(
+        (ev) =>
+          ev.listing_id &&
+          publishedSet.has(ev.listing_id) &&
+          ev.price_delta_pct !== null &&
+          Number(ev.price_delta_pct) < 0
+      ),
+    [initialPriceAlerts, publishedSet]
+  );
+
+  async function handleQueueDiscountVideo(listingId: string, binaId?: string) {
+    if (!listingId || busyId) return;
+    setBusyId(`render-${listingId}`);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/pipeline/queue-render", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          listing_id: listingId,
+          job_type: "RERENDER",
+        }),
+      });
+      const json = (await res.json()) as { success?: boolean; error?: string };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Render növbəsinə əlavə edilə bilmədi.");
+      }
+      setQueuedRenderIds((prev) => ({ ...prev, [listingId]: true }));
+      setFeedback({
+        type: "ok",
+        text: `#${binaId || listingId} üçün endirim videosu render növbəsinə göndərildi.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Render xətası",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleCopySoldComment(eventId: string) {
+    try {
+      await navigator.clipboard.writeText(SOLD_COMMENT_TEMPLATE);
+      setCopiedAlertId(eventId);
+      setFeedback({
+        type: "ok",
+        text: "Satılıb kommenti kopyalandı — videonu silmədən ilk kommentə pinləyə bilərsən.",
+      });
+      setTimeout(() => setCopiedAlertId((prev) => (prev === eventId ? null : prev)), 2500);
+    } catch {
+      setFeedback({ type: "err", text: "Kopyalama mümkün olmadı." });
+    }
+  }
 
   const duplicateListingIds = useMemo(
     () => new Set(duplicates.map((d) => d.candidate.id)),
@@ -313,6 +405,186 @@ export function DashboardClient({
           </p>
         </div>
       </div>
+
+      {/* Bugünkü Tapşırıq Kokpiti */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="lg:col-span-7 exec-card border-gold-500/30 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-gold-500/10 p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Video className="h-4 w-4 text-gold-300" />
+              <h2 className="text-sm font-bold text-slate-100">
+                Tapşırıq Kokpiti — Bugünkü Paylaşımlar
+              </h2>
+            </div>
+            <Link
+              href="/analytics?tab=roadmap"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-gold-300 hover:text-gold-200"
+            >
+              <span>Yol Xəritəsi</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {todaySlots.length === 0 ? (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
+              {initialRoadmap
+                ? "Bu günün planlaşdırılmış video paylaşımları tamamlanıb."
+                : "Yol Xəritəsi məlumatı mövcud deyil."}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {todaySlots.map((slot, idx) => {
+                const draft = slot.suggested_draft;
+                const tt = slot.platform_times?.TIKTOK || slot.time_baku;
+                const ig = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
+                return (
+                  <div
+                    key={`${slot.date_baku}-${slot.niche}-${idx}`}
+                    className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-obsidian-950/80 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-mono font-bold text-gold-300">
+                          {slot.account_handle}
+                        </span>
+                        <span className="text-slate-300">
+                          {slot.window_label || `${slot.time_baku} Bakı`}
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-400">
+                          TT {tt} / IG {ig}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        {draft
+                          ? `Hazır: #${draft.bina_id} • ${draft.title}${draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}`
+                          : "Hazır video yoxdur — bu hesab üçün elan seç"}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      {draft ? (
+                        <Link
+                          href={`/listings/${draft.bina_id}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                        >
+                          <span>Videoya Bax</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/listings?niche=${slot.niche}`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400"
+                        >
+                          <span>Elan Seç</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-5 exec-card p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-100">
+              Paylaşılmış Elanlarda Dəyişikliklər
+            </h2>
+            <span className="text-[10px] font-mono text-slate-400">
+              Gündəlik 10:00 Bakı
+            </span>
+          </div>
+
+          {publishedRemovedAlerts.length === 0 && publishedPriceDrops.length === 0 ? (
+            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 p-4 text-xs text-slate-400 leading-relaxed">
+              Paylaşılmış elanlar arasında satılmış və ya qiyməti düşmüş elan yoxdur. Hər gün 10:00-da Bina.az avtomatik yoxlanılır.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {publishedRemovedAlerts.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-rose-200">
+                      ❌ #{ev.listings?.bina_id} satılıb / silinib
+                    </span>
+                    <span className="text-[10px] text-rose-300">Videonu silmə!</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300">
+                    Baxışları qorumaq üçün kommenti kopyalayıb videonun altına pinlə:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleCopySoldComment(ev.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-obsidian-950/80 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-obsidian-900"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>
+                      {copiedAlertId === ev.id
+                        ? "Kopyalandı!"
+                        : "Satılıb Kommentini Kopyala"}
+                    </span>
+                  </button>
+                </div>
+              ))}
+
+              {publishedPriceDrops.map((ev) => {
+                const oldP = Number(
+                  ev.old_value_json?.price_azn ??
+                    ev.old_value_json?.price_azn_normalized ??
+                    ev.old_value_json?.price ??
+                    0
+                );
+                const newP = Number(
+                  ev.new_value_json?.price_azn ??
+                    ev.new_value_json?.price_azn_normalized ??
+                    ev.new_value_json?.price ??
+                    0
+                );
+                const isQueued = Boolean(ev.listing_id && queuedRenderIds[ev.listing_id]);
+                return (
+                  <div
+                    key={ev.id}
+                    className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-emerald-200">
+                        🔥 #{ev.listings?.bina_id} qiyməti düşdü ({Number(ev.price_delta_pct).toFixed(1)}%)
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-200">
+                        {oldP > 0 ? formatAzn(oldP) : "—"} → {newP > 0 ? formatAzn(newP) : "—"}
+                      </span>
+                    </div>
+                    {ev.listing_id && (
+                      <button
+                        type="button"
+                        disabled={isQueued || busyId === `render-${ev.listing_id}`}
+                        onClick={() =>
+                          handleQueueDiscountVideo(ev.listing_id!, ev.listings?.bina_id)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-obsidian-950 hover:bg-emerald-400 disabled:opacity-60"
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <span>
+                          {isQueued
+                            ? "Növbəyə Göndərildi"
+                            : busyId === `render-${ev.listing_id}`
+                              ? "Göndərilir..."
+                              : "Endirim videosu yarat"}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Main 2-column Layout */}
       <div className="grid gap-6 lg:grid-cols-3">
@@ -596,12 +868,14 @@ export function DashboardClient({
             <div className="space-y-3">
               {initialPriceAlerts.map((ev) => {
                 const oldP = Number(
-                  ev.old_value_json?.price_azn_normalized ??
+                  ev.old_value_json?.price_azn ??
+                    ev.old_value_json?.price_azn_normalized ??
                     ev.old_value_json?.price ??
                     0
                 );
                 const newP = Number(
-                  ev.new_value_json?.price_azn_normalized ??
+                  ev.new_value_json?.price_azn ??
+                    ev.new_value_json?.price_azn_normalized ??
                     ev.new_value_json?.price ??
                     0
                 );
@@ -645,9 +919,31 @@ export function DashboardClient({
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-slate-500">
-                      {formatBakuDateTime(ev.created_at)}
-                    </p>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <p className="text-[11px] text-slate-500">
+                        {formatBakuDateTime(ev.created_at)}
+                      </p>
+                      {isDrop && ev.listing_id && (
+                        <button
+                          type="button"
+                          disabled={
+                            Boolean(queuedRenderIds[ev.listing_id]) ||
+                            busyId === `render-${ev.listing_id}`
+                          }
+                          onClick={() =>
+                            handleQueueDiscountVideo(ev.listing_id!, ev.listings?.bina_id)
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          <span>
+                            {queuedRenderIds[ev.listing_id]
+                              ? "Növbədədir"
+                              : "Endirim videosu yarat"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}

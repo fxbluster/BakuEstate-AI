@@ -1,11 +1,13 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { loadAgencyGrowthRoadmap } from "@/lib/growth-roadmap-server";
 import {
   DashboardClient,
   type DuplicatePair,
 } from "@/components/DashboardClient";
 import type {
   FollowUpTask,
+  GrowthRoadmapPayload,
   Listing,
   ListingEvent,
   WorkerStatusRow,
@@ -26,7 +28,10 @@ export default async function DashboardPage() {
     );
   }
 
-  const supabase = await createClient();
+  const [supabase, member] = await Promise.all([
+    createClient(),
+    getServerSessionMember(),
+  ]);
 
   // Compute end of today in Asia/Baku (+04:00) so overdue + today's tasks show cleanly
   const bakuOffsetMs = 4 * 60 * 60 * 1000;
@@ -44,11 +49,14 @@ export default async function DashboardPage() {
   const [
     tasksRes,
     priceEventsRes,
+    removedEventsRes,
+    publishedPubsRes,
     dupListingsRes,
     workerRes,
     activeListingsCount,
     queuedJobsCount,
     openLeadsCount,
+    initialRoadmap,
   ] = await Promise.all([
     supabase
       .from("follow_up_tasks")
@@ -67,6 +75,18 @@ export default async function DashboardPage() {
       .eq("event_type", "PRICE_CHANGED")
       .order("created_at", { ascending: false })
       .limit(10),
+    supabase
+      .from("listing_events")
+      .select(
+        "*, listings(id, bina_id, title, price_azn_normalized, location)"
+      )
+      .eq("event_type", "REMOVED_ON_BINA")
+      .order("created_at", { ascending: false })
+      .limit(10),
+    supabase
+      .from("publications")
+      .select("listing_id")
+      .eq("status", "PUBLISHED"),
     supabase
       .from("listings")
       .select("*")
@@ -90,6 +110,9 @@ export default async function DashboardPage() {
       .from("buyer_leads")
       .select("id", { count: "exact", head: true })
       .not("stage", "in", "(WON_CLOSED,LOST,COLD)"),
+    member?.agency_id
+      ? loadAgencyGrowthRoadmap(supabase, member.agency_id).catch(() => null)
+      : Promise.resolve(null as GrowthRoadmapPayload | null),
   ]);
 
   const dupCandidates = (dupListingsRes.data as Listing[] | null) ?? [];
@@ -126,10 +149,21 @@ export default async function DashboardPage() {
       : null,
   }));
 
+  const publishedListingIds = Array.from(
+    new Set(
+      ((publishedPubsRes.data as Array<{ listing_id: string }> | null) ?? [])
+        .map((r) => r.listing_id)
+        .filter(Boolean)
+    )
+  );
+
   return (
     <DashboardClient
       initialTasks={(tasksRes.data as FollowUpTask[] | null) ?? []}
       initialPriceAlerts={(priceEventsRes.data as ListingEvent[] | null) ?? []}
+      initialRemovedAlerts={(removedEventsRes.data as ListingEvent[] | null) ?? []}
+      publishedListingIds={publishedListingIds}
+      initialRoadmap={initialRoadmap}
       initialDuplicates={duplicates}
       initialWorkers={(workerRes.data as WorkerStatusRow[] | null) ?? []}
       kpi={{
