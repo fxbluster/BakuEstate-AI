@@ -18,7 +18,7 @@ export async function loadAgencyGrowthRoadmap(
   const bakuNow = getBakuDateParts(now);
   const cutoff30dIso = `${addDaysToBakuDate(bakuNow.date_baku, -30)}T00:00:00+04:00`;
 
-  const [settingsRes, pubsRes, draftsRes, leadsRes, rpcRes] = await Promise.all([
+  const [settingsRes, initialPubsRes, draftsRes, leadsRes, rpcRes] = await Promise.all([
     supabase
       .from("agency_settings")
       .select("niche_rules_json")
@@ -27,7 +27,7 @@ export async function loadAgencyGrowthRoadmap(
     supabase
       .from("publications")
       .select(
-        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, render_versions(hook_type, duration_bucket)"
+        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, render_versions(hook_type, duration_bucket)"
       )
       .eq("agency_id", agencyId)
       .eq("status", "PUBLISHED"),
@@ -45,6 +45,22 @@ export async function loadAgencyGrowthRoadmap(
     supabase.rpc("get_baku_hourly_performance", { p_agency_id: agencyId }),
   ]);
 
+  let pubRows: Array<Record<string, unknown>> = (initialPubsRes.data || []) as Array<
+    Record<string, unknown>
+  >;
+  if (initialPubsRes.error) {
+    const fallbackPubsRes = await supabase
+      .from("publications")
+      .select(
+        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, render_versions(hook_type, duration_bucket)"
+      )
+      .eq("agency_id", agencyId)
+      .eq("status", "PUBLISHED");
+    if (!fallbackPubsRes.error) {
+      pubRows = (fallbackPubsRes.data || []) as Array<Record<string, unknown>>;
+    }
+  }
+
   const nicheRules = (settingsRes.data?.niche_rules_json || {}) as Record<string, unknown>;
   const growthPlanRaw = (nicheRules.growth_plan || null) as Record<string, unknown> | null;
   const channelsRaw = (nicheRules.channels || {}) as Record<string, { handle?: string }>;
@@ -55,8 +71,7 @@ export async function loadAgencyGrowthRoadmap(
     LUXURY: channelsRaw.LUXURY?.handle,
   };
 
-  const publications: RoadmapPublicationInput[] = (pubsRes.data || []).map((row) => {
-    const r = row as Record<string, unknown>;
+  const publications: RoadmapPublicationInput[] = pubRows.map((r) => {
     const rvRaw = r.render_versions as
       | { hook_type?: string | null; duration_bucket?: string | null }
       | Array<{ hook_type?: string | null; duration_bucket?: string | null }>
@@ -74,6 +89,9 @@ export async function loadAgencyGrowthRoadmap(
       likes_count: (r.likes_count as number | null) ?? null,
       comments_count: (r.comments_count as number | null) ?? null,
       shares_count: (r.shares_count as number | null) ?? null,
+      saves_count: (r.saves_count as number | null) ?? null,
+      avg_watch_sec: (r.avg_watch_sec as number | null) ?? null,
+      reach_count: (r.reach_count as number | null) ?? null,
       hook_type: rv?.hook_type ?? null,
       duration_bucket: rv?.duration_bucket ?? null,
     };

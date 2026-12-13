@@ -382,6 +382,9 @@ export interface Publication {
   likes_count: number;
   comments_count: number;
   shares_count: number;
+  saves_count?: number;
+  avg_watch_sec?: number | null;
+  reach_count?: number;
   external_post_id: string | null;
   telemetry_status: TelemetryStatus;
   last_scraped_at: string | null;
@@ -594,10 +597,25 @@ export interface BayesianHourScore {
   bayesian_score: number;
 }
 
+export type BakuDayType = "WEEKDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+
+export interface DailyContentTip {
+  id: string;
+  title: string;
+  category: string;
+  hook_idea: string;
+  target_account: string;
+}
+
 export interface RecommendedSlot {
   date_baku: string;
+  day_type?: BakuDayType;
   time_baku: string;
   hour_baku: number;
+  platform_times?: {
+    INSTAGRAM_REELS?: string;
+    TIKTOK?: string;
+  };
   niche: ActiveChannelNiche;
   account_handle: string;
   platforms_remaining: ("INSTAGRAM_REELS" | "TIKTOK")[];
@@ -623,6 +641,7 @@ export interface GrowthRoadmapPayload {
   baku_now_iso: string;
   baku_today: string;
   baku_hour: number;
+  day_type?: BakuDayType;
   days_since_start: number;
   phase: GrowthPhase;
   daily_listing_cap: number;
@@ -645,10 +664,14 @@ export interface GrowthRoadmapPayload {
   channel_cadence: ChannelCadenceItem[];
   today_next_slot: RecommendedSlot | null;
   rolling_7d_slots: RecommendedSlot[];
+  content_tip?: DailyContentTip;
   engagement_health?: {
     ig_er_pct: number;
     tiktok_er_pct: number;
     share_rate_pct: number;
+    save_rate_pct?: number;
+    total_saves?: number;
+    avg_watch_sec?: number | null;
   };
   ab_summary?: {
     winning_hook: string | null;

@@ -10,6 +10,25 @@ function extractIgShortcode(url: string | null | undefined): string | null {
   return m ? m[1] : null;
 }
 
+function isMissingInsightsColumnError(
+  err: { code?: string | null; message?: string | null } | null | undefined
+): boolean {
+  if (!err) return false;
+  const msg = (err.message || "").toLowerCase();
+  const code = (err.code || "").toUpperCase();
+  if (
+    msg.includes("saves_count") ||
+    msg.includes("avg_watch_sec") ||
+    msg.includes("reach_count")
+  ) {
+    return true;
+  }
+  if (code === "PGRST204" || code === "42703") {
+    return msg.includes("column") || msg.includes("schema cache");
+  }
+  return false;
+}
+
 interface IgSyncCred {
   ig_user_id?: string;
   access_token?: string;
@@ -97,21 +116,32 @@ export async function POST(request: Request) {
     );
     if (!matched) continue;
 
-    let viewsCount = 0;
+    let viewsCount: number | null = null;
     let likesCount = Number(matched.like_count || 0);
     let commentsCount = Number(matched.comments_count || 0);
-    let sharesCount = 0;
+    let sharesCount: number | null = null;
+    let savesCount: number | null = null;
+    let reachCount: number | null = null;
+    let avgWatchSec: number | null = null;
 
     try {
-      const insRes = await fetch(
-        `https://graph.facebook.com/v21.0/${encodeURIComponent(
-          matched.id
-        )}/insights?metric=views,likes,comments,shares&access_token=${encodeURIComponent(
-          cred.access_token
-        )}`,
+      const tokenParam = encodeURIComponent(cred.access_token);
+      const mediaIdParam = encodeURIComponent(matched.id);
+      let insRes = await fetch(
+        `https://graph.facebook.com/v21.0/${mediaIdParam}/insights?metric=ig_reels_avg_watch_time,saved,shares,reach,views,likes,comments&access_token=${tokenParam}`,
         { cache: "no-store" }
       );
-      const insJson = await insRes.json().catch(() => ({}));
+      let insJson = await insRes.json().catch(() => ({}));
+
+      // Gracefully fall back if extended Reels metrics fail (e.g. 48h latency or permissions)
+      if (!insRes.ok || !Array.isArray(insJson?.data)) {
+        insRes = await fetch(
+          `https://graph.facebook.com/v21.0/${mediaIdParam}/insights?metric=views,likes,comments,shares&access_token=${tokenParam}`,
+          { cache: "no-store" }
+        );
+        insJson = await insRes.json().catch(() => ({}));
+      }
+
       if (insRes.ok && Array.isArray(insJson?.data)) {
         for (const m of insJson.data as Array<{
           name?: string;
@@ -122,25 +152,54 @@ export async function POST(request: Request) {
           if (m.name === "likes") likesCount = val;
           if (m.name === "comments") commentsCount = val;
           if (m.name === "shares") sharesCount = val;
+          if (m.name === "saved") savesCount = val;
+          if (m.name === "reach") reachCount = val;
+          if (m.name === "ig_reels_avg_watch_time" && val > 0) {
+            avgWatchSec = Number((val / 1000).toFixed(2));
+          }
         }
       }
     } catch {
       // Fall back to media like_count/comments_count if insights fails transiently
     }
 
-    const { error: updErr } = await supabase
+    const updatePayload: Record<string, unknown> = {
+      external_post_id: matched.id,
+      likes_count: likesCount,
+      comments_count: commentsCount,
+      telemetry_status: "ACTIVE",
+      last_scraped_at: new Date().toISOString(),
+    };
+    if (viewsCount !== null) updatePayload.views_count = viewsCount;
+    if (sharesCount !== null) updatePayload.shares_count = sharesCount;
+    if (savesCount !== null) updatePayload.saves_count = savesCount;
+    if (reachCount !== null) updatePayload.reach_count = reachCount;
+    if (avgWatchSec !== null) {
+      updatePayload.avg_watch_sec = avgWatchSec;
+    }
+
+    let { error: updErr } = await supabase
       .from("publications")
-      .update({
-        external_post_id: matched.id,
-        views_count: viewsCount,
-        likes_count: likesCount,
-        comments_count: commentsCount,
-        shares_count: sharesCount,
-        telemetry_status: "ACTIVE",
-        last_scraped_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq("id", pub.id)
       .eq("agency_id", agencyId);
+
+    if (updErr && isMissingInsightsColumnError(updErr)) {
+      const fallbackPayload: Record<string, unknown> = {
+        likes_count: likesCount,
+        comments_count: commentsCount,
+        telemetry_status: "ACTIVE",
+      };
+      if (viewsCount !== null) fallbackPayload.views_count = viewsCount;
+      if (sharesCount !== null) fallbackPayload.shares_count = sharesCount;
+
+      const retryRes = await supabase
+        .from("publications")
+        .update(fallbackPayload)
+        .eq("id", pub.id)
+        .eq("agency_id", agencyId);
+      updErr = retryRes.error;
+    }
 
     if (!updErr) {
       updatedCount += 1;

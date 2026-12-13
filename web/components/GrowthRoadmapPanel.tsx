@@ -19,11 +19,19 @@ import {
 import type {
   ActiveChannelNiche,
   AgencyRole,
+  BakuDayType,
   GrowthPhase,
   GrowthRoadmapPayload,
   RecommendedSlot,
 } from "@/lib/types";
 import { formatCompactNumber } from "@/lib/format";
+
+const DAY_TYPE_LABELS: Record<BakuDayType, string> = {
+  WEEKDAY: "Həftəiçi",
+  FRIDAY: "Cümə",
+  SATURDAY: "Şənbə",
+  SUNDAY: "Bazar",
+};
 
 const PHASE_ORDER: GrowthPhase[] = [
   "WARMUP_14D",
@@ -261,12 +269,19 @@ export function GrowthRoadmapPanel({
         <div className="lg:col-span-7 rounded-2xl border border-gold-500/30 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-gold-500/10 p-5 flex flex-col justify-between gap-4 shadow-lg">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/15 px-3 py-1 text-xs font-semibold text-gold-200">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>
-                  {nextSlot ? "İndi Bunu Paylaş" : "Bugünkü Missiya Tamamlandı"}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/15 px-3 py-1 text-xs font-semibold text-gold-200">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>
+                    {nextSlot ? "İndi Bunu Paylaş" : "Bugünkü Missiya Tamamlandı"}
+                  </span>
                 </span>
-              </span>
+                {roadmap.day_type && (
+                  <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+                    {DAY_TYPE_LABELS[roadmap.day_type]}
+                  </span>
+                )}
+              </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-200">
                 <Flame className="h-3.5 w-3.5 text-amber-400" />
                 <span>
@@ -294,14 +309,18 @@ export function GrowthRoadmapPanel({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  {nextSlot.platforms_remaining.map((ch) => (
-                    <span
-                      key={ch}
-                      className="rounded-lg border border-slate-700 bg-obsidian-950/90 px-2.5 py-1 font-medium text-slate-200"
-                    >
-                      {ch === "INSTAGRAM_REELS" ? "IG Reels" : "TikTok"}
-                    </span>
-                  ))}
+                  {nextSlot.platforms_remaining.map((ch) => {
+                    const pt = nextSlot.platform_times?.[ch];
+                    return (
+                      <span
+                        key={ch}
+                        className="rounded-lg border border-slate-700 bg-obsidian-950/90 px-2.5 py-1 font-medium text-slate-200"
+                      >
+                        {ch === "INSTAGRAM_REELS" ? "IG Reels" : "TikTok"}
+                        {pt ? ` • ${pt}` : ""}
+                      </span>
+                    );
+                  })}
                   <span
                     className={`rounded-lg border px-2.5 py-1 font-medium ${
                       nextSlot.needs_draft
@@ -472,7 +491,37 @@ export function GrowthRoadmapPanel({
                   }}
                 />
               </div>
+              {((roadmap.engagement_health.total_saves ?? 0) > 0 ||
+                (roadmap.engagement_health.avg_watch_sec ?? 0) > 0) && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-slate-300">
+                  {(roadmap.engagement_health.total_saves ?? 0) > 0 && (
+                    <span className="rounded bg-obsidian-900 px-1.5 py-0.5 border border-slate-800">
+                      Saves: {roadmap.engagement_health.total_saves}
+                    </span>
+                  )}
+                  {typeof roadmap.engagement_health.avg_watch_sec === "number" &&
+                    roadmap.engagement_health.avg_watch_sec > 0 && (
+                      <span className="rounded bg-obsidian-900 px-1.5 py-0.5 border border-slate-800">
+                        Orta İzləmə: {roadmap.engagement_health.avg_watch_sec}s
+                      </span>
+                    )}
+                </div>
+              )}
             </div>
+          </div>
+        )}
+
+        {roadmap.content_tip && (
+          <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3.5 flex flex-col gap-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-gold-200">
+                Günün Məlumat Videosu Tövsiyəsi: {roadmap.content_tip.title}
+              </span>
+              <span className="font-mono text-[11px] text-slate-400">
+                {roadmap.content_tip.category} • {roadmap.content_tip.target_account}
+              </span>
+            </div>
+            <p className="text-slate-300">{roadmap.content_tip.hook_idea}</p>
           </div>
         )}
 
@@ -615,9 +664,11 @@ export function GrowthRoadmapPanel({
                         </span>
                       </div>
                       <span className="text-[11px] text-slate-400">
-                        {slot.platforms_remaining
-                          .map((ch) => (ch === "INSTAGRAM_REELS" ? "IG Reels" : "TikTok"))
-                          .join(" + ")}{" "}
+                        {slot.platform_times
+                          ? `TT ${slot.platform_times.TIKTOK || slot.time_baku} / IG ${slot.platform_times.INSTAGRAM_REELS || slot.time_baku}`
+                          : slot.platforms_remaining
+                              .map((ch) => (ch === "INSTAGRAM_REELS" ? "IG Reels" : "TikTok"))
+                              .join(" + ")}{" "}
                         • {slot.needs_draft ? "Draft yoxdur" : `${slot.ready_drafts_count} hazır`}
                       </span>
                     </div>

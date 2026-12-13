@@ -127,19 +127,32 @@ def sync_agency_official_metrics(
             if not matched:
                 continue
 
-            views = 0
+            views: Optional[int] = None
             likes = int(matched.get("like_count") or 0)
             comments = int(matched.get("comments_count") or 0)
-            shares = 0
+            shares: Optional[int] = None
+            saves: Optional[int] = None
+            reach: Optional[int] = None
+            avg_watch_sec: Optional[float] = None
             try:
                 ir = requests.get(
                     f"{GRAPH_API_BASE}/{matched['id']}/insights",
-                    params={"metric": "views,likes,comments,shares", "access_token": tok},
+                    params={
+                        "metric": "ig_reels_avg_watch_time,saved,shares,reach,views,likes,comments",
+                        "access_token": tok,
+                    },
                     timeout=12,
                 )
+                if not ir.ok:
+                    ir = requests.get(
+                        f"{GRAPH_API_BASE}/{matched['id']}/insights",
+                        params={"metric": "views,likes,comments,shares", "access_token": tok},
+                        timeout=12,
+                    )
                 if ir.ok:
                     for item in ir.json().get("data") or []:
-                        val = int(((item.get("values") or [{}])[0]).get("value") or 0)
+                        raw_val = ((item.get("values") or [{}])[0]).get("value") or 0
+                        val = int(raw_val)
                         name = item.get("name")
                         if name == "views":
                             views = val
@@ -149,21 +162,37 @@ def sync_agency_official_metrics(
                             comments = val
                         elif name == "shares":
                             shares = val
+                        elif name == "saved":
+                            saves = val
+                        elif name == "reach":
+                            reach = val
+                        elif name == "ig_reels_avg_watch_time" and float(raw_val) > 0:
+                            avg_watch_sec = round(float(raw_val) / 1000.0, 2)
             except Exception:
                 pass
+
+            patch_payload: Dict[str, Any] = {
+                "external_post_id": matched["id"],
+                "likes_count": likes,
+                "comments_count": comments,
+                "telemetry_status": "ACTIVE",
+                "last_scraped_at": now_iso,
+            }
+            if views is not None:
+                patch_payload["views_count"] = views
+            if shares is not None:
+                patch_payload["shares_count"] = shares
+            if saves is not None:
+                patch_payload["saves_count"] = saves
+            if reach is not None:
+                patch_payload["reach_count"] = reach
+            if avg_watch_sec is not None:
+                patch_payload["avg_watch_sec"] = avg_watch_sec
 
             patch = repo.session.patch(
                 repo._rest_url("publications"),
                 params={"id": f"eq.{pub['id']}", "agency_id": f"eq.{agency_id}"},
-                json={
-                    "external_post_id": matched["id"],
-                    "views_count": views,
-                    "likes_count": likes,
-                    "comments_count": comments,
-                    "shares_count": shares,
-                    "telemetry_status": "ACTIVE",
-                    "last_scraped_at": now_iso,
-                },
+                json=patch_payload,
                 timeout=12,
             )
             if patch.status_code < 300:

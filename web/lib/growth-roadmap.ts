@@ -1,8 +1,10 @@
 import { ACTIVE_CHANNEL_NICHES, CHANNEL_ACCOUNT_HANDLES } from "@/lib/niche-router";
 import type {
   ActiveChannelNiche,
+  BakuDayType,
   BayesianHourScore,
   ChannelCadenceItem,
+  DailyContentTip,
   GrowthPhase,
   GrowthPlanConfig,
   GrowthRoadmapPayload,
@@ -38,6 +40,137 @@ export const BAKU_HOURLY_PRIORS: Record<number, number> = {
   23: 35,
 };
 
+export const BAKU_SCHEDULE_PRIORS: Record<
+  BakuDayType,
+  Record<"INSTAGRAM_REELS" | "TIKTOK", Record<number, number>>
+> = {
+  WEEKDAY: {
+    TIKTOK: {
+      0: 15, 1: 12, 2: 10, 3: 15, 4: 10, 5: 10, 6: 12, 7: 20,
+      8: 42, 9: 50, 10: 45, 11: 50, 12: 72, 13: 76, 14: 52, 15: 48,
+      16: 50, 17: 58, 18: 78, 19: 88, 20: 92, 21: 89, 22: 76, 23: 38,
+    },
+    INSTAGRAM_REELS: {
+      0: 12, 1: 10, 2: 10, 3: 15, 4: 10, 5: 10, 6: 12, 7: 18,
+      8: 35, 9: 45, 10: 48, 11: 52, 12: 68, 13: 72, 14: 50, 15: 45,
+      16: 48, 17: 55, 18: 74, 19: 86, 20: 90, 21: 94, 22: 82, 23: 40,
+    },
+  },
+  FRIDAY: {
+    TIKTOK: {
+      0: 18, 1: 14, 2: 10, 3: 15, 4: 10, 5: 10, 6: 12, 7: 18,
+      8: 38, 9: 48, 10: 50, 11: 55, 12: 68, 13: 72, 14: 60, 15: 55,
+      16: 58, 17: 66, 18: 82, 19: 90, 20: 93, 21: 88, 22: 80, 23: 52,
+    },
+    INSTAGRAM_REELS: {
+      0: 15, 1: 12, 2: 10, 3: 15, 4: 10, 5: 10, 6: 12, 7: 16,
+      8: 32, 9: 42, 10: 48, 11: 54, 12: 66, 13: 70, 14: 56, 15: 50,
+      16: 54, 17: 62, 18: 78, 19: 88, 20: 91, 21: 94, 22: 85, 23: 65,
+    },
+  },
+  SATURDAY: {
+    TIKTOK: {
+      0: 20, 1: 15, 2: 12, 3: 15, 4: 10, 5: 10, 6: 12, 7: 18,
+      8: 30, 9: 52, 10: 72, 11: 82, 12: 84, 13: 78, 14: 68, 15: 60,
+      16: 58, 17: 64, 18: 76, 19: 84, 20: 90, 21: 87, 22: 78, 23: 50,
+    },
+    INSTAGRAM_REELS: {
+      0: 18, 1: 14, 2: 10, 3: 15, 4: 10, 5: 10, 6: 12, 7: 16,
+      8: 25, 9: 42, 10: 58, 11: 70, 12: 80, 13: 85, 14: 78, 15: 66,
+      16: 60, 17: 64, 18: 76, 19: 86, 20: 91, 21: 93, 22: 82, 23: 55,
+    },
+  },
+  SUNDAY: {
+    TIKTOK: {
+      0: 18, 1: 12, 2: 10, 3: 15, 4: 10, 5: 10, 6: 12, 7: 18,
+      8: 36, 9: 78, 10: 92, 11: 86, 12: 68, 13: 62, 14: 58, 15: 55,
+      16: 58, 17: 64, 18: 74, 19: 84, 20: 90, 21: 86, 22: 74, 23: 36,
+    },
+    INSTAGRAM_REELS: {
+      0: 15, 1: 12, 2: 10, 3: 15, 4: 10, 5: 10, 6: 12, 7: 15,
+      8: 25, 9: 42, 10: 56, 11: 64, 12: 84, 13: 90, 14: 85, 15: 68,
+      16: 60, 17: 64, 18: 76, 19: 88, 20: 92, 21: 94, 22: 80, 23: 38,
+    },
+  },
+};
+
+export const PLATFORM_VIEW_MULTIPLIER: Record<"INSTAGRAM_REELS" | "TIKTOK", number> = {
+  INSTAGRAM_REELS: 1.0,
+  TIKTOK: 1.5,
+};
+
+export const DAILY_CONTENT_TIPS: DailyContentTip[] = [
+  {
+    id: "rayon-m2-arbitrage",
+    title: "Rayon & m² Arbitrajı",
+    category: "Bazar Analitikası",
+    hook_idea: "Eyni büdcəyə Nəsimidə 2 otaq yoxsa Xətaidə 3 otaq? Canlı m² fərqini göstər.",
+    target_account: "@bakuestate.official",
+  },
+  {
+    id: "kupca-ipoteka-guide",
+    title: "Alıcı Bələdçisi: Kupça & İpoteka",
+    category: "Hüquqi Maarifləndirmə",
+    hook_idea: "Kupçasız evə niyə bank ipotekası düşmür? Beh verməzdən əvvəl yoxlanacaq 3 sənəd.",
+    target_account: "@bakuestate.official",
+  },
+  {
+    id: "kredit-vs-ipoteka",
+    title: "Daxili Kredit vs Bank İpotekası",
+    category: "Maliyyə Müqayisəsi",
+    hook_idea: "İlkin ödəniş 20% olarsa aylıq nə qədər fərq yaranır? Real rəqəmlərlə 30 saniyədə hesab.",
+    target_account: "@baku.serfeli.evler",
+  },
+  {
+    id: "yeni-vs-kohne-tikili",
+    title: "Yeni Tikili vs Köhnə Tikili: Gizli Xərclər",
+    category: "Alıcı Bələdçisi",
+    hook_idea: "Komendant pulu, lift, istilik və təmir — 5 ildə hansının saxlanma xərci daha ucuzdur?",
+    target_account: "@baku.serfeli.evler",
+  },
+  {
+    id: "premium-yield-baku",
+    title: "Ağ Şəhər & Sea Breeze İcarə Gəliri",
+    category: "İnvestisiya",
+    hook_idea: "Premium seqmentdə illik 7–9% valyuta/AZN kirayə gəliri verən layihələri necə seçməli?",
+    target_account: "@bakuestate.premium",
+  },
+  {
+    id: "notariat-beh-rules",
+    title: "Beh Verərkən Notariatda 3 Qızıl Qayda",
+    category: "Hüquqi Təhlükəsizlik",
+    hook_idea: "Girov, yüklülük və qeydiyyatda olan şəxsləri yoxlamadan pul vermə — 30 saniyədə yoxlama siyahısı.",
+    target_account: "@bakuestate.official",
+  },
+  {
+    id: "baku-price-pulse",
+    title: "Bazar Nəbzi: Bu Həftə Ən Çox Tələb Görən Metro Ətrafı",
+    category: "Bazar İcmalı",
+    hook_idea: "Elmlər, Gənclik və Nərimanovda 150–200 min AZN aralığında alıcıların ən çox axtardığı 2+1 planlar.",
+    target_account: "@bakuestate.official",
+  },
+];
+
+export function getBakuDayType(dateBaku: string): BakuDayType {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateBaku);
+  if (!m) return "WEEKDAY";
+  const dow = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay();
+  if (dow === 0) return "SUNDAY";
+  if (dow === 5) return "FRIDAY";
+  if (dow === 6) return "SATURDAY";
+  return "WEEKDAY";
+}
+
+export function getDailyContentTip(dateBaku: string): DailyContentTip {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateBaku);
+  if (!m) return DAILY_CONTENT_TIPS[0];
+  const dayEpoch = Math.floor(
+    Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000
+  );
+  const idx = ((dayEpoch % DAILY_CONTENT_TIPS.length) + DAILY_CONTENT_TIPS.length) % DAILY_CONTENT_TIPS.length;
+  return DAILY_CONTENT_TIPS[idx];
+}
+
 export const NICHE_COLD_START_MEDIANS: Record<ActiveChannelNiche, number> = {
   LUXURY: 800,
   GENERAL: 2200,
@@ -56,6 +189,7 @@ export interface BakuDateParts {
   minute_baku: number;
   iso_baku: string;
   week_start_baku: string;
+  day_type: BakuDayType;
 }
 
 export function getBakuDateParts(date: Date = new Date()): BakuDateParts {
@@ -95,6 +229,7 @@ export function getBakuDateParts(date: Date = new Date()): BakuDateParts {
     minute_baku: minute,
     iso_baku: `${dateBaku}T${hh}:${mm}:${second}+04:00`,
     week_start_baku: weekStartBaku,
+    day_type: getBakuDayType(dateBaku),
   };
 }
 
@@ -125,9 +260,11 @@ export function resolveDailyListingCap(
   if (typeof overrideCap === "number" && Number.isFinite(overrideCap) && overrideCap >= 1) {
     return Math.min(6, Math.round(overrideCap));
   }
-  if (daysSinceStart <= 7) return 1;
-  if (daysSinceStart <= 14) return 2;
-  return 3;
+  // 3 separate accounts (@baku.serfeli.evler, @bakuestate.official, @bakuestate.premium):
+  // Phase 1 (Days 1-14): 1 video/account/day = 3 listings/day (6 posts/day across 6 channels)
+  // Phase 2+ (Days 15+): 2 videos/account/day = 6 listings/day (12 posts/day)
+  if (daysSinceStart <= 14) return 3;
+  return 6;
 }
 
 export function normalizeGrowthPlanConfig(
@@ -182,6 +319,7 @@ export function normalizeGrowthPlanConfig(
 
 export interface HourlyPerfRow {
   baku_hour: number;
+  day_type?: BakuDayType | string;
   target_niche: string;
   channel: string;
   post_count: number;
@@ -192,9 +330,31 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
+function resolveSchedulePrior(
+  hour: number,
+  options?: { dayType?: BakuDayType; channel?: "INSTAGRAM_REELS" | "TIKTOK" }
+): number {
+  if (options?.dayType && options?.channel) {
+    return BAKU_SCHEDULE_PRIORS[options.dayType][options.channel][hour] ?? 35;
+  }
+  if (options?.dayType) {
+    const ig = BAKU_SCHEDULE_PRIORS[options.dayType].INSTAGRAM_REELS[hour] ?? 35;
+    const tt = BAKU_SCHEDULE_PRIORS[options.dayType].TIKTOK[hour] ?? 35;
+    return Math.round((ig + tt) / 2);
+  }
+  if (options?.channel) {
+    return BAKU_SCHEDULE_PRIORS.WEEKDAY[options.channel][hour] ?? 35;
+  }
+  return BAKU_HOURLY_PRIORS[hour] ?? 35;
+}
+
 export function computeBayesianHourScores(
   rows: HourlyPerfRow[],
-  priorWeight: number = BAYESIAN_PRIOR_WEIGHT
+  priorWeight: number = BAYESIAN_PRIOR_WEIGHT,
+  options?: {
+    dayType?: BakuDayType;
+    channel?: "INSTAGRAM_REELS" | "TIKTOK";
+  }
 ): BayesianHourScore[] {
   const byHour = new Map<
     number,
@@ -202,6 +362,14 @@ export function computeBayesianHourScores(
   >();
 
   for (const r of rows) {
+    if (options?.dayType && r.day_type && String(r.day_type).toUpperCase() !== options.dayType) {
+      continue;
+    }
+    const rowChannel = r.channel === "TIKTOK" ? "TIKTOK" : "INSTAGRAM_REELS";
+    if (options?.channel && r.channel && rowChannel !== options.channel) {
+      continue;
+    }
+
     const h = Number(r.baku_hour);
     const cnt = Number(r.post_count || 0);
     if (!Number.isInteger(h) || h < 0 || h > 23 || cnt <= 0) continue;
@@ -221,7 +389,7 @@ export function computeBayesianHourScores(
 
   const result: BayesianHourScore[] = [];
   for (let h = 0; h < 24; h++) {
-    const prior = BAKU_HOURLY_PRIORS[h] ?? 35;
+    const prior = resolveSchedulePrior(h, options);
     const agg = byHour.get(h);
     const nReal = agg?.count ?? 0;
     const realMean = nReal > 0 ? agg!.weightedNormSum / nReal : 0;
@@ -252,6 +420,9 @@ export interface RoadmapPublicationInput {
   likes_count?: number | null;
   comments_count?: number | null;
   shares_count?: number | null;
+  saves_count?: number | null;
+  avg_watch_sec?: number | null;
+  reach_count?: number | null;
   hook_type?: string | null;
   duration_bucket?: string | null;
 }
@@ -296,6 +467,9 @@ export function computeEngagementHealth(
   let ttInteractions = 0;
   let totalViews = 0;
   let totalShares = 0;
+  let totalSaves = 0;
+  let watchSum = 0;
+  let watchCount = 0;
 
   for (const p of publications) {
     if (p.status !== "PUBLISHED") continue;
@@ -303,10 +477,17 @@ export function computeEngagementHealth(
     const likes = Math.max(0, Number(p.likes_count || 0));
     const comments = Math.max(0, Number(p.comments_count || 0));
     const shares = Math.max(0, Number(p.shares_count || 0));
+    const saves = Math.max(0, Number(p.saves_count || 0));
     const interactions = likes + comments + shares;
 
     totalViews += views;
     totalShares += shares;
+    totalSaves += saves;
+    if (typeof p.avg_watch_sec === "number" && Number.isFinite(p.avg_watch_sec) && p.avg_watch_sec > 0) {
+      watchSum += p.avg_watch_sec;
+      watchCount += 1;
+    }
+
     if (p.channel === "TIKTOK") {
       ttViews += views;
       ttInteractions += interactions;
@@ -320,6 +501,9 @@ export function computeEngagementHealth(
     ig_er_pct: igViews > 0 ? Number(((igInteractions / igViews) * 100).toFixed(2)) : 0,
     tiktok_er_pct: ttViews > 0 ? Number(((ttInteractions / ttViews) * 100).toFixed(2)) : 0,
     share_rate_pct: totalViews > 0 ? Number(((totalShares / totalViews) * 100).toFixed(2)) : 0,
+    save_rate_pct: igViews > 0 ? Number(((totalSaves / igViews) * 100).toFixed(2)) : 0,
+    total_saves: totalSaves,
+    avg_watch_sec: watchCount > 0 ? Number((watchSum / watchCount).toFixed(1)) : null,
   };
 }
 
@@ -332,7 +516,7 @@ function summarizeAbDimension(
 } {
   const groups = new Map<
     string,
-    { count: number; views: number; interactions: number; weightedScore: number }
+    { count: number; views: number; interactions: number; normalizedScoreSum: number }
   >();
 
   for (const p of publications) {
@@ -343,15 +527,27 @@ function summarizeAbDimension(
     const likes = Math.max(0, Number(p.likes_count || 0));
     const comments = Math.max(0, Number(p.comments_count || 0));
     const shares = Math.max(0, Number(p.shares_count || 0));
+    const saves = Math.max(0, Number(p.saves_count || 0));
     const interactions = likes + comments + shares;
-    const weighted = views + shares * 30 + comments * 15 + likes * 5;
 
-    const prev = groups.get(rawKey) || { count: 0, views: 0, interactions: 0, weightedScore: 0 };
+    const niche = normalizeActiveNiche(p.channel_niche);
+    const ch: "INSTAGRAM_REELS" | "TIKTOK" = p.channel === "TIKTOK" ? "TIKTOK" : "INSTAGRAM_REELS";
+    const expectedBaseline =
+      (NICHE_COLD_START_MEDIANS[niche] || 2200) * (PLATFORM_VIEW_MULTIPLIER[ch] || 1.0);
+    const weighted = views + saves * 40 + shares * 30 + comments * 15 + likes * 5;
+    const normalizedScore = (weighted / expectedBaseline) * 100;
+
+    const prev = groups.get(rawKey) || {
+      count: 0,
+      views: 0,
+      interactions: 0,
+      normalizedScoreSum: 0,
+    };
     groups.set(rawKey, {
       count: prev.count + 1,
       views: prev.views + views,
       interactions: prev.interactions + interactions,
-      weightedScore: prev.weightedScore + weighted,
+      normalizedScoreSum: prev.normalizedScoreSum + normalizedScore,
     });
   }
 
@@ -361,9 +557,9 @@ function summarizeAbDimension(
       count: g.count,
       avg_views: g.count > 0 ? Math.round(g.views / g.count) : 0,
       er_pct: g.views > 0 ? Number(((g.interactions / g.views) * 100).toFixed(2)) : 0,
-      _avgWeighted: g.count > 0 ? g.weightedScore / g.count : 0,
+      _avgNorm: g.count > 0 ? g.normalizedScoreSum / g.count : 0,
     }))
-    .sort((a, b) => b._avgWeighted - a._avgWeighted || b.avg_views - a.avg_views);
+    .sort((a, b) => b._avgNorm - a._avgNorm || b.avg_views - a.avg_views);
 
   const winner = breakdown.length >= 2 || (breakdown.length === 1 && breakdown[0].count >= 2)
     ? breakdown[0].key
@@ -404,24 +600,37 @@ export function computeSocialDiagnostics(params: {
   const diagnostics: NonNullable<GrowthRoadmapPayload["diagnostics"]> = [];
 
   let totalViews = 0;
+  let totalNormRatio = 0;
   let igCount = 0;
   let igViews = 0;
+  let igNormSum = 0;
   let ttCount = 0;
   let ttViews = 0;
+  let ttNormSum = 0;
 
   for (const p of publishedRows) {
     const v = Math.max(0, Number(p.views_count || 0));
+    const niche = normalizeActiveNiche(p.channel_niche);
+    const ch: "INSTAGRAM_REELS" | "TIKTOK" = p.channel === "TIKTOK" ? "TIKTOK" : "INSTAGRAM_REELS";
+    const baseline =
+      (NICHE_COLD_START_MEDIANS[niche] || 2200) * (PLATFORM_VIEW_MULTIPLIER[ch] || 1.0);
+    const normRatio = v / baseline;
+
     totalViews += v;
-    if (p.channel === "TIKTOK") {
+    totalNormRatio += normRatio;
+    if (ch === "TIKTOK") {
       ttCount += 1;
       ttViews += v;
+      ttNormSum += normRatio;
     } else {
       igCount += 1;
       igViews += v;
+      igNormSum += normRatio;
     }
   }
 
   const avgViews = publishedRows.length > 0 ? totalViews / publishedRows.length : 0;
+  const avgNormRatio = publishedRows.length > 0 ? totalNormRatio / publishedRows.length : 0;
 
   if (publishedRows.length < 5) {
     diagnostics.push({
@@ -434,12 +643,12 @@ export function computeSocialDiagnostics(params: {
     });
   }
 
-  if (publishedRows.length >= 3 && avgViews < 250) {
+  if (publishedRows.length >= 3 && avgNormRatio < 0.15) {
     diagnostics.push({
       id: "low-hook-views",
       severity: "action",
       title: "İlk 2 Saniyə Zəifdir (Aşağı Baxış)",
-      evidence: `Orta baxış ${Math.round(avgViews)} (hədəf ≥ 250).`,
+      evidence: `Orta baxış ${Math.round(avgViews)} (niş medianının ${Math.round(avgNormRatio * 100)}%-i, hədəf ≥ 15%).`,
       action:
         "İlk 2 saniyədə qiymət + ərazi şokunu ('220,000 AZN — Elmlərdə...') vizual kadrla birləşdirin və videonu 25-35s-ə sıxın.",
     });
@@ -457,19 +666,21 @@ export function computeSocialDiagnostics(params: {
   }
 
   if (igCount >= 1 && ttCount >= 1) {
+    const igNormAvg = igNormSum / igCount;
+    const ttNormAvg = ttNormSum / ttCount;
     const igAvg = igViews / igCount;
     const ttAvg = ttViews / ttCount;
-    const minAvg = Math.max(1, Math.min(igAvg, ttAvg));
-    const maxAvg = Math.max(igAvg, ttAvg);
-    if (maxAvg >= 2 * minAvg) {
-      const igLeads = igAvg > ttAvg;
+    const minNorm = Math.max(0.01, Math.min(igNormAvg, ttNormAvg));
+    const maxNorm = Math.max(igNormAvg, ttNormAvg);
+    if (maxNorm >= 2 * minNorm) {
+      const igLeads = igNormAvg > ttNormAvg;
       diagnostics.push({
         id: "platform-gap",
         severity: "warn",
         title: igLeads
-          ? "Instagram TikTok-dan 2x+ Güclüdür"
-          : "TikTok Instagram-dan 2x+ Güclüdür",
-        evidence: `IG ort: ${Math.round(igAvg)} vs TikTok ort: ${Math.round(ttAvg)} baxış.`,
+          ? "Instagram Niş Medianına Görə 2x+ Güclüdür"
+          : "TikTok Niş Medianına Görə 2x+ Güclüdür",
+        evidence: `IG ort: ${Math.round(igAvg)} (${Math.round(igNormAvg * 100)}% median) vs TikTok ort: ${Math.round(ttAvg)} (${Math.round(ttNormAvg * 100)}% median).`,
         action: igLeads
           ? "IG Reels formatını əsas saxlayın, TikTok üçün ilk 1.5 saniyəni daha dinamik montaj edin."
           : "TikTok-da daha aqressiv A/B sınağı aparın, IG üçün isə saxlanma (Save) dəyəri olan məlumatları önə çıxarın.",
@@ -506,19 +717,27 @@ export function buildHourlyPerfFromPublications(
 ): HourlyPerfRow[] {
   const buckets = new Map<
     string,
-    { hour: number; niche: ActiveChannelNiche; channel: string; count: number; viewsSum: number }
+    {
+      hour: number;
+      dayType: BakuDayType;
+      niche: ActiveChannelNiche;
+      channel: string;
+      count: number;
+      viewsSum: number;
+    }
   >();
 
   for (const p of publications) {
     if (p.status !== "PUBLISHED" || !p.published_at) continue;
     const dt = new Date(p.published_at);
     if (Number.isNaN(dt.getTime())) continue;
-    const { hour_baku } = getBakuDateParts(dt);
+    const { hour_baku, day_type } = getBakuDateParts(dt);
     const niche = normalizeActiveNiche(p.channel_niche);
     const channel = p.channel === "TIKTOK" ? "TIKTOK" : "INSTAGRAM_REELS";
-    const key = `${hour_baku}|${niche}|${channel}`;
+    const key = `${hour_baku}|${day_type}|${niche}|${channel}`;
     const prev = buckets.get(key) || {
       hour: hour_baku,
+      dayType: day_type,
       niche,
       channel,
       count: 0,
@@ -533,11 +752,81 @@ export function buildHourlyPerfFromPublications(
 
   return Array.from(buckets.values()).map((b) => ({
     baku_hour: b.hour,
+    day_type: b.dayType,
     target_niche: b.niche,
     channel: b.channel,
     post_count: b.count,
     avg_views: b.count > 0 ? b.viewsSum / b.count : 0,
   }));
+}
+
+function formatMinutesAsHHMM(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(23 * 60 + 59, Math.round(totalMinutes)));
+  const hh = Math.floor(clamped / 60);
+  const mm = clamped % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+function pickStaggeredPlatformTimes(params: {
+  dayType: BakuDayType;
+  slotIndex: number;
+  isToday: boolean;
+  bakuNowHour: number;
+  igTopHours: number[];
+  ttTopHours: number[];
+  remainingPlatforms: ("INSTAGRAM_REELS" | "TIKTOK")[];
+}): {
+  igTime: string;
+  ttTime: string;
+  primaryTime: string;
+  primaryHour: number;
+} {
+  const { dayType, slotIndex, isToday, bakuNowHour, igTopHours, ttTopHours, remainingPlatforms } =
+    params;
+
+  const ttCandidates = isToday ? ttTopHours.filter((h) => h >= bakuNowHour) : ttTopHours;
+  const igCandidates = isToday ? igTopHours.filter((h) => h >= bakuNowHour) : igTopHours;
+  const ttPool = ttCandidates.length > 0 ? ttCandidates : ttTopHours;
+  const igPool = igCandidates.length > 0 ? igCandidates : igTopHours;
+
+  const ttHour = ttPool[slotIndex % ttPool.length] ?? 20;
+  const igHour = igPool[slotIndex % igPool.length] ?? 21;
+
+  const slotMinuteOffset = (slotIndex % 2) * 15;
+  const ttBaseMin =
+    ttHour * 60 + (dayType === "SUNDAY" && ttHour === 9 ? 30 : slotMinuteOffset);
+  let igBaseMin =
+    igHour * 60 + (dayType === "SUNDAY" && igHour === 12 ? 30 : slotMinuteOffset);
+
+  // Enforce at least 45 minutes stagger between TikTok and Instagram Reels
+  if (Math.abs(igBaseMin - ttBaseMin) < 45) {
+    const shiftedUp = ttBaseMin + 60;
+    const shiftedDown = ttBaseMin - 60;
+    if (shiftedUp <= 23 * 60 + 30) {
+      igBaseMin = shiftedUp;
+    } else if (shiftedDown >= 8 * 60) {
+      igBaseMin = shiftedDown;
+    } else {
+      igBaseMin = ttBaseMin + 45;
+    }
+  }
+
+  const igTime = formatMinutesAsHHMM(igBaseMin);
+  const ttTime = formatMinutesAsHHMM(ttBaseMin);
+
+  let primaryMin: number;
+  if (remainingPlatforms.length === 1) {
+    primaryMin = remainingPlatforms[0] === "TIKTOK" ? ttBaseMin : igBaseMin;
+  } else {
+    primaryMin = Math.min(ttBaseMin, igBaseMin);
+  }
+
+  return {
+    igTime,
+    ttTime,
+    primaryTime: formatMinutesAsHHMM(primaryMin),
+    primaryHour: Math.floor(primaryMin / 60),
+  };
 }
 
 export function buildGrowthRoadmapPayload(params: {
@@ -569,7 +858,24 @@ export function buildGrowthRoadmapPayload(params: {
   const dailyCap = resolveDailyListingCap(daysSinceStart, config.daily_listing_cap_override);
 
   const hourlyRows = params.hourlyRows ?? buildHourlyPerfFromPublications(publishedRows);
-  const hourlyScores = computeBayesianHourScores(hourlyRows);
+  const hourlyScores = computeBayesianHourScores(hourlyRows, BAYESIAN_PRIOR_WEIGHT, {
+    dayType: bakuNow.day_type,
+  });
+
+  // Precompute top hours per (dayType, channel) for staggered 7-day planning
+  const topHoursByDayAndPlatform = new Map<string, number[]>();
+  for (const dt of ["WEEKDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const) {
+    for (const ch of ["INSTAGRAM_REELS", "TIKTOK"] as const) {
+      const scores = computeBayesianHourScores(hourlyRows, BAYESIAN_PRIOR_WEIGHT, {
+        dayType: dt,
+        channel: ch,
+      });
+      const sorted = [...scores]
+        .sort((a, b) => b.bayesian_score - a.bayesian_score || b.hour_baku - a.hour_baku)
+        .map((h) => h.hour_baku);
+      topHoursByDayAndPlatform.set(`${dt}|${ch}`, sorted);
+    }
+  }
 
   const todayListingsSet = new Set<string>();
   const weekListingsSet = new Set<string>();
@@ -693,6 +999,7 @@ export function buildGrowthRoadmapPayload(params: {
 
   for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
     const dateBaku = addDaysToBakuDate(bakuNow.date_baku, dayOffset);
+    const dayType = getBakuDayType(dateBaku);
     const isToday = dayOffset === 0;
     const slotsForDay = isToday ? remainingTodayListings : dailyCap;
 
@@ -700,10 +1007,8 @@ export function buildGrowthRoadmapPayload(params: {
       continue;
     }
 
-    const candidateHours = isToday
-      ? topGlobalHours.filter((h) => h >= bakuNow.hour_baku)
-      : topGlobalHours;
-    const hoursPool = candidateHours.length > 0 ? candidateHours : topGlobalHours;
+    const igTopHours = topHoursByDayAndPlatform.get(`${dayType}|INSTAGRAM_REELS`) || topGlobalHours;
+    const ttTopHours = topHoursByDayAndPlatform.get(`${dayType}|TIKTOK`) || topGlobalHours;
 
     for (let s = 0; s < slotsForDay; s++) {
       const chosenNiche = [...ACTIVE_CHANNEL_NICHES].sort((a, b) => {
@@ -715,7 +1020,6 @@ export function buildGrowthRoadmapPayload(params: {
       })[0];
 
       simWeekCounts[chosenNiche] += 2; // 2 platforms per listing
-      const hour = hoursPool[s % hoursPool.length] ?? 19;
       const draftsCount = params.readyDraftsByNiche[chosenNiche] || 0;
       const completedToday = isToday
         ? Array.from(completedPlatformsTodayByNiche[chosenNiche])
@@ -724,10 +1028,25 @@ export function buildGrowthRoadmapPayload(params: {
         (ch) => !completedToday.includes(ch)
       );
 
+      const staggered = pickStaggeredPlatformTimes({
+        dayType,
+        slotIndex: s,
+        isToday,
+        bakuNowHour: bakuNow.hour_baku,
+        igTopHours,
+        ttTopHours,
+        remainingPlatforms,
+      });
+
       rolling7dSlots.push({
         date_baku: dateBaku,
-        time_baku: `${String(hour).padStart(2, "0")}:00`,
-        hour_baku: hour,
+        day_type: dayType,
+        time_baku: staggered.primaryTime,
+        hour_baku: staggered.primaryHour,
+        platform_times: {
+          INSTAGRAM_REELS: staggered.igTime,
+          TIKTOK: staggered.ttTime,
+        },
         niche: chosenNiche,
         account_handle: handles[chosenNiche],
         platforms_remaining: remainingPlatforms,
@@ -737,8 +1056,8 @@ export function buildGrowthRoadmapPayload(params: {
         is_today: isToday,
         reason:
           publishedRows.length < 10
-            ? `Bakı pik saatı (${String(hour).padStart(2, "0")}:00) • Həftəlik balans`
-            : `Bayesian lider saat (${String(hour).padStart(2, "0")}:00) • Real performans`,
+            ? `${dayType} Bakı pik saatı (TT ${staggered.ttTime} / IG ${staggered.igTime}) • Həftəlik balans`
+            : `${dayType} Bayesian lider saat (TT ${staggered.ttTime} / IG ${staggered.igTime})`,
       });
     }
   }
@@ -753,11 +1072,13 @@ export function buildGrowthRoadmapPayload(params: {
     weeklyTarget: config.weekly_video_target,
     daysSinceStart,
   });
+  const contentTip = getDailyContentTip(bakuNow.date_baku);
 
   return {
     baku_now_iso: bakuNow.iso_baku,
     baku_today: bakuNow.date_baku,
     baku_hour: bakuNow.hour_baku,
+    day_type: bakuNow.day_type,
     days_since_start: daysSinceStart,
     phase,
     daily_listing_cap: dailyCap,
@@ -780,6 +1101,7 @@ export function buildGrowthRoadmapPayload(params: {
     channel_cadence: channelCadence,
     today_next_slot: todayNextSlot,
     rolling_7d_slots: rolling7dSlots,
+    content_tip: contentTip,
     engagement_health: engagementHealth,
     ab_summary: abSummary,
     diagnostics,
@@ -794,11 +1116,11 @@ export function formatGrowthContextForAdvisor(payload: GrowthRoadmapPayload): st
     .join(", ");
 
   const nextCue = payload.today_next_slot
-    ? `${payload.today_next_slot.time_baku} ${payload.today_next_slot.account_handle} (${payload.today_next_slot.platforms_remaining.join("+")})`
+    ? `${payload.today_next_slot.time_baku} ${payload.today_next_slot.account_handle} (TT=${payload.today_next_slot.platform_times?.TIKTOK || payload.today_next_slot.time_baku}, IG=${payload.today_next_slot.platform_times?.INSTAGRAM_REELS || payload.today_next_slot.time_baku}; ${payload.today_next_slot.platforms_remaining.join("+")})`
     : "Bu gün üçün limit tamamlanıb";
 
   const eh = payload.engagement_health
-    ? `IG_ER=${payload.engagement_health.ig_er_pct}% TT_ER=${payload.engagement_health.tiktok_er_pct}% ShareRate=${payload.engagement_health.share_rate_pct}%.`
+    ? `IG_ER=${payload.engagement_health.ig_er_pct}% TT_ER=${payload.engagement_health.tiktok_er_pct}% ShareRate=${payload.engagement_health.share_rate_pct}%${payload.engagement_health.total_saves ? ` Saves=${payload.engagement_health.total_saves}` : ""}${payload.engagement_health.avg_watch_sec ? ` AvgWatch=${payload.engagement_health.avg_watch_sec}s` : ""}.`
     : "";
   const ab = payload.ab_summary
     ? `WinningHook=${payload.ab_summary.winning_hook || "none"} WinningDuration=${payload.ab_summary.winning_duration || "none"}.`
@@ -809,15 +1131,19 @@ export function formatGrowthContextForAdvisor(payload: GrowthRoadmapPayload): st
         .map((d) => `${d.title} -> ${d.action}`)
         .join(" | ")}].`
     : "";
+  const tip = payload.content_tip
+    ? `DailyContentTip="${payload.content_tip.title}" (${payload.content_tip.target_account}).`
+    : "";
 
   return [
-    `GROWTH_ROADMAP (Baku ${payload.baku_today} ${String(payload.baku_hour).padStart(2, "0")}:00):`,
+    `GROWTH_ROADMAP (Baku ${payload.baku_today} ${String(payload.baku_hour).padStart(2, "0")}:00 ${payload.day_type || ""}):`,
     `Phase=${payload.phase} (Day ${payload.days_since_start}), DailyCap=${payload.daily_listing_cap}, RemainingToday=${payload.remaining_today_listings}.`,
     `30d=${payload.milestones.videos_30d} posts / ${payload.milestones.views_30d} views (target ${payload.milestones.monthly_view_target}) / ${payload.milestones.leads_30d} leads.`,
     `TopBayesianBakuHours=${top3Hours}. NextSlot=${nextCue}.`,
     eh,
     ab,
     diag,
+    tip,
   ]
     .filter(Boolean)
     .join(" ");
