@@ -607,9 +607,20 @@ export interface DailyContentTip {
   target_account: string;
 }
 
+export interface ReadyDraftPreview {
+  listing_id: string;
+  bina_id: string;
+  title: string;
+  price_azn: number | null;
+  district: string | null;
+  thumbnail_url: string | null;
+}
+
 export interface RecommendedSlot {
   date_baku: string;
   day_type?: BakuDayType;
+  window_label?: string;
+  is_past_window?: boolean;
   time_baku: string;
   hour_baku: number;
   platform_times?: {
@@ -622,6 +633,7 @@ export interface RecommendedSlot {
   platforms_completed: ("INSTAGRAM_REELS" | "TIKTOK")[];
   ready_drafts_count: number;
   needs_draft: boolean;
+  suggested_draft?: ReadyDraftPreview | null;
   is_today: boolean;
   reason: string;
 }

@@ -12,6 +12,7 @@ import type {
   ActiveChannelNiche,
   GrowthRoadmapPayload,
   IgAccountInsightsSummary,
+  ReadyDraftPreview,
   TikTokAccountInsightsSummary,
 } from "@/lib/types";
 
@@ -38,7 +39,9 @@ export async function loadAgencyGrowthRoadmap(
       .eq("status", "PUBLISHED"),
     supabase
       .from("listings")
-      .select("id, canonical_niche, editorial_status, render_versions!inner(render_status)")
+      .select(
+        "id, bina_id, title, price_azn_normalized, district, photo_urls, canonical_niche, editorial_status, render_versions!inner(render_status)"
+      )
       .eq("agency_id", agencyId)
       .eq("render_versions.render_status", "COMPLETED")
       .not("editorial_status", "in", '("PUBLISHED","ARCHIVED")'),
@@ -107,12 +110,33 @@ export async function loadAgencyGrowthRoadmap(
     GENERAL: 0,
     LUXURY: 0,
   };
+  const readyDraftItemsByNiche: Partial<Record<ActiveChannelNiche, ReadyDraftPreview>> = {};
   const seenDraftIds = new Set<string>();
-  for (const row of (draftsRes.data || []) as Array<{ id: string; canonical_niche?: string | null }>) {
+  for (const row of (draftsRes.data || []) as Array<{
+    id: string;
+    bina_id?: string | null;
+    title?: string | null;
+    price_azn_normalized?: number | null;
+    district?: string | null;
+    photo_urls?: unknown;
+    canonical_niche?: string | null;
+  }>) {
     if (!row?.id || seenDraftIds.has(row.id)) continue;
     seenDraftIds.add(row.id);
     const niche = normalizeActiveNiche(row.canonical_niche);
     readyDraftsByNiche[niche] += 1;
+    if (!readyDraftItemsByNiche[niche] && row.bina_id) {
+      const photos = Array.isArray(row.photo_urls) ? row.photo_urls : [];
+      const firstPhoto = typeof photos[0] === "string" ? photos[0] : null;
+      readyDraftItemsByNiche[niche] = {
+        listing_id: row.id,
+        bina_id: row.bina_id,
+        title: row.title?.trim() || `Elan #${row.bina_id}`,
+        price_azn: typeof row.price_azn_normalized === "number" ? row.price_azn_normalized : null,
+        district: row.district ?? null,
+        thumbnail_url: firstPhoto,
+      };
+    }
   }
 
   let hourlyRows: HourlyPerfRow[];
@@ -135,6 +159,7 @@ export async function loadAgencyGrowthRoadmap(
     publications,
     hourlyRows,
     readyDraftsByNiche,
+    readyDraftItemsByNiche,
     leads30d: leadsRes.count || 0,
     channelHandles,
     igAccountInsights:

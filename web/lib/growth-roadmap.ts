@@ -8,6 +8,7 @@ import type {
   GrowthPhase,
   GrowthPlanConfig,
   GrowthRoadmapPayload,
+  ReadyDraftPreview,
   RecommendedSlot,
 } from "@/lib/types";
 
@@ -816,50 +817,64 @@ function formatMinutesAsHHMM(totalMinutes: number): string {
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
+interface DayWindowDef {
+  label: string;
+  ttMin: number;
+  igMin: number;
+  endHour: number;
+}
+
+const DAY_WINDOWS: Record<BakuDayType, [DayWindowDef, DayWindowDef, DayWindowDef]> = {
+  SUNDAY: [
+    { label: "Səhər • 10:30–12:00", ttMin: 10 * 60 + 30, igMin: 11 * 60 + 30, endHour: 12 },
+    { label: "Günorta • 13:30–15:00", ttMin: 13 * 60 + 30, igMin: 14 * 60 + 30, endHour: 15 },
+    { label: "Axşam • 20:00–21:30", ttMin: 20 * 60, igMin: 21 * 60, endHour: 22 },
+  ],
+  SATURDAY: [
+    { label: "Səhər • 11:00–12:30", ttMin: 11 * 60, igMin: 12 * 60, endHour: 13 },
+    { label: "Günorta • 14:00–15:30", ttMin: 14 * 60, igMin: 15 * 60, endHour: 16 },
+    { label: "Axşam • 20:00–21:30", ttMin: 20 * 60, igMin: 21 * 60, endHour: 22 },
+  ],
+  FRIDAY: [
+    { label: "Günorta • 13:00–14:30", ttMin: 13 * 60, igMin: 14 * 60, endHour: 15 },
+    { label: "İşdən sonra • 18:30–20:00", ttMin: 18 * 60 + 30, igMin: 19 * 60 + 30, endHour: 20 },
+    { label: "Axşam pik • 20:30–22:00", ttMin: 20 * 60 + 30, igMin: 21 * 60 + 30, endHour: 22 },
+  ],
+  WEEKDAY: [
+    { label: "Nahar • 12:45–14:15", ttMin: 12 * 60 + 45, igMin: 13 * 60 + 45, endHour: 14 },
+    { label: "İşdən sonra • 18:30–20:00", ttMin: 18 * 60 + 30, igMin: 19 * 60 + 30, endHour: 20 },
+    { label: "Axşam pik • 20:30–22:00", ttMin: 20 * 60 + 30, igMin: 21 * 60 + 30, endHour: 22 },
+  ],
+};
+
+const NICHE_WINDOW_INDEX: Record<ActiveChannelNiche, 0 | 1 | 2> = {
+  AFFORDABLE: 0,
+  GENERAL: 1,
+  LUXURY: 2,
+};
+
 function pickStaggeredPlatformTimes(params: {
   dayType: BakuDayType;
+  niche: ActiveChannelNiche;
   slotIndex: number;
   isToday: boolean;
   bakuNowHour: number;
-  igTopHours: number[];
-  ttTopHours: number[];
   remainingPlatforms: ("INSTAGRAM_REELS" | "TIKTOK")[];
 }): {
   igTime: string;
   ttTime: string;
   primaryTime: string;
   primaryHour: number;
+  windowLabel: string;
+  isPastWindow: boolean;
 } {
-  const { dayType, slotIndex, isToday, bakuNowHour, igTopHours, ttTopHours, remainingPlatforms } =
-    params;
+  const { dayType, niche, slotIndex, isToday, bakuNowHour, remainingPlatforms } = params;
+  const windows = DAY_WINDOWS[dayType] || DAY_WINDOWS.WEEKDAY;
+  const winIdx = slotIndex < 3 ? NICHE_WINDOW_INDEX[niche] : ((slotIndex % 3) as 0 | 1 | 2);
+  const win = windows[winIdx];
 
-  const ttCandidates = isToday ? ttTopHours.filter((h) => h > bakuNowHour) : ttTopHours;
-  const igCandidates = isToday ? igTopHours.filter((h) => h > bakuNowHour) : igTopHours;
-  const ttPool = ttCandidates.length > 0 ? ttCandidates : ttTopHours;
-  const igPool = igCandidates.length > 0 ? igCandidates : igTopHours;
-
-  const ttHour = ttPool[slotIndex % ttPool.length] ?? 20;
-  const igHour = igPool[slotIndex % igPool.length] ?? 21;
-
-  const slotMinuteOffset = (slotIndex % 2) * 15;
-  const ttBaseMin =
-    ttHour * 60 + (dayType === "SUNDAY" && ttHour === 9 ? 30 : slotMinuteOffset);
-  let igBaseMin =
-    igHour * 60 + (dayType === "SUNDAY" && igHour === 12 ? 30 : slotMinuteOffset);
-
-  // Enforce at least 45 minutes stagger between TikTok and Instagram Reels
-  if (Math.abs(igBaseMin - ttBaseMin) < 45) {
-    const shiftedUp = ttBaseMin + 60;
-    const shiftedDown = ttBaseMin - 60;
-    if (shiftedUp <= 23 * 60 + 30) {
-      igBaseMin = shiftedUp;
-    } else if (shiftedDown >= 8 * 60) {
-      igBaseMin = shiftedDown;
-    } else {
-      igBaseMin = ttBaseMin + 45;
-    }
-  }
-
+  const ttBaseMin = win.ttMin;
+  const igBaseMin = win.igMin;
   const igTime = formatMinutesAsHHMM(igBaseMin);
   const ttTime = formatMinutesAsHHMM(ttBaseMin);
 
@@ -875,6 +890,8 @@ function pickStaggeredPlatformTimes(params: {
     ttTime,
     primaryTime: formatMinutesAsHHMM(primaryMin),
     primaryHour: Math.floor(primaryMin / 60),
+    windowLabel: win.label,
+    isPastWindow: isToday && bakuNowHour > win.endHour,
   };
 }
 
@@ -884,6 +901,7 @@ export function buildGrowthRoadmapPayload(params: {
   publications: RoadmapPublicationInput[];
   hourlyRows?: HourlyPerfRow[];
   readyDraftsByNiche: Record<ActiveChannelNiche, number>;
+  readyDraftItemsByNiche?: Partial<Record<ActiveChannelNiche, ReadyDraftPreview | null>>;
   leads30d: number;
   channelHandles?: Partial<Record<ActiveChannelNiche, string>>;
   igAccountInsights?: GrowthRoadmapPayload["ig_account_insights"];
@@ -912,21 +930,6 @@ export function buildGrowthRoadmapPayload(params: {
   const hourlyScores = computeBayesianHourScores(hourlyRows, BAYESIAN_PRIOR_WEIGHT, {
     dayType: bakuNow.day_type,
   });
-
-  // Precompute top hours per (dayType, channel) for staggered 7-day planning
-  const topHoursByDayAndPlatform = new Map<string, number[]>();
-  for (const dt of ["WEEKDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const) {
-    for (const ch of ["INSTAGRAM_REELS", "TIKTOK"] as const) {
-      const scores = computeBayesianHourScores(hourlyRows, BAYESIAN_PRIOR_WEIGHT, {
-        dayType: dt,
-        channel: ch,
-      });
-      const sorted = [...scores]
-        .sort((a, b) => b.bayesian_score - a.bayesian_score || b.hour_baku - a.hour_baku)
-        .map((h) => h.hour_baku);
-      topHoursByDayAndPlatform.set(`${dt}|${ch}`, sorted);
-    }
-  }
 
   const todayListingsSet = new Set<string>();
   const weekListingsSet = new Set<string>();
@@ -1058,11 +1061,24 @@ export function buildGrowthRoadmapPayload(params: {
       continue;
     }
 
-    const igTopHours = topHoursByDayAndPlatform.get(`${dayType}|INSTAGRAM_REELS`) || topGlobalHours;
-    const ttTopHours = topHoursByDayAndPlatform.get(`${dayType}|TIKTOK`) || topGlobalHours;
+    const daySlots: RecommendedSlot[] = [];
+    const usedNichesForDay = new Set<ActiveChannelNiche>();
+    if (isToday && dailyCap <= 3) {
+      for (const n of ACTIVE_CHANNEL_NICHES) {
+        if (completedPlatformsTodayByNiche[n].size >= 2) {
+          usedNichesForDay.add(n);
+        }
+      }
+    }
 
     for (let s = 0; s < slotsForDay; s++) {
-      const chosenNiche = [...ACTIVE_CHANNEL_NICHES].sort((a, b) => {
+      const candidatePool =
+        dailyCap <= 3
+          ? ACTIVE_CHANNEL_NICHES.filter((n) => !usedNichesForDay.has(n))
+          : [...ACTIVE_CHANNEL_NICHES];
+      const pool = candidatePool.length > 0 ? candidatePool : [...ACTIVE_CHANNEL_NICHES];
+
+      const chosenNiche = pool.sort((a, b) => {
         const aHasDraft = (params.readyDraftsByNiche[a] || 0) > 0 ? 0 : 1;
         const bHasDraft = (params.readyDraftsByNiche[b] || 0) > 0 ? 0 : 1;
         if (aHasDraft !== bHasDraft) return aHasDraft - bHasDraft;
@@ -1070,6 +1086,7 @@ export function buildGrowthRoadmapPayload(params: {
         return NICHE_TIE_ORDER[a] - NICHE_TIE_ORDER[b];
       })[0];
 
+      usedNichesForDay.add(chosenNiche);
       simWeekCounts[chosenNiche] += 2; // 2 platforms per listing
       const draftsCount = params.readyDraftsByNiche[chosenNiche] || 0;
       const completedToday = isToday
@@ -1081,17 +1098,20 @@ export function buildGrowthRoadmapPayload(params: {
 
       const staggered = pickStaggeredPlatformTimes({
         dayType,
+        niche: chosenNiche,
         slotIndex: s,
         isToday,
         bakuNowHour: bakuNow.hour_baku,
-        igTopHours,
-        ttTopHours,
         remainingPlatforms,
       });
 
-      rolling7dSlots.push({
+      const suggestedDraft = params.readyDraftItemsByNiche?.[chosenNiche] ?? null;
+
+      daySlots.push({
         date_baku: dateBaku,
         day_type: dayType,
+        window_label: staggered.windowLabel,
+        is_past_window: staggered.isPastWindow,
         time_baku: staggered.primaryTime,
         hour_baku: staggered.primaryHour,
         platform_times: {
@@ -1104,16 +1124,23 @@ export function buildGrowthRoadmapPayload(params: {
         platforms_completed: completedToday,
         ready_drafts_count: draftsCount,
         needs_draft: draftsCount === 0,
+        suggested_draft: suggestedDraft,
         is_today: isToday,
         reason:
           publishedRows.length < 10
-            ? `${dayType} Bakı pik saatı (TT ${staggered.ttTime} / IG ${staggered.igTime}) • Həftəlik balans`
-            : `${dayType} Bayesian lider saat (TT ${staggered.ttTime} / IG ${staggered.igTime})`,
+            ? `${staggered.windowLabel} • TT ${staggered.ttTime} / IG ${staggered.igTime}`
+            : `${staggered.windowLabel} • Bayesian + Bakı pik (TT ${staggered.ttTime} / IG ${staggered.igTime})`,
       });
     }
+
+    daySlots.sort((a, b) => a.time_baku.localeCompare(b.time_baku));
+    rolling7dSlots.push(...daySlots);
   }
 
-  const todayNextSlot = rolling7dSlots.find((s) => s.is_today) || null;
+  const todayNextSlot =
+    rolling7dSlots.find((s) => s.is_today && !s.is_past_window) ||
+    rolling7dSlots.find((s) => s.is_today) ||
+    null;
   const engagementHealth = computeEngagementHealth(publishedRows);
   const abSummary = computeAbSummary(publishedRows);
   const igAccountEntries = Object.values(params.igAccountInsights || {});

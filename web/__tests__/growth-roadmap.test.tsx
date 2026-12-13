@@ -102,9 +102,9 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     expect(screen.getByText(/Yol Xəritəsi/i)).not.toBeNull();
 
     render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
-    expect(screen.getByText(/İndi Bunu Paylaş/i)).not.toBeNull();
+    expect(screen.getByText(/Bugünkü 3 Video/i)).not.toBeNull();
     expect(screen.getByText(/7 Günlük Plan/i)).not.toBeNull();
-    expect(screen.getByText(/Sistem Məsləhəti/i)).not.toBeNull();
+    expect(screen.getByText(/6 Kanal İzləyici & Performans/i)).not.toBeNull();
 
     // Layer 4 is collapsed by default
     expect(screen.queryByText(/6 Kanal Balansı/i)).toBeNull();
@@ -253,6 +253,7 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
       ...base,
       remaining_today_listings: 0,
       today_next_slot: null,
+      rolling_7d_slots: base.rolling_7d_slots.filter((s) => !s.is_today),
       milestones: {
         ...base.milestones,
         videos_this_week: 10,
@@ -264,7 +265,7 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     const { container } = render(
       <GrowthRoadmapPanel roadmap={completedPayload} memberRole="BROKER" />
     );
-    expect(screen.getByText(/Bu günün planı tamamlandı/i)).not.toBeNull();
+    expect(screen.getByText(/Bu günün 3 videosu tamamlandı/i)).not.toBeNull();
     expect(screen.getByText(/4 gün seriya/i)).not.toBeNull();
     expect(screen.getByText("10/7")).not.toBeNull();
     // SVG ring stroke-dashoffset clamped >= 0 even at 10/7 (>100%)
@@ -340,9 +341,9 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
 
     render(<GrowthRoadmapPanel roadmap={sundayPayload} memberRole="ADMIN" />);
     expect(screen.getByText("Bazar")).not.toBeNull();
-    expect(screen.getByText(/Günün Məlumat Videosu Tövsiyəsi/i)).not.toBeNull();
-    expect(screen.getByText(/TikTok •/i)).not.toBeNull();
-    expect(screen.getByText(/IG Reels •/i)).not.toBeNull();
+    expect(screen.getByText(/Günün Məlumat Videosu:/i)).not.toBeNull();
+    expect(screen.getAllByText(/TikTok \d{2}:\d{2}/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/IG Reels \d{2}:\d{2}/i).length).toBeGreaterThan(0);
   });
 
   it("normalizes A/B winners and platform-gap diagnostics by niche median and platform", () => {
@@ -393,7 +394,7 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     expect(platformGap?.title).toContain("Instagram");
 
     render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
-    expect(screen.getByText(/Saves: 25/i)).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Texniki Detallar & Ayarlar/i }));
     expect(screen.getByText(/Orta İzləmə: 18.2s/i)).not.toBeNull();
   });
 
@@ -614,5 +615,45 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     const ctx = formatGrowthContextForAdvisor(payload);
     expect(ctx).toContain("IGAccounts=[GENERAL:15fol/+3w/taps=0]");
     expect(ctx).toContain("TikTokAccounts=[GENERAL:12fol/likes=40/vids=2]");
+  });
+
+  it("v4 Clean Hybrid: schedules 3 distinct accounts per day >=2h apart and renders suggested_draft + niche fallback links", () => {
+    const payload = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-13T05:00:00Z"), // Sunday 09:00 Baku
+      growthPlanRaw: { started_at: "2026-12-10T00:00:00Z", daily_listing_cap_override: 3 },
+      publications: [],
+      readyDraftsByNiche: { AFFORDABLE: 1, GENERAL: 0, LUXURY: 0 },
+      readyDraftItemsByNiche: {
+        AFFORDABLE: {
+          listing_id: "uuid-1",
+          bina_id: "4455667",
+          title: "Yasamal 2 otaq təmirli",
+          price_azn: 125000,
+          district: "Yasamal",
+          thumbnail_url: null,
+        },
+      },
+      leads30d: 0,
+    });
+
+    const todaySlots = payload.rolling_7d_slots.filter((s) => s.is_today);
+    expect(todaySlots).toHaveLength(3);
+    expect(new Set(todaySlots.map((s) => s.niche)).size).toBe(3);
+
+    const toMinutes = (hhmm: string) => {
+      const [h, m] = hhmm.split(":").map(Number);
+      return h * 60 + m;
+    };
+    expect(toMinutes(todaySlots[1].time_baku) - toMinutes(todaySlots[0].time_baku)).toBeGreaterThanOrEqual(120);
+    expect(toMinutes(todaySlots[2].time_baku) - toMinutes(todaySlots[1].time_baku)).toBeGreaterThanOrEqual(120);
+
+    render(<GrowthRoadmapPanel roadmap={payload} />);
+    expect(screen.getByText("Bugünkü 3 Video")).toBeTruthy();
+
+    const links = screen.getAllByRole("link");
+    const hrefs = links.map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/listings/4455667");
+    expect(hrefs).toContain("/listings?niche=GENERAL");
+    expect(hrefs).toContain("/listings?niche=LUXURY");
   });
 });

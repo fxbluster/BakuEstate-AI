@@ -259,14 +259,14 @@ export function GrowthRoadmapPanel({
   }
 
   const nextSlot = roadmap.today_next_slot;
-  const nextNicheTheme = nextSlot ? NICHE_THEME[nextSlot.niche] : null;
   const todaySlots = dayBuckets[0]?.slots || [];
+  const topInsights = (roadmap.diagnostics || []).slice(0, 2);
 
   return (
     <div className="space-y-5">
-      {/* Qat 1: Hero "Növbəti Missiya" + SVG Hədəf Üzükləri + Seriya & Faza 1–4 */}
+      {/* Qat 1: v4 Clean Hybrid — Sol (7/12) "Bugünkü 3 Video" + Sağ (5/12) Hədəflər & Məsləhət */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Sol: Hero Missiya Kartı */}
+        {/* Sol (7/12): Bugünkü 3 Video Xronoloji Cədvəli */}
         <div className="lg:col-span-7 rounded-2xl border border-gold-500/30 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-gold-500/10 p-5 flex flex-col justify-between gap-4 shadow-lg">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -274,7 +274,7 @@ export function GrowthRoadmapPanel({
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/15 px-3 py-1 text-xs font-semibold text-gold-200">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>
-                    {nextSlot ? "İndi Bunu Paylaş" : "Bugünkü Missiya Tamamlandı"}
+                    {todaySlots.length > 0 ? "Bugünkü 3 Video" : "Bugünkü Missiya Tamamlandı"}
                   </span>
                 </span>
                 {roadmap.day_type && (
@@ -293,59 +293,97 @@ export function GrowthRoadmapPanel({
               </span>
             </div>
 
-            {nextSlot ? (
+            {todaySlots.length > 0 ? (
               <div className="space-y-2.5">
-                <div className="flex flex-wrap items-baseline gap-2.5">
-                  <span className="text-2xl sm:text-3xl font-mono font-bold text-white">
-                    {nextSlot.time_baku}
-                  </span>
-                  <span className="text-sm text-slate-400">Bakı vaxtı</span>
-                  {nextNicheTheme && (
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-xs font-mono font-semibold ${nextNicheTheme.badge}`}
+                {todaySlots.map((slot, idx) => {
+                  const theme = NICHE_THEME[slot.niche];
+                  const isCurrent =
+                    nextSlot?.niche === slot.niche && nextSlot?.date_baku === slot.date_baku;
+                  const ttTime = slot.platform_times?.TIKTOK || slot.time_baku;
+                  const igTime = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
+                  const draft = slot.suggested_draft;
+
+                  return (
+                    <div
+                      key={`${slot.date_baku}-${slot.niche}-${idx}`}
+                      className={`rounded-xl border p-3.5 transition ${
+                        isCurrent
+                          ? "border-gold-400/60 bg-obsidian-950/90 shadow-md shadow-gold-500/5"
+                          : slot.is_past_window
+                            ? "border-slate-800/70 bg-obsidian-950/50 opacity-80"
+                            : "border-slate-800 bg-obsidian-950/75"
+                      }`}
                     >
-                      {nextSlot.account_handle}
-                    </span>
-                  )}
-                </div>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-mono font-semibold ${theme.badge}`}
+                            >
+                              {slot.account_handle}
+                            </span>
+                            <span className="text-xs font-semibold text-slate-200">
+                              {slot.window_label || `${slot.time_baku} Bakı`}
+                            </span>
+                            {isCurrent && (
+                              <span className="rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300">
+                                Növbəti
+                              </span>
+                            )}
+                            {slot.is_past_window && !isCurrent && (
+                              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">
+                                Pəncərə keçib
+                              </span>
+                            )}
+                          </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  {nextSlot.platforms_remaining.map((ch) => {
-                    const pt = nextSlot.platform_times?.[ch];
-                    return (
-                      <span
-                        key={ch}
-                        className="rounded-lg border border-slate-700 bg-obsidian-950/90 px-2.5 py-1 font-medium text-slate-200"
-                      >
-                        {ch === "INSTAGRAM_REELS" ? "IG Reels" : "TikTok"}
-                        {pt ? ` • ${pt}` : ""}
-                      </span>
-                    );
-                  })}
-                  <span
-                    className={`rounded-lg border px-2.5 py-1 font-medium ${
-                      nextSlot.needs_draft
-                        ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
-                        : "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-                    }`}
-                  >
-                    {nextSlot.needs_draft
-                      ? "Hazır video yoxdur"
-                      : `${nextSlot.ready_drafts_count} hazır video var`}
-                  </span>
-                </div>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-300">
+                            <span className="rounded bg-obsidian-900 px-2 py-0.5 border border-slate-800">
+                              TikTok {ttTime}
+                            </span>
+                            <span className="rounded bg-obsidian-900 px-2 py-0.5 border border-slate-800">
+                              IG Reels {igTime}
+                            </span>
+                            {draft ? (
+                              <span className="text-emerald-300 truncate max-w-[260px]">
+                                #{draft.bina_id} • {draft.title}
+                                {draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}
+                              </span>
+                            ) : (
+                              <span className="text-amber-300">Hazır video yoxdur</span>
+                            )}
+                          </div>
+                        </div>
 
-                {todaySlots.length > 1 && (
-                  <p className="text-[11px] font-mono text-slate-400">
-                    Bu gün cəmi {todaySlots.length} video planlanıb • Hamısı aşağıdakı cədvəldədir
-                  </p>
-                )}
+                        <div className="shrink-0">
+                          {draft ? (
+                            <Link
+                              href={`/listings/${draft.bina_id}`}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30 transition"
+                            >
+                              <span>Videoya Bax</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          ) : (
+                            <Link
+                              href={`/listings?niche=${slot.niche}`}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-gold-500 px-3 py-2 text-xs font-bold text-obsidian-950 hover:bg-gold-400 transition"
+                            >
+                              <span>Elan Seç</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 py-4">
                 <div className="flex items-center gap-2 text-lg font-bold text-emerald-300">
                   <CheckCircle2 className="h-5 w-5" />
-                  <span>Bu günün planı tamamlandı!</span>
+                  <span>Bu günün 3 videosu tamamlandı!</span>
                 </div>
                 <p className="text-xs text-slate-300">
                   Günlük limit ({roadmap.daily_listing_cap} elan) doldurulub. Sabahkı pik saata qədər yeni elan videolarını hazırlaya bilərsən.
@@ -360,21 +398,15 @@ export function GrowthRoadmapPanel({
             </span>
             <Link
               href="/listings"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gold-500 px-3.5 py-2 text-xs font-bold text-obsidian-950 hover:bg-gold-400 transition"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-gold-300 hover:text-gold-200 transition"
             >
-              <span>
-                {!nextSlot
-                  ? "Elanlara bax"
-                  : nextSlot.needs_draft
-                    ? "Elanlardan video hazırla"
-                    : "Hazır videonu aç"}
-              </span>
+              <span>Bütün Elanlar</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
 
-        {/* Sağ: 3 SVG Hədəf Üzüyü + Faza 1–4 Bar */}
+        {/* Sağ (5/12): 3 SVG Hədəf Üzüyü + Faza 1–4 + Maks 2 Məsləhət + Günün Məlumat Videosu */}
         <div className="lg:col-span-5 exec-card p-5 bg-obsidian-900/90 border-slate-800/80 flex flex-col justify-between gap-4">
           <div className="grid grid-cols-3 gap-2.5">
             <GoalRing
@@ -422,15 +454,48 @@ export function GrowthRoadmapPanel({
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">{phaseMeta.desc}</p>
           </div>
+
+          {topInsights.length > 0 && (
+            <div className="space-y-2">
+              {topInsights.map((d) => {
+                const cardCls =
+                  d.severity === "action"
+                    ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
+                    : d.severity === "warn"
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-100"
+                      : "border-sky-500/40 bg-sky-500/10 text-sky-100";
+                return (
+                  <div key={d.id} className={`rounded-xl border px-3 py-2 space-y-0.5 ${cardCls}`}>
+                    <div className="text-xs font-bold">{d.title}</div>
+                    <p className="text-[11px] opacity-90 leading-snug">→ {d.action}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {roadmap.content_tip && (
+            <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3 space-y-1 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-gold-200">
+                  Günün Məlumat Videosu: {roadmap.content_tip.title}
+                </span>
+                <span className="text-[10px] font-mono text-slate-400">
+                  {roadmap.content_tip.target_account}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300">{roadmap.content_tip.hook_idea}</p>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Qat 2: Sistem Məsləhəti & Platforma Sağlamlığı */}
+      {/* Qat 2: 6 Kanal İzləyici & Demoqrafiya Paneli */}
       <div className="exec-card p-5 space-y-4 bg-obsidian-900/90 border-slate-800/80">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-bold text-slate-100">Sistem Məsləhəti</h3>
+            <h3 className="text-sm font-bold text-slate-100">6 Kanal İzləyici &amp; Performans</h3>
           </div>
           {roadmap.ab_summary &&
             (roadmap.ab_summary.winning_hook || roadmap.ab_summary.winning_duration) && (
@@ -448,121 +513,6 @@ export function GrowthRoadmapPanel({
               </div>
             )}
         </div>
-
-        {roadmap.engagement_health && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">IG Reels Maraq (Hədəf 1.1–2.4%)</span>
-                <span className="font-mono font-bold text-slate-100">
-                  {roadmap.engagement_health.ig_er_pct}%
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full bg-pink-400"
-                  style={{
-                    width: `${Math.min(100, (roadmap.engagement_health.ig_er_pct / 4) * 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">TikTok Maraq (Hədəf 2.5–4.5%)</span>
-                <span className="font-mono font-bold text-slate-100">
-                  {roadmap.engagement_health.tiktok_er_pct}%
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full bg-cyan-400"
-                  style={{
-                    width: `${Math.min(100, (roadmap.engagement_health.tiktok_er_pct / 5) * 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400">Paylaşma Gücü</span>
-                <span className="font-mono font-bold text-gold-300">
-                  {roadmap.engagement_health.share_rate_pct}%
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full bg-gold-400"
-                  style={{
-                    width: `${Math.min(100, (roadmap.engagement_health.share_rate_pct / 2) * 100)}%`,
-                  }}
-                />
-              </div>
-              {((roadmap.engagement_health.total_saves ?? 0) > 0 ||
-                (roadmap.engagement_health.avg_watch_sec ?? 0) > 0) && (
-                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono text-slate-300">
-                  {(roadmap.engagement_health.total_saves ?? 0) > 0 && (
-                    <span className="rounded bg-obsidian-900 px-1.5 py-0.5 border border-slate-800">
-                      Saves: {roadmap.engagement_health.total_saves}
-                    </span>
-                  )}
-                  {typeof roadmap.engagement_health.avg_watch_sec === "number" &&
-                    roadmap.engagement_health.avg_watch_sec > 0 && (
-                      <span className="rounded bg-obsidian-900 px-1.5 py-0.5 border border-slate-800">
-                        Orta İzləmə: {roadmap.engagement_health.avg_watch_sec}s
-                      </span>
-                    )}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {roadmap.content_tip && (
-          <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3.5 flex flex-col gap-1 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-gold-200">
-                Günün Məlumat Videosu Tövsiyəsi: {roadmap.content_tip.title}
-              </span>
-              <span className="font-mono text-[11px] text-slate-400">
-                {roadmap.content_tip.category} • {roadmap.content_tip.target_account}
-              </span>
-            </div>
-            <p className="text-slate-300">{roadmap.content_tip.hook_idea}</p>
-          </div>
-        )}
-
-        {roadmap.diagnostics && roadmap.diagnostics.length > 0 && (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {roadmap.diagnostics.slice(0, 2).map((d) => {
-              const cardCls =
-                d.severity === "action"
-                  ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
-                  : d.severity === "warn"
-                    ? "border-amber-500/40 bg-amber-500/10 text-amber-100"
-                    : "border-sky-500/40 bg-sky-500/10 text-sky-100";
-              return (
-                <div
-                  key={d.id}
-                  className={`rounded-xl border p-3.5 flex flex-col justify-between gap-2 text-xs ${cardCls}`}
-                >
-                  <div className="space-y-1">
-                    <div className="font-bold">{d.title}</div>
-                    <div className="opacity-80">{d.evidence}</div>
-                    <div className="pt-1 font-medium text-white">→ {d.action}</div>
-                  </div>
-                  <Link
-                    href="/listings"
-                    className="inline-flex items-center gap-1 self-start text-[11px] font-semibold underline underline-offset-2 opacity-90 hover:opacity-100"
-                  >
-                    <span>Elanlara keç</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
-        )}
 
         {/* Vahid 6 Kanal İzləyici & Demoqrafiya Paneli */}
         {(() => {
@@ -785,9 +735,21 @@ export function GrowthRoadmapPanel({
                           TikTok: {ttTime} • IG Reels: {igTime}
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-400">
-                        {slot.needs_draft ? "Draft yoxdur" : `${slot.ready_drafts_count} hazır`}
-                      </span>
+                      {slot.suggested_draft ? (
+                        <Link
+                          href={`/listings/${slot.suggested_draft.bina_id}`}
+                          className="text-[11px] font-semibold text-emerald-300 hover:underline"
+                        >
+                          #{slot.suggested_draft.bina_id} Videoya Bax →
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/listings?niche=${slot.niche}`}
+                          className="text-[11px] font-semibold text-gold-300 hover:underline"
+                        >
+                          Elan Seç →
+                        </Link>
+                      )}
                     </div>
                   );
                 })}
@@ -819,6 +781,56 @@ export function GrowthRoadmapPanel({
 
         {isDetailsOpen && (
           <div className="border-t border-slate-800/80 p-5 space-y-6">
+            {roadmap.engagement_health && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">IG Reels Maraq (Hədəf 1.1–2.4%)</span>
+                    <span className="font-mono font-bold text-slate-100">
+                      {roadmap.engagement_health.ig_er_pct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-pink-400"
+                      style={{
+                        width: `${Math.min(100, (roadmap.engagement_health.ig_er_pct / 4) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">TikTok Maraq (Hədəf 2.5–4.5%)</span>
+                    <span className="font-mono font-bold text-slate-100">
+                      {roadmap.engagement_health.tiktok_er_pct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-cyan-400"
+                      style={{
+                        width: `${Math.min(100, (roadmap.engagement_health.tiktok_er_pct / 5) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">Paylaşma Gücü</span>
+                    <span className="font-mono font-bold text-gold-300">
+                      {roadmap.engagement_health.share_rate_pct}%
+                    </span>
+                  </div>
+                  {typeof roadmap.engagement_health.avg_watch_sec === "number" &&
+                    roadmap.engagement_health.avg_watch_sec > 0 && (
+                      <div className="text-[11px] font-mono text-slate-300">
+                        Orta İzləmə: {roadmap.engagement_health.avg_watch_sec}s
+                      </div>
+                    )}
+                </div>
+              </div>
+            )}
             {/* 6-Channel Cadence Matrix & Top Bayesian Baku Hours */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="space-y-3">
