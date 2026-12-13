@@ -548,6 +548,18 @@ class SupabaseRepo:
             return None
 
         payload = self.build_listing_upsert_payload(listing, existing=existing)
+        if not payload.get("canonical_niche"):
+            try:
+                p_val = float(payload.get("price_azn_normalized") or 0)
+            except (TypeError, ValueError):
+                p_val = 0.0
+            if p_val > 0:
+                if p_val <= 120_000:
+                    payload["canonical_niche"] = "AFFORDABLE"
+                elif p_val >= 250_000:
+                    payload["canonical_niche"] = "LUXURY"
+                else:
+                    payload["canonical_niche"] = "GENERAL"
         if not payload.get("agency_id"):
             resolved_agency_id = (
                 str((existing or {}).get("agency_id") or listing.get("agency_id") or "").strip()

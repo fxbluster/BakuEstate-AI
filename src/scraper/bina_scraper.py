@@ -206,8 +206,8 @@ class BinaScraper:
         return resp
 
     def build_listings_url(self, page: int = 1) -> str:
-        """Constructs search URL with query parameters."""
-        url = f"{BINA_BASE_URL}/items?city_id={self.city_id}&category_id={self.category_id}"
+        """Constructs search URL with query parameters (for-sale only, excluding rentals)."""
+        url = f"{BINA_BASE_URL}/items?city_id={self.city_id}&category_id={self.category_id}&leased=false"
         if self.has_bill_of_sale:
             url += "&has_bill_of_sale=true"
         if self.min_price > 0:
