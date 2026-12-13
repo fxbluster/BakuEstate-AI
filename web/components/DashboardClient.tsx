@@ -60,6 +60,7 @@ interface DashboardClientProps {
   initialRemovedAlerts?: ListingEvent[];
   publishedListingIds?: string[];
   initialRoadmap?: GrowthRoadmapPayload | null;
+  initialAutoRenderEnabled?: boolean;
   initialDuplicates: DuplicatePair[];
   initialWorkers: WorkerStatusRow[];
   kpi: {
@@ -78,6 +79,7 @@ export function DashboardClient({
   initialRemovedAlerts = [],
   publishedListingIds = [],
   initialRoadmap = null,
+  initialAutoRenderEnabled = false,
   initialDuplicates,
   initialWorkers,
   kpi,
@@ -93,6 +95,75 @@ export function DashboardClient({
 
   const [queuedRenderIds, setQueuedRenderIds] = useState<Record<string, boolean>>({});
   const [copiedAlertId, setCopiedAlertId] = useState<string | null>(null);
+  const [autoRenderEnabled, setAutoRenderEnabled] = useState<boolean>(
+    initialAutoRenderEnabled
+  );
+  const [autoBusy, setAutoBusy] = useState<boolean>(false);
+  const [now3Busy, setNow3Busy] = useState<boolean>(false);
+
+  async function handleToggleAutoRender() {
+    if (autoBusy) return;
+    const next = !autoRenderEnabled;
+    setAutoBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/pipeline/daily-auto", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle", enabled: next }),
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        auto_render_enabled?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Ayar yenilənə bilmədi.");
+      }
+      setAutoRenderEnabled(Boolean(json.auto_render_enabled));
+      setFeedback({
+        type: "ok",
+        text: next
+          ? "Avtomatik rejim aktiv edildi: worker hər səhər 09:00–10:00 arası 3 yeni video düzəldəcək."
+          : "Avtomatik rejim söndürüldü.",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Ayar xətası",
+      });
+    } finally {
+      setAutoBusy(false);
+    }
+  }
+
+  async function handleTriggerNow3Videos() {
+    if (now3Busy) return;
+    setNow3Busy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/pipeline/daily-auto", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "trigger_now" }),
+      });
+      const json = (await res.json()) as { success?: boolean; error?: string };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "İş növbəyə atıla bilmədi.");
+      }
+      setFeedback({
+        type: "ok",
+        text: "İndi 3 yeni video üçün Bina.az taraması və render növbəsi başladıldı! Worker bir neçə dəqiqəyə hazırlayacaq.",
+      });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Növbə xətası",
+      });
+    } finally {
+      setNow3Busy(false);
+    }
+  }
 
   const publishedSet = useMemo(
     () => new Set(publishedListingIds),
@@ -367,7 +438,47 @@ export function DashboardClient({
       )}
 
       {/* Worker Status + KPI Grid */}
-      <WorkerStatusBadge initialWorkers={initialWorkers} />
+      <WorkerStatusBadge
+        initialWorkers={initialWorkers}
+        controls={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={autoBusy}
+              onClick={handleToggleAutoRender}
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                autoRenderEnabled
+                  ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                  : "border-slate-700 bg-obsidian-850 text-slate-300 hover:bg-obsidian-800"
+              }`}
+              title="Hər səhər 09:00–10:00 (Bakı) avtomatik 3 yeni video hazırla"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  autoRenderEnabled ? "bg-emerald-400" : "bg-slate-500"
+                }`}
+              />
+              <span>
+                {autoBusy
+                  ? "Saxlanılır..."
+                  : autoRenderEnabled
+                    ? "Avtomatik (09–10): AÇIQ"
+                    : "Avtomatik (09–10): BAĞLI"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={now3Busy}
+              onClick={handleTriggerNow3Videos}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400 transition disabled:opacity-60"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{now3Busy ? "Başladılır..." : "İndi 3 Video Düzəlt"}</span>
+            </button>
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="exec-card p-4">

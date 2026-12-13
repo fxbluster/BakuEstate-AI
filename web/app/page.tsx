@@ -46,6 +46,16 @@ export default async function DashboardPage() {
   );
   const endOfTodayIso = new Date(endOfTodayBakuUtc - bakuOffsetMs).toISOString();
 
+  let initialAutoRenderEnabled = false;
+  if (member?.agency_id) {
+    const { data: settingsRow } = await supabase
+      .from("agency_settings")
+      .select("auto_render_enabled")
+      .eq("agency_id", member.agency_id)
+      .maybeSingle();
+    initialAutoRenderEnabled = Boolean(settingsRow?.auto_render_enabled);
+  }
+
   const [
     tasksRes,
     priceEventsRes,
@@ -164,6 +174,7 @@ export default async function DashboardPage() {
       initialRemovedAlerts={(removedEventsRes.data as ListingEvent[] | null) ?? []}
       publishedListingIds={publishedListingIds}
       initialRoadmap={initialRoadmap}
+      initialAutoRenderEnabled={initialAutoRenderEnabled}
       initialDuplicates={duplicates}
       initialWorkers={(workerRes.data as WorkerStatusRow[] | null) ?? []}
       kpi={{

@@ -158,6 +158,7 @@ interface WorkerStatusBadgeProps {
   compact?: boolean;
   showMonitorLink?: boolean;
   onOpenMonitor?: () => void;
+  controls?: React.ReactNode;
 }
 
 export function WorkerStatusBadge({
@@ -165,6 +166,7 @@ export function WorkerStatusBadge({
   compact = false,
   showMonitorLink = false,
   onOpenMonitor,
+  controls,
 }: WorkerStatusBadgeProps) {
   const sharedCtx = useWorkerStatus();
   const [localWorkers, setLocalWorkers] = useState<WorkerStatusRow[]>(
@@ -330,7 +332,8 @@ export function WorkerStatusBadge({
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {controls}
         {primary?.current_job_type && isOnline && (
           <div className="hidden sm:block text-right">
             <p className="text-[11px] uppercase tracking-wider text-slate-500">
