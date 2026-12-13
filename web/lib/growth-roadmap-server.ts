@@ -40,11 +40,10 @@ export async function loadAgencyGrowthRoadmap(
     supabase
       .from("listings")
       .select(
-        "id, bina_id, title, price_azn_normalized, district, photo_urls, canonical_niche, editorial_status, render_versions!inner(render_status)"
+        "id, bina_id, title, price_azn_normalized, district, photo_urls, canonical_niche, editorial_status, render_versions!inner(status)"
       )
       .eq("agency_id", agencyId)
-      .eq("render_versions.render_status", "COMPLETED")
-      .not("editorial_status", "in", '("PUBLISHED","ARCHIVED")'),
+      .eq("render_versions.status", "COMPLETED"),
     supabase
       .from("buyer_leads")
       .select("id", { count: "exact", head: true })
@@ -120,8 +119,10 @@ export async function loadAgencyGrowthRoadmap(
     district?: string | null;
     photo_urls?: unknown;
     canonical_niche?: string | null;
+    editorial_status?: string | null;
   }>) {
     if (!row?.id || seenDraftIds.has(row.id)) continue;
+    if (row.editorial_status === "PUBLISHED" || row.editorial_status === "ARCHIVED") continue;
     seenDraftIds.add(row.id);
     const niche = normalizeActiveNiche(row.canonical_niche);
     readyDraftsByNiche[niche] += 1;

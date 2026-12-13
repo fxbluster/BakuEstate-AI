@@ -165,7 +165,7 @@ export function GrowthRoadmapPanel({
 }: GrowthRoadmapPanelProps) {
   const canEdit = memberRole === "ADMIN" || memberRole === "SMM";
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<string | null>(roadmap.baku_today);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const [capOverride, setCapOverride] = useState<string>(
     roadmap.config.daily_listing_cap_override
@@ -188,7 +188,7 @@ export function GrowthRoadmapPanel({
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    setSelectedDate(roadmap.baku_today);
+    setSelectedDate(null);
   }, [roadmap.baku_today]);
 
   const phaseMeta = PHASE_LABELS[roadmap.phase];
