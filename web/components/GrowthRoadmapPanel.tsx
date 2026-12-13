@@ -636,6 +636,45 @@ export function GrowthRoadmapPanel({
             </div>
           );
         })()}
+
+        {/* TikTok Hesab Statistikaları (user.info.stats) */}
+        {(() => {
+          const ttEntries = Object.entries(roadmap.tiktok_account_insights || {});
+          if (ttEntries.length === 0) return null;
+          return (
+            <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-200">
+                  TikTok Hesab Statistikaları
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">
+                  user.info.stats
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+                {ttEntries.map(([niche, info]) => (
+                  <div
+                    key={niche}
+                    className="rounded-lg border border-slate-800 bg-obsidian-900/70 p-2.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between font-mono">
+                      <span className="font-semibold text-slate-100">
+                        {info.display_name || niche}
+                      </span>
+                      <span className="text-cyan-300 font-bold">
+                        {info.follower_count} izləyici
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3 text-[11px] text-slate-400 font-mono">
+                      <span>Like: {info.likes_count}</span>
+                      <span>Video: {info.video_count}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Qat 3: 7 Günlük Plan (date_baku üzrə qruplaşdırılmış interaktiv timeline) */}

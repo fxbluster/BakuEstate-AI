@@ -215,4 +215,50 @@ describe("POST /api/analytics/sync-tiktok (Display v2 + Business API v1.3)", () 
     expect(payload.saves_count).toBeUndefined();
     expect(payload.avg_watch_sec).toBeUndefined();
   });
+
+  it("pulls TikTok follower_count, likes_count, and video_count when user.info.stats is authorized", async () => {
+    mockSettingsState.rules = {
+      tiktok_sync: {
+        GENERAL: { open_id: "open-1", access_token: "disp-tok-1" },
+      },
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/v2/user/info/")) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: {
+                user: {
+                  display_name: "bakuestate.official",
+                  follower_count: 58,
+                  following_count: 4,
+                  likes_count: 310,
+                  video_count: 6,
+                },
+              },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { videos: [] } }),
+        };
+      })
+    );
+
+    const res = await POST(new Request("http://localhost/api/analytics/sync-tiktok", { method: "POST" }));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.ok).toBe(true);
+    expect(json.account_insights?.GENERAL?.follower_count).toBe(58);
+    expect(json.account_insights?.GENERAL?.likes_count).toBe(310);
+    expect(json.account_insights?.GENERAL?.video_count).toBe(6);
+  });
 });

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 
+import type { TikTokAccountInsightsSummary } from "@/lib/types";
+
 export const dynamic = "force-dynamic";
 
 interface TikTokCred {
@@ -156,6 +158,11 @@ export async function POST(request: Request) {
     TikTokBusinessCred
   >;
 
+  const tiktokAccountInsights: Record<string, TikTokAccountInsightsSummary> = {
+    ...((rules.tiktok_account_insights as Record<string, TikTokAccountInsightsSummary>) || {}),
+  };
+  let tiktokInsightsDirty = false;
+
   let rulesDirty = false;
   const videosByNiche = new Map<string, TikTokVideoItem[]>();
   const errors: string[] = [];
@@ -223,6 +230,44 @@ export async function POST(request: Request) {
       }
     }
 
+    try {
+      const userRes = await fetch(
+        "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,follower_count,following_count,likes_count,video_count",
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${activeToken}` },
+          cache: "no-store",
+        }
+      );
+      if (userRes.ok) {
+        const uJson = (await userRes.json().catch(() => ({}))) as {
+          data?: {
+            user?: {
+              display_name?: string;
+              follower_count?: number;
+              following_count?: number;
+              likes_count?: number;
+              video_count?: number;
+            };
+          };
+        };
+        const u = uJson?.data?.user;
+        if (u && typeof u.follower_count === "number") {
+          tiktokAccountInsights[niche] = {
+            display_name: u.display_name || cred.display_name || null,
+            follower_count: u.follower_count,
+            following_count: Number(u.following_count || 0),
+            likes_count: Number(u.likes_count || 0),
+            video_count: Number(u.video_count || 0),
+            synced_at: new Date().toISOString(),
+          };
+          tiktokInsightsDirty = true;
+        }
+      }
+    } catch {
+      // user.info.stats may not be authorized yet; continue
+    }
+
     if (cred.business_access_token && (cred.business_id || cred.open_id)) {
       try {
         const bRes = await fetchTikTokBusinessVideos(
@@ -265,10 +310,16 @@ export async function POST(request: Request) {
     }
   }
 
-  if (rulesDirty) {
+  if (rulesDirty || tiktokInsightsDirty) {
     await supabase
       .from("agency_settings")
-      .update({ niche_rules_json: { ...rules, tiktok_sync: tiktokSync } })
+      .update({
+        niche_rules_json: {
+          ...rules,
+          ...(rulesDirty ? { tiktok_sync: tiktokSync } : {}),
+          ...(tiktokInsightsDirty ? { tiktok_account_insights: tiktokAccountInsights } : {}),
+        },
+      })
       .eq("agency_id", agencyId);
   }
 
@@ -339,6 +390,7 @@ export async function POST(request: Request) {
     ok: true,
     updated_count: updatedCount,
     connected_accounts: Object.keys(tiktokSync).length,
+    account_insights: tiktokInsightsDirty ? tiktokAccountInsights : undefined,
     errors,
   });
 }

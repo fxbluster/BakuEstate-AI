@@ -373,6 +373,10 @@ Deno.serve(async (req: Request) => {
     // 2. TikTok (Business API v1.3 or Display API v2)
     if (Object.keys(tiktokBusinessSync).length > 0 || Object.keys(tiktokSync).length > 0) {
       let rulesDirty = false;
+      let tiktokInsightsDirty = false;
+      const tiktokAccountInsights = {
+        ...((rules.tiktok_account_insights as Record<string, unknown>) || {}),
+      };
       const videosByNiche = new Map<
         string,
         Array<{
@@ -477,6 +481,43 @@ Deno.serve(async (req: Request) => {
         }
 
         try {
+          const ur = await fetch(
+            `${TIKTOK_API_BASE}/user/info/?fields=open_id,display_name,follower_count,following_count,likes_count,video_count`,
+            {
+              method: "GET",
+              headers: { Authorization: `Bearer ${activeToken}` },
+            }
+          );
+          if (ur.ok) {
+            const uj = (await ur.json().catch(() => ({}))) as {
+              data?: {
+                user?: {
+                  display_name?: string;
+                  follower_count?: number;
+                  following_count?: number;
+                  likes_count?: number;
+                  video_count?: number;
+                };
+              };
+            };
+            const u = uj.data?.user;
+            if (u && typeof u.follower_count === "number") {
+              tiktokAccountInsights[niche] = {
+                display_name: u.display_name || null,
+                follower_count: u.follower_count,
+                following_count: Number(u.following_count || 0),
+                likes_count: Number(u.likes_count || 0),
+                video_count: Number(u.video_count || 0),
+                synced_at: nowIso,
+              };
+              tiktokInsightsDirty = true;
+            }
+          }
+        } catch {
+          // continue
+        }
+
+        try {
           const vr = await fetch(
             `${TIKTOK_API_BASE}/video/list/?fields=id,create_time,title,share_url,like_count,comment_count,share_count,view_count`,
             {
@@ -507,10 +548,16 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      if (rulesDirty) {
+      if (rulesDirty || tiktokInsightsDirty) {
         await supabase
           .from("agency_settings")
-          .update({ niche_rules_json: { ...rules, tiktok_sync: tiktokSync } })
+          .update({
+            niche_rules_json: {
+              ...rules,
+              ...(rulesDirty ? { tiktok_sync: tiktokSync } : {}),
+              ...(tiktokInsightsDirty ? { tiktok_account_insights: tiktokAccountInsights } : {}),
+            },
+          })
           .eq("agency_id", agencyId);
       }
 

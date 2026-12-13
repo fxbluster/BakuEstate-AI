@@ -532,4 +532,30 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     expect(screen.getByText(/Baku \(115\)/i)).not.toBeNull();
     expect(screen.getByText(/25-34 \(70\)/i)).not.toBeNull();
   });
+
+  it("renders TikTok account stats card when tiktok_account_insights is populated", () => {
+    const payload = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-13T10:00:00Z"),
+      growthPlanRaw: { started_at: "2026-12-10T00:00:00Z" },
+      publications: [],
+      readyDraftsByNiche: { AFFORDABLE: 1, GENERAL: 1, LUXURY: 1 },
+      leads30d: 0,
+    });
+
+    payload.tiktok_account_insights = {
+      GENERAL: {
+        display_name: "bakuestate.official",
+        follower_count: 58,
+        following_count: 4,
+        likes_count: 310,
+        video_count: 6,
+        synced_at: "2026-12-13T10:00:00Z",
+      },
+    };
+
+    render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
+    expect(screen.getByText(/TikTok Hesab Statistikaları/i)).not.toBeNull();
+    expect(screen.getByText(/58 izləyici/i)).not.toBeNull();
+    expect(screen.getByText(/Like: 310/i)).not.toBeNull();
+  });
 });

@@ -687,6 +687,16 @@ export interface GrowthRoadmapPayload {
     action: string;
   }>;
   ig_account_insights?: Record<string, IgAccountInsightsSummary>;
+  tiktok_account_insights?: Record<string, TikTokAccountInsightsSummary>;
+}
+
+export interface TikTokAccountInsightsSummary {
+  display_name?: string | null;
+  follower_count: number;
+  following_count: number;
+  likes_count: number;
+  video_count: number;
+  synced_at: string;
 }
 
 export interface IgAccountInsightsSummary {
