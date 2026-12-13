@@ -336,39 +336,9 @@ export function GrowthRoadmapPanel({
                 </div>
 
                 {todaySlots.length > 1 && (
-                  <div className="pt-2 space-y-1.5">
-                    <div className="text-[11px] font-semibold text-slate-400">
-                      Bugünkü bütün paylaşımlar ({todaySlots.length} video):
-                    </div>
-                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-                      {todaySlots.map((slot, idx) => {
-                        const st = NICHE_THEME[slot.niche];
-                        const ttT = slot.platform_times?.TIKTOK || slot.time_baku;
-                        const igT = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
-                        return (
-                          <div
-                            key={`${slot.niche}-${idx}`}
-                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] bg-obsidian-950/75 ${
-                              idx === 0 ? "border-gold-500/40" : "border-slate-800"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1 font-mono">
-                              <span className="font-bold text-slate-200">
-                                {idx + 1}. {st.label}
-                              </span>
-                              <span className={`h-2 w-2 rounded-full ${st.dot}`} />
-                            </div>
-                            <div className="truncate font-mono text-[10px] text-slate-300">
-                              {slot.account_handle}
-                            </div>
-                            <div className="font-mono text-[10px] text-gold-300">
-                              TT {ttT} • IG {igT}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <p className="text-[11px] font-mono text-slate-400">
+                    Bu gün cəmi {todaySlots.length} video planlanıb • Hamısı aşağıdakı cədvəldədir
+                  </p>
                 )}
               </div>
             ) : (
@@ -564,7 +534,7 @@ export function GrowthRoadmapPanel({
 
         {roadmap.diagnostics && roadmap.diagnostics.length > 0 && (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {roadmap.diagnostics.map((d) => {
+            {roadmap.diagnostics.slice(0, 2).map((d) => {
               const cardCls =
                 d.severity === "action"
                   ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
@@ -757,17 +727,12 @@ export function GrowthRoadmapPanel({
                   </span>
                 ) : bucket.slots.length > 0 ? (
                   <div className="space-y-1">
-                    {bucket.slots.slice(0, 3).map((s, idx) => (
-                      <div
-                        key={`${s.niche}-${idx}`}
-                        className="flex items-center justify-between gap-1 text-[10px] font-mono"
-                      >
-                        <span className="text-gold-300 font-semibold">{s.time_baku}</span>
-                        <span className="truncate text-slate-400">
-                          {NICHE_THEME[s.niche].label}
-                        </span>
-                      </div>
-                    ))}
+                    <div className="font-mono text-xs font-semibold text-gold-300">
+                      {bucket.slots[0].time_baku}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {bucket.slots.length} video ({bucket.slots.length * 2} post)
+                    </div>
                   </div>
                 ) : (
                   <span className="text-[10px] text-slate-500">Slot yoxdur</span>
