@@ -906,6 +906,7 @@ export function buildGrowthRoadmapPayload(params: {
   channelHandles?: Partial<Record<ActiveChannelNiche, string>>;
   igAccountInsights?: GrowthRoadmapPayload["ig_account_insights"];
   tiktokAccountInsights?: GrowthRoadmapPayload["tiktok_account_insights"];
+  dailyTicks?: ActiveChannelNiche[];
 }): GrowthRoadmapPayload {
   const now = params.now ?? new Date();
   const bakuNow = getBakuDateParts(now);
@@ -1199,6 +1200,7 @@ export function buildGrowthRoadmapPayload(params: {
     diagnostics,
     ...(params.igAccountInsights ? { ig_account_insights: params.igAccountInsights } : {}),
     ...(params.tiktokAccountInsights ? { tiktok_account_insights: params.tiktokAccountInsights } : {}),
+    daily_ticks: params.dailyTicks ?? [],
   };
 }
 

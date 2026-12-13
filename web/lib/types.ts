@@ -700,6 +700,7 @@ export interface GrowthRoadmapPayload {
   }>;
   ig_account_insights?: Record<string, IgAccountInsightsSummary>;
   tiktok_account_insights?: Record<string, TikTokAccountInsightsSummary>;
+  daily_ticks?: ActiveChannelNiche[];
 }
 
 export interface TikTokAccountInsightsSummary {

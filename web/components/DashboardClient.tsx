@@ -29,6 +29,7 @@ import {
   TASK_PRIORITY_META,
 } from "@/lib/format";
 import type {
+  ActiveChannelNiche,
   FollowUpTask,
   GrowthRoadmapPayload,
   Listing,
@@ -100,6 +101,43 @@ export function DashboardClient({
   );
   const [autoBusy, setAutoBusy] = useState<boolean>(false);
   const [now3Busy, setNow3Busy] = useState<boolean>(false);
+  const [dailyTicks, setDailyTicks] = useState<ActiveChannelNiche[]>(
+    initialRoadmap?.daily_ticks ?? []
+  );
+  const [tickBusyNiche, setTickBusyNiche] = useState<string | null>(null);
+
+  async function handleToggleSlotTick(dateBaku: string, niche: ActiveChannelNiche) {
+    if (tickBusyNiche) return;
+    setTickBusyNiche(niche);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/pipeline/daily-auto", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_tick",
+          date_baku: dateBaku,
+          niche,
+        }),
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        daily_ticks?: ActiveChannelNiche[];
+        error?: string;
+      };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Qeyd yenilənə bilmədi.");
+      }
+      setDailyTicks(json.daily_ticks ?? []);
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Xəta baş verdi",
+      });
+    } finally {
+      setTickBusyNiche(null);
+    }
+  }
 
   async function handleToggleAutoRender() {
     if (autoBusy) return;
@@ -548,35 +586,60 @@ export function DashboardClient({
                 const draft = slot.suggested_draft;
                 const tt = slot.platform_times?.TIKTOK || slot.time_baku;
                 const ig = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
+                const isTicked =
+                  dailyTicks.includes(slot.niche) || slot.platforms_remaining.length === 0;
+                const isCurrent =
+                  !isTicked &&
+                  initialRoadmap?.today_next_slot?.niche === slot.niche &&
+                  initialRoadmap?.today_next_slot?.date_baku === slot.date_baku;
                 return (
                   <div
                     key={`${slot.date_baku}-${slot.niche}-${idx}`}
-                    className="flex flex-col gap-2 rounded-xl border border-slate-800 bg-obsidian-950/80 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                    className={`flex flex-col gap-2.5 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between transition ${
+                      isTicked
+                        ? "border-emerald-500/35 bg-emerald-500/5"
+                        : isCurrent
+                          ? "border-gold-400/60 bg-obsidian-950/90"
+                          : "border-slate-800 bg-obsidian-950/80"
+                    }`}
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-mono font-bold text-gold-300">
                           {slot.account_handle}
                         </span>
-                        <span className="text-slate-300">
+                        <span className="text-slate-200 font-medium">
                           {slot.window_label || `${slot.time_baku} Bakı`}
                         </span>
                         <span className="font-mono text-[11px] text-slate-400">
                           TT {tt} / IG {ig}
                         </span>
+                        {isTicked ? (
+                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                            Paylaşıldı ✓
+                          </span>
+                        ) : isCurrent ? (
+                          <span className="rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300">
+                            Növbəti
+                          </span>
+                        ) : slot.is_past_window ? (
+                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                            Vaxtı keçib
+                          </span>
+                        ) : null}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">
                         {draft
-                          ? `Hazır: #${draft.bina_id} • ${draft.title}${draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}`
-                          : "Hazır video yoxdur — bu hesab üçün elan seç"}
+                          ? `#${draft.bina_id} • ${draft.title}${draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}`
+                          : "Hazır video yoxdur"}
                       </div>
                     </div>
 
-                    <div className="shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {draft ? (
                         <Link
                           href={`/listings/${draft.bina_id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
                         >
                           <span>Videoya Bax</span>
                           <ArrowRight className="h-3.5 w-3.5" />
@@ -584,12 +647,26 @@ export function DashboardClient({
                       ) : (
                         <Link
                           href={`/listings?niche=${slot.niche}`}
-                          className="inline-flex items-center gap-1 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400"
+                          className="inline-flex items-center gap-1 rounded-lg bg-gold-500 px-2.5 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400"
                         >
                           <span>Elan Seç</span>
                           <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
                       )}
+
+                      <button
+                        type="button"
+                        disabled={tickBusyNiche === slot.niche}
+                        onClick={() => handleToggleSlotTick(slot.date_baku, slot.niche)}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                          isTicked
+                            ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
+                            : "border-slate-700 bg-obsidian-900 text-slate-200 hover:border-emerald-500/40 hover:text-emerald-200"
+                        }`}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>{isTicked ? "Paylaşıldı" : "Paylaşdım"}</span>
+                      </button>
                     </div>
                   </div>
                 );

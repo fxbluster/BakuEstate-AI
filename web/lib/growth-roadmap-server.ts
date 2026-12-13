@@ -157,6 +157,15 @@ export async function loadAgencyGrowthRoadmap(
   const tiktokAccountInsights = nicheRules.tiktok_account_insights as
     | Record<string, TikTokAccountInsightsSummary>
     | undefined;
+  const bakuToday = getBakuDateParts(now).date_baku;
+  const rawDailyTicks = (
+    nicheRules.daily_ticks as Record<string, unknown> | undefined
+  )?.[bakuToday];
+  const dailyTicks: ActiveChannelNiche[] = Array.isArray(rawDailyTicks)
+    ? rawDailyTicks
+        .map((n) => normalizeActiveNiche(String(n)))
+        .filter((v, i, arr) => arr.indexOf(v) === i)
+    : [];
 
   return buildGrowthRoadmapPayload({
     now,
@@ -173,5 +182,6 @@ export async function loadAgencyGrowthRoadmap(
       tiktokAccountInsights && typeof tiktokAccountInsights === "object"
         ? tiktokAccountInsights
         : undefined,
+    dailyTicks,
   });
 }
