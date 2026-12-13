@@ -784,6 +784,10 @@ class BakuLocalWorker:
                 special_opportunities_only = True
                 enqueue_renders = False
 
+        scraper = getattr(self.pipeline, "scraper", None)
+        if scraper is not None and hasattr(scraper, "had_403"):
+            scraper.had_403 = False
+
         ingested = self.pipeline.run_ingestion(
             pages=pages,
             limit_per_page=limit,
@@ -792,6 +796,9 @@ class BakuLocalWorker:
             check_existing_for_changes=check_existing,
             special_opportunities_only=special_opportunities_only,
         )
+
+        if len(ingested or []) == 0 and getattr(scraper, "had_403", False):
+            raise RuntimeError("Bina.az HTTP 403 qaytardı (proxy/IP bloklanıb).")
 
         matched_leads_count = 0
         for row in ingested or []:

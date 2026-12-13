@@ -160,6 +160,7 @@ class BinaScraper:
             else (os.getenv("BINA_PROXY_URL") or BINA_PROXY_URL or "")
         ).strip()
         self.proxy_url = resolved_proxy
+        self.had_403: bool = False
         if resolved_proxy and hasattr(self.session, "proxies") and isinstance(self.session.proxies, dict):
             self.session.proxies.update({
                 "http": resolved_proxy,
@@ -169,17 +170,19 @@ class BinaScraper:
             logger.info("BinaScraper configured with proxy: %s", redacted)
 
     def _http_get(self, url: str, **kwargs: Any):
-        """Executes GET with Chrome TLS impersonation, proxy IP rotation on 403, and direct fallback."""
+        """Executes GET with Chrome TLS impersonation, proxy IP/fingerprint rotation on 403, and direct fallback."""
         resp = self.session.get(url, **kwargs)
         if getattr(resp, "status_code", None) == 403 and self.proxy_url and not self._custom_session:
-            for attempt in range(1, 3):
+            profiles = ("chrome124", "safari17_0")
+            for attempt, profile in enumerate(profiles, start=1):
                 logger.warning(
-                    "Got 403 via proxy for %s — rotating proxy session (attempt %d/2)...",
+                    "Got 403 via proxy for %s — rotating proxy session (%s, attempt %d/2)...",
                     url,
+                    profile,
                     attempt,
                 )
                 rot_sess = (
-                    cffi_requests.Session(impersonate="chrome")
+                    cffi_requests.Session(impersonate=profile)
                     if cffi_requests is not None
                     else requests.Session()
                 )
@@ -197,7 +200,9 @@ class BinaScraper:
                 else requests.Session()
             )
             direct_sess.headers.update(DEFAULT_HEADERS)
-            return direct_sess.get(url, **kwargs)
+            resp = direct_sess.get(url, **kwargs)
+        if getattr(resp, "status_code", None) == 403:
+            self.had_403 = True
         return resp
 
     def build_listings_url(self, page: int = 1) -> str:
