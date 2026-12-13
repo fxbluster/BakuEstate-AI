@@ -727,47 +727,56 @@ class BakuLocalWorker:
         backlog_renders_enqueued = 0
 
         if force_max_renders > 0:
-            # Manual "İndi 3 Video Düzəlt": scrape fresh listings without auto-enqueuing all,
-            # then pick up to force_max_renders (ideally 1 per niche) to render immediately.
+            # Manual "Çatışmayan Videoları Düzəlt": scrape fresh listings,
+            # then render at most 1 video ONLY for niches without a ready/queued video.
             enqueue_renders = False
         elif not auto_render_enabled:
             logger.info("Auto-render is disabled in agency_settings; SCRAPE_NEW will only collect listings without queueing renders.")
             enqueue_renders = False
         elif not specific_id:
-            backlog_fn = getattr(self.repo, "get_unrendered_backlog_listings", None)
-            backlog = backlog_fn(limit=max(1, limit)) if callable(backlog_fn) else []
-            if isinstance(backlog, list) and len(backlog) > 0:
-                is_auto = str(job.get("trigger_source") or "").upper() == "AUTO_SCHEDULER"
-                today_count = self.repo.count_today_auto_renders_baku() if is_auto else 0
-                utc_now = datetime.now(timezone.utc)
-                expires_at = (utc_now + timedelta(hours=max(1, int(AUTO_JOB_TTL_HOURS)))).isoformat()
+            missing_niches = (
+                self.repo.get_niches_needing_ready_video(job.get("agency_id"))
+                if hasattr(self.repo, "get_niches_needing_ready_video")
+                else ["AFFORDABLE", "GENERAL", "LUXURY"]
+            )
+            if not missing_niches:
+                logger.info("All 3 accounts already have 1 ready/queued video; skipping auto-render.")
+                enqueue_renders = False
+            else:
+                backlog_fn = getattr(self.repo, "get_unrendered_backlog_listings", None)
+                backlog = backlog_fn(limit=max(20, limit)) if callable(backlog_fn) else []
+                if isinstance(backlog, list) and len(backlog) > 0:
+                    is_auto = str(job.get("trigger_source") or "").upper() == "AUTO_SCHEDULER"
+                    today_count = self.repo.count_today_auto_renders_baku() if is_auto else 0
+                    utc_now = datetime.now(timezone.utc)
+                    expires_at = (utc_now + timedelta(hours=max(1, int(AUTO_JOB_TTL_HOURS)))).isoformat()
+                    filled_niches = set()
 
-                for row in backlog:
-                    if is_auto and today_count >= DAILY_AUTO_RENDER_LIMIT:
-                        logger.info(
-                            "Daily auto-render cap (%d/%d) reached while queueing backlog.",
-                            today_count,
-                            DAILY_AUTO_RENDER_LIMIT,
+                    for row in backlog:
+                        if is_auto and today_count >= DAILY_AUTO_RENDER_LIMIT:
+                            break
+                        row_niche = str(row.get("canonical_niche") or "GENERAL").upper()
+                        if row_niche not in missing_niches or row_niche in filled_niches:
+                            continue
+                        lid = str(row.get("id") or "").strip()
+                        bid = str(row.get("bina_id") or "").strip()
+                        if not lid or not bid:
+                            continue
+                        queued_job = self.repo.enqueue_pipeline_job(
+                            idempotency_key=f"initial:{bid}",
+                            job_type="RENDER_INITIAL",
+                            listing_id=lid,
+                            agency_id=str(job.get("agency_id") or row.get("agency_id") or "").strip() or None,
+                            trigger_source=str(job.get("trigger_source") or "AUTO_SCHEDULER"),
+                            params_json={"bina_id": bid, "backlog_priority": True},
+                            expires_at=expires_at,
                         )
-                        break
-                    lid = str(row.get("id") or "").strip()
-                    bid = str(row.get("bina_id") or "").strip()
-                    if not lid or not bid:
-                        continue
-                    queued_job = self.repo.enqueue_pipeline_job(
-                        idempotency_key=f"initial:{bid}",
-                        job_type="RENDER_INITIAL",
-                        listing_id=lid,
-                        agency_id=str(job.get("agency_id") or row.get("agency_id") or "").strip() or None,
-                        trigger_source=str(job.get("trigger_source") or "AUTO_SCHEDULER"),
-                        params_json={"bina_id": bid, "backlog_priority": True},
-                        expires_at=expires_at,
-                    )
-                    if queued_job:
-                        self.repo.update_listing(lid, {"pipeline_status": "QUEUED"})
-                        backlog_renders_enqueued += 1
-                        if is_auto:
-                            today_count += 1
+                        if queued_job:
+                            self.repo.update_listing(lid, {"pipeline_status": "QUEUED"})
+                            filled_niches.add(row_niche)
+                            backlog_renders_enqueued += 1
+                            if is_auto:
+                                today_count += 1
 
                 special_opportunities_only = True
                 enqueue_renders = False
@@ -792,46 +801,51 @@ class BakuLocalWorker:
 
         manual_renders_enqueued = 0
         if force_max_renders > 0 and self.repo.is_configured():
-            backlog_fn = getattr(self.repo, "get_unrendered_backlog_listings", None)
-            candidates = backlog_fn(limit=max(20, limit)) if callable(backlog_fn) else []
-            if not candidates and isinstance(ingested, list):
-                candidates = ingested
-            picked: List[Dict[str, Any]] = []
-            used_niches = set()
-            for row in candidates or []:
-                if len(picked) >= force_max_renders:
-                    break
-                if not isinstance(row, dict):
-                    continue
-                niche_key = str(row.get("canonical_niche") or "GENERAL").upper()
-                if niche_key not in used_niches:
-                    used_niches.add(niche_key)
-                    picked.append(row)
-            for row in candidates or []:
-                if len(picked) >= force_max_renders:
-                    break
-                if isinstance(row, dict) and row not in picked:
-                    picked.append(row)
+            missing_niches = (
+                self.repo.get_niches_needing_ready_video(job.get("agency_id"))
+                if hasattr(self.repo, "get_niches_needing_ready_video")
+                else ["AFFORDABLE", "GENERAL", "LUXURY"]
+            )
+            if not missing_niches:
+                logger.info("Manual trigger: all 3 accounts already have 1 ready/queued video; nothing to render.")
+            else:
+                backlog_fn = getattr(self.repo, "get_unrendered_backlog_listings", None)
+                backlog_rows = backlog_fn(limit=max(30, limit)) if callable(backlog_fn) else []
+                candidates = list(backlog_rows or [])
+                if isinstance(ingested, list):
+                    candidates.extend(ingested)
 
-            utc_now = datetime.now(timezone.utc)
-            expires_at = (utc_now + timedelta(hours=max(1, int(AUTO_JOB_TTL_HOURS)))).isoformat()
-            for row in picked:
-                lid = str(row.get("id") or "").strip()
-                bid = str(row.get("bina_id") or "").strip()
-                if not lid or not bid:
-                    continue
-                q_job = self.repo.enqueue_pipeline_job(
-                    idempotency_key=f"manual3:{bid}:{int(utc_now.timestamp())}",
-                    job_type="RENDER_INITIAL",
-                    listing_id=lid,
-                    agency_id=str(job.get("agency_id") or row.get("agency_id") or "").strip() or None,
-                    trigger_source="WEB_UI",
-                    params_json={"bina_id": bid},
-                    expires_at=expires_at,
-                )
-                if q_job:
-                    self.repo.update_listing(lid, {"pipeline_status": "QUEUED"})
-                    manual_renders_enqueued += 1
+                picked: List[Dict[str, Any]] = []
+                used_niches = set()
+                for row in candidates:
+                    if len(picked) >= force_max_renders:
+                        break
+                    if not isinstance(row, dict):
+                        continue
+                    niche_key = str(row.get("canonical_niche") or "GENERAL").upper()
+                    if niche_key in missing_niches and niche_key not in used_niches:
+                        used_niches.add(niche_key)
+                        picked.append(row)
+
+                utc_now = datetime.now(timezone.utc)
+                expires_at = (utc_now + timedelta(hours=max(1, int(AUTO_JOB_TTL_HOURS)))).isoformat()
+                for row in picked:
+                    lid = str(row.get("id") or "").strip()
+                    bid = str(row.get("bina_id") or "").strip()
+                    if not lid or not bid:
+                        continue
+                    q_job = self.repo.enqueue_pipeline_job(
+                        idempotency_key=f"manual3:{bid}:{int(utc_now.timestamp())}",
+                        job_type="RENDER_INITIAL",
+                        listing_id=lid,
+                        agency_id=str(job.get("agency_id") or row.get("agency_id") or "").strip() or None,
+                        trigger_source="WEB_UI",
+                        params_json={"bina_id": bid},
+                        expires_at=expires_at,
+                    )
+                    if q_job:
+                        self.repo.update_listing(lid, {"pipeline_status": "QUEUED"})
+                        manual_renders_enqueued += 1
 
         return {
             "job_type": "SCRAPE_NEW",

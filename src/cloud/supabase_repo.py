@@ -2099,6 +2099,61 @@ class SupabaseRepo:
             logger.error("Exception in get_unrendered_listings: %s", exc)
         return []
 
+    def get_niches_needing_ready_video(self, agency_id: Optional[str] = None) -> List[str]:
+        """
+        Returns niches among ['AFFORDABLE', 'GENERAL', 'LUXURY'] that currently
+        have ZERO ready (COMPLETED, unpublished) videos AND ZERO QUEUED/RENDERING
+        videos, enforcing the 'max 1 ready video per account' rule.
+        """
+        target_niches = ["AFFORDABLE", "GENERAL", "LUXURY"]
+        if not self.enabled:
+            return target_niches
+        covered: set[str] = set()
+        try:
+            params: Dict[str, str] = {
+                "select": "id,canonical_niche,editorial_status,render_versions!inner(status)",
+                "render_versions.status": "eq.COMPLETED",
+            }
+            if agency_id:
+                params["agency_id"] = f"eq.{agency_id}"
+            resp = self.session.get(
+                self._rest_url("listings"),
+                headers=self._headers(),
+                params=params,
+                timeout=self.timeout,
+            )
+            if resp.status_code == 200:
+                for row in resp.json() or []:
+                    ed = str(row.get("editorial_status") or "").upper()
+                    if ed in ("PUBLISHED", "ARCHIVED", "REJECTED"):
+                        continue
+                    niche = str(row.get("canonical_niche") or "GENERAL").upper()
+                    if niche in target_niches:
+                        covered.add(niche)
+
+            q_params: Dict[str, str] = {
+                "select": "canonical_niche,pipeline_status",
+                "pipeline_status": "in.(QUEUED,RENDERING)",
+            }
+            if agency_id:
+                q_params["agency_id"] = f"eq.{agency_id}"
+            q_resp = self.session.get(
+                self._rest_url("listings"),
+                headers=self._headers(),
+                params=q_params,
+                timeout=self.timeout,
+            )
+            if q_resp.status_code == 200:
+                for row in q_resp.json() or []:
+                    niche = str(row.get("canonical_niche") or "GENERAL").upper()
+                    if niche in target_niches:
+                        covered.add(niche)
+        except Exception as exc:
+            logger.warning("get_niches_needing_ready_video failed: %s", exc)
+            return target_niches
+
+        return [n for n in target_niches if n not in covered]
+
     def get_unrendered_backlog_listings(self, limit: int = 20) -> List[Dict[str, Any]]:
         """
         Fetches active, non-duplicate listings that have no COMPLETED render_version
@@ -2113,7 +2168,7 @@ class SupabaseRepo:
                 self._rest_url("listings"),
                 headers=self._headers(),
                 params={
-                    "select": "id,agency_id,bina_id,title,pipeline_status,editorial_status,content_revision,created_at",
+                    "select": "id,agency_id,bina_id,title,canonical_niche,pipeline_status,editorial_status,content_revision,created_at",
                     "source_availability": "eq.ACTIVE",
                     "duplicate_resolution": "in.(NONE,FALSE_POSITIVE)",
                     "pipeline_status": "in.(NEW,FAILED)",

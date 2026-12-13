@@ -510,9 +510,10 @@ export function DashboardClient({
               disabled={now3Busy}
               onClick={handleTriggerNow3Videos}
               className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400 transition disabled:opacity-60"
+              title="Yalnız hazır videosu olmayan hesablar üçün (hər hesabda max 1 hazır video) render başladır"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>{now3Busy ? "Başladılır..." : "İndi 3 Video Düzəlt"}</span>
+              <span>{now3Busy ? "Başladılır..." : "Çatışmayanı Düzəlt (1/hesab)"}</span>
             </button>
           </div>
         }
