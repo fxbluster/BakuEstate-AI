@@ -455,26 +455,36 @@ export function GrowthRoadmapPanel({
             <p className="text-[11px] text-slate-400 leading-relaxed">{phaseMeta.desc}</p>
           </div>
 
-          {topInsights.length > 0 && (
-            <div className="space-y-2">
-              {topInsights.map((d) => {
-                const cardCls =
-                  d.severity === "action"
-                    ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
-                    : d.severity === "warn"
-                      ? "border-amber-500/40 bg-amber-500/10 text-amber-100"
-                      : "border-sky-500/40 bg-sky-500/10 text-sky-100";
-                return (
-                  <div key={d.id} className={`rounded-xl border px-3 py-2 space-y-0.5 ${cardCls}`}>
-                    <div className="text-xs font-bold">{d.title}</div>
-                    <p className="text-[11px] opacity-90 leading-snug">→ {d.action}</p>
-                  </div>
-                );
-              })}
+          {roadmap.is_weekly_review_day !== false ? (
+            topInsights.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-gold-300">
+                  Həftəlik Hesabat &amp; Format Qərarı (Bazar)
+                </div>
+                {topInsights.map((d) => {
+                  const cardCls =
+                    d.severity === "action"
+                      ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
+                      : d.severity === "warn"
+                        ? "border-amber-500/40 bg-amber-500/10 text-amber-100"
+                        : "border-sky-500/40 bg-sky-500/10 text-sky-100";
+                  return (
+                    <div key={d.id} className={`rounded-xl border px-3 py-2 space-y-0.5 ${cardCls}`}>
+                      <div className="text-xs font-bold">{d.title}</div>
+                      <p className="text-[11px] opacity-90 leading-snug">→ {d.action}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            )
+          ) : (
+            <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 px-3 py-2.5 text-[11px] text-slate-300">
+              <span className="font-semibold text-gold-300">Həftəlik Hesabat:</span>{" "}
+              Bütün statistikalar həftə boyu toplanır — format və hook qərarı həftədə 1 dəfə <strong>Bazar günü</strong> çıxarılır.
             </div>
           )}
 
-          {roadmap.content_tip && (
+          {roadmap.is_info_day_today && roadmap.content_tip && (
             <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3 space-y-1 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-gold-200">
@@ -735,7 +745,11 @@ export function GrowthRoadmapPanel({
                           TikTok: {ttTime} • IG Reels: {igTime}
                         </span>
                       </div>
-                      {slot.suggested_draft ? (
+                      {slot.is_info_day ? (
+                        <span className="text-[11px] font-semibold text-sky-300">
+                          Məlumat Günü • {slot.info_topic}
+                        </span>
+                      ) : slot.suggested_draft ? (
                         <Link
                           href={`/listings/${slot.suggested_draft.bina_id}`}
                           className="text-[11px] font-semibold text-emerald-300 hover:underline"

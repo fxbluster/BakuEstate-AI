@@ -203,7 +203,8 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
     expect(screen.getByText(/Qalib Hook: PRICE_FIRST/i)).not.toBeNull();
     expect(screen.getByText(/Qalib Müddət: 25-35s/i)).not.toBeNull();
-    expect(screen.getByText(/Baxış Var, Amma 0 Müştəri/i)).not.toBeNull();
+    expect(payload.diagnostics?.some((d) => /Baxış Var, Amma 0 Müştəri/i.test(d.title))).toBe(true);
+    expect(screen.getByText(/Bazar günü/i)).not.toBeNull();
   });
 
   it("computes Baku posting streak across edge cases", () => {
@@ -341,9 +342,20 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
 
     render(<GrowthRoadmapPanel roadmap={sundayPayload} memberRole="ADMIN" />);
     expect(screen.getByText("Bazar")).not.toBeNull();
-    expect(screen.getByText(/Günün Məlumat Videosu:/i)).not.toBeNull();
+    expect(screen.getByText(/Həftəlik Hesabat & Format Qərarı/i)).not.toBeNull();
     expect(screen.getAllByText(/TikTok \d{2}:\d{2}/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/IG Reels \d{2}:\d{2}/i).length).toBeGreaterThan(0);
+
+    // Wednesday (2026-12-16) should be Məlumat Videosu Günü
+    const wedPayload = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-16T06:00:00Z"),
+      growthPlanRaw: { started_at: "2026-12-14T00:00:00+04:00" },
+      publications: [],
+      readyDraftsByNiche: { AFFORDABLE: 1, GENERAL: 1, LUXURY: 1 },
+      leads30d: 0,
+    });
+    expect(wedPayload.is_info_day_today).toBe(true);
+    expect(wedPayload.rolling_7d_slots.filter((s) => s.is_today).every((s) => s.is_info_day)).toBe(true);
   });
 
   it("normalizes A/B winners and platform-gap diagnostics by niche median and platform", () => {

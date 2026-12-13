@@ -628,16 +628,23 @@ export function DashboardClient({
                             Vaxtı keçib
                           </span>
                         ) : null}
+                        {slot.is_info_day && (
+                          <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                            Məlumat Günü
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">
-                        {draft
-                          ? `#${draft.bina_id} • ${draft.title}${draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}`
-                          : "Hazır video yoxdur"}
+                        {slot.is_info_day
+                          ? `Mövzu: ${slot.info_topic || "Məlumat videosu"}`
+                          : draft
+                            ? `#${draft.bina_id} • ${draft.title}${draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}`
+                            : "Hazır video yoxdur"}
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {draft ? (
+                      {slot.is_info_day ? null : draft ? (
                         <Link
                           href={`/listings/${draft.bina_id}`}
                           className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"

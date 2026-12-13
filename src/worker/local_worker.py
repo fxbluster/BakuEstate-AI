@@ -733,6 +733,9 @@ class BakuLocalWorker:
         elif not auto_render_enabled:
             logger.info("Auto-render is disabled in agency_settings; SCRAPE_NEW will only collect listings without queueing renders.")
             enqueue_renders = False
+        elif not specific_id and _baku_now().weekday() == 2:
+            logger.info("Məlumat Videosu Günü (Çərşənbə Bakı): avtomatik elan videosu renderi dayandırıldı.")
+            enqueue_renders = False
         elif not specific_id:
             missing_niches = (
                 self.repo.get_niches_needing_ready_video(job.get("agency_id"))

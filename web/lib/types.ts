@@ -634,6 +634,8 @@ export interface RecommendedSlot {
   ready_drafts_count: number;
   needs_draft: boolean;
   suggested_draft?: ReadyDraftPreview | null;
+  is_info_day?: boolean;
+  info_topic?: string;
   is_today: boolean;
   reason: string;
 }
@@ -701,6 +703,8 @@ export interface GrowthRoadmapPayload {
   ig_account_insights?: Record<string, IgAccountInsightsSummary>;
   tiktok_account_insights?: Record<string, TikTokAccountInsightsSummary>;
   daily_ticks?: ActiveChannelNiche[];
+  is_info_day_today?: boolean;
+  is_weekly_review_day?: boolean;
 }
 
 export interface TikTokAccountInsightsSummary {

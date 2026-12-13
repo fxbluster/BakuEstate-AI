@@ -95,6 +95,17 @@ export const BAKU_SCHEDULE_PRIORS: Record<
   },
 };
 
+const INFO_DAY_TOPICS_BY_NICHE: Record<ActiveChannelNiche, string> = {
+  AFFORDABLE: "Yeni Tikili vs Köhnə Tikili: Gizli Xərclər",
+  GENERAL: "Kupça & İpoteka: Beh verməzdən əvvəl 3 sənəd",
+  LUXURY: "Ağ Şəhər & Sea Breeze: 5 illik İcarə Gəliri",
+};
+
+function getBakuWeekdayUtc(dateBaku: string): number {
+  const dt = new Date(`${dateBaku}T12:00:00Z`);
+  return Number.isNaN(dt.getTime()) ? -1 : dt.getUTCDay();
+}
+
 export const PLATFORM_VIEW_MULTIPLIER: Record<"INSTAGRAM_REELS" | "TIKTOK", number> = {
   INSTAGRAM_REELS: 1.0,
   TIKTOK: 1.5,
@@ -1055,6 +1066,7 @@ export function buildGrowthRoadmapPayload(params: {
   for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
     const dateBaku = addDaysToBakuDate(bakuNow.date_baku, dayOffset);
     const dayType = getBakuDayType(dateBaku);
+    const isInfoDay = getBakuWeekdayUtc(dateBaku) === 3; // Çərşənbə = Məlumat Videosu Günü
     const isToday = dayOffset === 0;
     const slotsForDay = isToday ? remainingTodayListings : dailyCap;
 
@@ -1106,7 +1118,9 @@ export function buildGrowthRoadmapPayload(params: {
         remainingPlatforms,
       });
 
-      const suggestedDraft = params.readyDraftItemsByNiche?.[chosenNiche] ?? null;
+      const suggestedDraft = isInfoDay
+        ? null
+        : (params.readyDraftItemsByNiche?.[chosenNiche] ?? null);
 
       daySlots.push({
         date_baku: dateBaku,
@@ -1123,12 +1137,15 @@ export function buildGrowthRoadmapPayload(params: {
         account_handle: handles[chosenNiche],
         platforms_remaining: remainingPlatforms,
         platforms_completed: completedToday,
-        ready_drafts_count: draftsCount,
-        needs_draft: draftsCount === 0,
+        ready_drafts_count: isInfoDay ? 0 : draftsCount,
+        needs_draft: isInfoDay ? false : draftsCount === 0,
         suggested_draft: suggestedDraft,
+        is_info_day: isInfoDay,
+        info_topic: isInfoDay ? INFO_DAY_TOPICS_BY_NICHE[chosenNiche] : undefined,
         is_today: isToday,
-        reason:
-          publishedRows.length < 10
+        reason: isInfoDay
+          ? `${staggered.windowLabel} • Məlumat Videosu Günü`
+          : publishedRows.length < 10
             ? `${staggered.windowLabel} • TT ${staggered.ttTime} / IG ${staggered.igTime}`
             : `${staggered.windowLabel} • Bayesian + Bakı pik (TT ${staggered.ttTime} / IG ${staggered.igTime})`,
       });
@@ -1201,6 +1218,8 @@ export function buildGrowthRoadmapPayload(params: {
     ...(params.igAccountInsights ? { ig_account_insights: params.igAccountInsights } : {}),
     ...(params.tiktokAccountInsights ? { tiktok_account_insights: params.tiktokAccountInsights } : {}),
     daily_ticks: params.dailyTicks ?? [],
+    is_info_day_today: getBakuWeekdayUtc(bakuNow.date_baku) === 3,
+    is_weekly_review_day: getBakuWeekdayUtc(bakuNow.date_baku) === 0,
   };
 }
 
