@@ -191,7 +191,7 @@ export function DashboardClient({
       }
       setFeedback({
         type: "ok",
-        text: "İndi 3 yeni video üçün Bina.az taraması və render növbəsi başladıldı! Worker bir neçə dəqiqəyə hazırlayacaq.",
+        text: "Çatışmayan hesablar üçün Bina.az taraması və render növbəsi başladıldı (hər hesabda max 1 hazır video).",
       });
     } catch (err) {
       setFeedback({
