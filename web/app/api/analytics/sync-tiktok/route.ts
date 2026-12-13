@@ -10,6 +10,13 @@ interface TikTokCred {
   access_token?: string;
   refresh_token?: string;
   expires_at?: string;
+  business_id?: string;
+  business_access_token?: string;
+}
+
+interface TikTokBusinessCred {
+  business_id?: string;
+  access_token?: string;
 }
 
 interface TikTokVideoItem {
@@ -21,6 +28,92 @@ interface TikTokVideoItem {
   like_count?: number;
   comment_count?: number;
   share_count?: number;
+  saves_count?: number | null;
+  reach_count?: number | null;
+  avg_watch_sec?: number | null;
+}
+
+const BUSINESS_INSIGHT_FIELDS = [
+  "item_id",
+  "create_time",
+  "share_url",
+  "video_views",
+  "likes",
+  "comments",
+  "shares",
+  "favorites",
+  "reach",
+  "average_time_watched",
+  "full_video_watched_rate",
+];
+
+const BUSINESS_BASIC_FIELDS = [
+  "item_id",
+  "create_time",
+  "share_url",
+  "video_views",
+  "likes",
+  "comments",
+  "shares",
+  "favorites",
+  "reach",
+];
+
+function mapBusinessVideoRow(v: Record<string, unknown>): TikTokVideoItem | null {
+  const id = typeof v.item_id === "string" ? v.item_id : "";
+  if (!id) return null;
+  const avgWatch =
+    typeof v.average_time_watched === "number" && Number.isFinite(v.average_time_watched)
+      ? Number(v.average_time_watched.toFixed(2))
+      : null;
+  return {
+    id,
+    create_time: typeof v.create_time === "number" ? v.create_time : undefined,
+    share_url: typeof v.share_url === "string" ? v.share_url : undefined,
+    view_count: typeof v.video_views === "number" ? v.video_views : 0,
+    like_count: typeof v.likes === "number" ? v.likes : 0,
+    comment_count: typeof v.comments === "number" ? v.comments : 0,
+    share_count: typeof v.shares === "number" ? v.shares : 0,
+    saves_count: typeof v.favorites === "number" ? v.favorites : null,
+    reach_count: typeof v.reach === "number" ? v.reach : null,
+    avg_watch_sec: avgWatch,
+  };
+}
+
+async function fetchTikTokBusinessVideos(
+  businessId: string,
+  accessToken: string
+): Promise<{ videos: TikTokVideoItem[]; error?: string }> {
+  for (const fields of [BUSINESS_INSIGHT_FIELDS, BUSINESS_BASIC_FIELDS]) {
+    const qs = new URLSearchParams({
+      business_id: businessId,
+      fields: JSON.stringify(fields),
+      max_count: "20",
+    });
+    const res = await fetch(
+      `https://business-api.tiktok.com/open_api/v1.3/business/video/list/?${qs.toString()}`,
+      {
+        method: "GET",
+        headers: { "Access-Token": accessToken },
+        cache: "no-store",
+      }
+    );
+    const json = (await res.json().catch(() => ({}))) as {
+      code?: number;
+      message?: string;
+      data?: { videos?: Array<Record<string, unknown>> };
+    };
+    if (res.ok && json?.code === 0 && Array.isArray(json?.data?.videos)) {
+      const mapped = json.data.videos
+        .map(mapBusinessVideoRow)
+        .filter((x): x is TikTokVideoItem => x !== null);
+      return { videos: mapped };
+    }
+    if (fields === BUSINESS_BASIC_FIELDS) {
+      return { videos: [], error: json?.message || String(res.status) };
+    }
+  }
+  return { videos: [] };
 }
 
 function extractTikTokVideoId(url: string | null | undefined): string | null {
@@ -58,10 +151,30 @@ export async function POST(request: Request) {
     client_secret?: string;
   };
   const tiktokSync = { ...((rules.tiktok_sync || {}) as Record<string, TikTokCred>) };
+  const tiktokBusinessSync = (rules.tiktok_business_sync || {}) as Record<
+    string,
+    TikTokBusinessCred
+  >;
 
   let rulesDirty = false;
   const videosByNiche = new Map<string, TikTokVideoItem[]>();
   const errors: string[] = [];
+
+  for (const [niche, bCred] of Object.entries(tiktokBusinessSync)) {
+    if (!bCred?.access_token || !bCred?.business_id) continue;
+    try {
+      const bRes = await fetchTikTokBusinessVideos(bCred.business_id, bCred.access_token);
+      if (bRes.videos.length > 0) {
+        videosByNiche.set(niche, bRes.videos);
+      } else if (bRes.error) {
+        errors.push(`${niche} (Business API): ${bRes.error}`);
+      }
+    } catch (e) {
+      errors.push(
+        `${niche} (Business API): ${e instanceof Error ? e.message : "network error"}`
+      );
+    }
+  }
 
   for (const [niche, cred] of Object.entries(tiktokSync)) {
     if (!cred?.access_token) continue;
@@ -107,6 +220,21 @@ export async function POST(request: Request) {
         }
       } catch {
         // Continue with existing token
+      }
+    }
+
+    if (cred.business_access_token && (cred.business_id || cred.open_id)) {
+      try {
+        const bRes = await fetchTikTokBusinessVideos(
+          cred.business_id || cred.open_id!,
+          cred.business_access_token
+        );
+        if (bRes.videos.length > 0) {
+          videosByNiche.set(niche, bRes.videos);
+          continue;
+        }
+      } catch {
+        // Fall back to Display API v2
       }
     }
 
@@ -177,17 +305,28 @@ export async function POST(request: Request) {
     );
     if (!matched) continue;
 
+    const updatePayload: Record<string, unknown> = {
+      external_post_id: matched.id,
+      views_count: Number(matched.view_count || 0),
+      likes_count: Number(matched.like_count || 0),
+      comments_count: Number(matched.comment_count || 0),
+      shares_count: Number(matched.share_count || 0),
+      telemetry_status: "ACTIVE",
+      last_scraped_at: new Date().toISOString(),
+    };
+    if (matched.saves_count !== null && matched.saves_count !== undefined) {
+      updatePayload.saves_count = matched.saves_count;
+    }
+    if (matched.reach_count !== null && matched.reach_count !== undefined) {
+      updatePayload.reach_count = matched.reach_count;
+    }
+    if (matched.avg_watch_sec !== null && matched.avg_watch_sec !== undefined) {
+      updatePayload.avg_watch_sec = matched.avg_watch_sec;
+    }
+
     const { error: updErr } = await supabase
       .from("publications")
-      .update({
-        external_post_id: matched.id,
-        views_count: Number(matched.view_count || 0),
-        likes_count: Number(matched.like_count || 0),
-        comments_count: Number(matched.comment_count || 0),
-        shares_count: Number(matched.share_count || 0),
-        telemetry_status: "ACTIVE",
-        last_scraped_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq("id", pub.id)
       .eq("agency_id", agencyId);
 

@@ -17,6 +17,7 @@ logger = logging.getLogger("BakuEstate-AI.OfficialSync")
 
 GRAPH_API_BASE = "https://graph.facebook.com/v21.0"
 TIKTOK_API_BASE = "https://open.tiktokapis.com/v2"
+TIKTOK_BUSINESS_API_BASE = "https://business-api.tiktok.com/open_api/v1.3"
 
 
 def extract_ig_shortcode(url: Optional[str]) -> Optional[str]:
@@ -264,14 +265,47 @@ def sync_agency_official_metrics(
                     logger.warning("TikTok token refresh failed for %s: %s", niche, exc)
 
             try:
-                vr = requests.post(
-                    f"{TIKTOK_API_BASE}/video/list/?fields=id,create_time,title,share_url,like_count,comment_count,share_count,view_count",
-                    headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
-                    json={"max_count": 20},
-                    timeout=12,
-                )
-                if vr.ok:
-                    videos_by_niche[niche] = (vr.json().get("data") or {}).get("videos") or []
+                if cred.get("business_access_token") and (cred.get("business_id") or cred.get("open_id")):
+                    b_id = cred.get("business_id") or cred.get("open_id")
+                    b_tok = cred["business_access_token"]
+                    for fields_json in (
+                        '["item_id","create_time","share_url","video_views","likes","comments","shares","favorites","reach","average_time_watched","full_video_watched_rate"]',
+                        '["item_id","create_time","share_url","video_views","likes","comments","shares","favorites","reach"]',
+                    ):
+                        br = requests.get(
+                            f"{TIKTOK_BUSINESS_API_BASE}/business/video/list/",
+                            headers={"Access-Token": b_tok},
+                            params={"business_id": b_id, "fields": fields_json, "max_count": 20},
+                            timeout=12,
+                        )
+                        bj = br.json() if br.ok else {}
+                        if br.ok and bj.get("code") == 0 and isinstance((bj.get("data") or {}).get("videos"), list):
+                            videos_by_niche[niche] = [
+                                {
+                                    "id": v.get("item_id"),
+                                    "view_count": v.get("video_views", 0),
+                                    "like_count": v.get("likes", 0),
+                                    "comment_count": v.get("comments", 0),
+                                    "share_count": v.get("shares", 0),
+                                    "saves_count": v.get("favorites"),
+                                    "reach_count": v.get("reach"),
+                                    "avg_watch_sec": round(float(v["average_time_watched"]), 2)
+                                    if isinstance(v.get("average_time_watched"), (int, float))
+                                    else None,
+                                }
+                                for v in bj["data"]["videos"]
+                                if v.get("item_id")
+                            ]
+                            break
+                if niche not in videos_by_niche:
+                    vr = requests.post(
+                        f"{TIKTOK_API_BASE}/video/list/?fields=id,create_time,title,share_url,like_count,comment_count,share_count,view_count",
+                        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"},
+                        json={"max_count": 20},
+                        timeout=12,
+                    )
+                    if vr.ok:
+                        videos_by_niche[niche] = (vr.json().get("data") or {}).get("videos") or []
             except Exception as exc:
                 logger.warning("TikTok video/list failed for %s: %s", niche, exc)
 
@@ -296,18 +330,26 @@ def sync_agency_official_metrics(
             if not matched:
                 continue
 
+            patch_json: Dict[str, Any] = {
+                "external_post_id": matched["id"],
+                "views_count": int(matched.get("view_count") or 0),
+                "likes_count": int(matched.get("like_count") or 0),
+                "comments_count": int(matched.get("comment_count") or 0),
+                "shares_count": int(matched.get("share_count") or 0),
+                "telemetry_status": "ACTIVE",
+                "last_scraped_at": now_iso,
+            }
+            if matched.get("saves_count") is not None:
+                patch_json["saves_count"] = int(matched["saves_count"])
+            if matched.get("reach_count") is not None:
+                patch_json["reach_count"] = int(matched["reach_count"])
+            if matched.get("avg_watch_sec") is not None:
+                patch_json["avg_watch_sec"] = float(matched["avg_watch_sec"])
+
             patch = repo.session.patch(
                 repo._rest_url("publications"),
                 params={"id": f"eq.{pub['id']}", "agency_id": f"eq.{agency_id}"},
-                json={
-                    "external_post_id": matched["id"],
-                    "views_count": int(matched.get("view_count") or 0),
-                    "likes_count": int(matched.get("like_count") or 0),
-                    "comments_count": int(matched.get("comment_count") or 0),
-                    "shares_count": int(matched.get("share_count") or 0),
-                    "telemetry_status": "ACTIVE",
-                    "last_scraped_at": now_iso,
-                },
+                json=patch_json,
                 timeout=12,
             )
             if patch.status_code < 300:
