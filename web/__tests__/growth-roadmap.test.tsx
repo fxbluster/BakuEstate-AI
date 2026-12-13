@@ -327,7 +327,7 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     expect(sundayPayload.day_type).toBe("SUNDAY");
     expect(sundayPayload.daily_listing_cap).toBe(3);
     expect(sundayPayload.content_tip).toBeDefined();
-    expect(sundayPayload.rolling_7d_slots.length).toBe(21); // 7 days * 3 listings/day
+    expect(sundayPayload.rolling_7d_slots.length).toBe(19); // 6 listing days * 3 + 1 Wednesday info day * 1
 
     for (const slot of sundayPayload.rolling_7d_slots) {
       const ig = slot.platform_times?.INSTAGRAM_REELS;

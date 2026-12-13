@@ -1068,7 +1068,7 @@ export function buildGrowthRoadmapPayload(params: {
     const dayType = getBakuDayType(dateBaku);
     const isInfoDay = getBakuWeekdayUtc(dateBaku) === 3; // Çərşənbə = Məlumat Videosu Günü
     const isToday = dayOffset === 0;
-    const slotsForDay = isToday ? remainingTodayListings : dailyCap;
+    const slotsForDay = isInfoDay ? (isToday && remainingTodayListings === 0 ? 0 : 1) : isToday ? remainingTodayListings : dailyCap;
 
     if (isToday && slotsForDay === 0) {
       continue;
@@ -1091,13 +1091,15 @@ export function buildGrowthRoadmapPayload(params: {
           : [...ACTIVE_CHANNEL_NICHES];
       const pool = candidatePool.length > 0 ? candidatePool : [...ACTIVE_CHANNEL_NICHES];
 
-      const chosenNiche = pool.sort((a, b) => {
-        const aHasDraft = (params.readyDraftsByNiche[a] || 0) > 0 ? 0 : 1;
-        const bHasDraft = (params.readyDraftsByNiche[b] || 0) > 0 ? 0 : 1;
-        if (aHasDraft !== bHasDraft) return aHasDraft - bHasDraft;
-        if (simWeekCounts[a] !== simWeekCounts[b]) return simWeekCounts[a] - simWeekCounts[b];
-        return NICHE_TIE_ORDER[a] - NICHE_TIE_ORDER[b];
-      })[0];
+      const chosenNiche: ActiveChannelNiche = isInfoDay
+        ? "GENERAL"
+        : pool.sort((a, b) => {
+            const aHasDraft = (params.readyDraftsByNiche[a] || 0) > 0 ? 0 : 1;
+            const bHasDraft = (params.readyDraftsByNiche[b] || 0) > 0 ? 0 : 1;
+            if (aHasDraft !== bHasDraft) return aHasDraft - bHasDraft;
+            if (simWeekCounts[a] !== simWeekCounts[b]) return simWeekCounts[a] - simWeekCounts[b];
+            return NICHE_TIE_ORDER[a] - NICHE_TIE_ORDER[b];
+          })[0];
 
       usedNichesForDay.add(chosenNiche);
       simWeekCounts[chosenNiche] += 2; // 2 platforms per listing
