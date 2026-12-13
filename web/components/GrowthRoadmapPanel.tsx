@@ -260,6 +260,7 @@ export function GrowthRoadmapPanel({
 
   const nextSlot = roadmap.today_next_slot;
   const nextNicheTheme = nextSlot ? NICHE_THEME[nextSlot.niche] : null;
+  const todaySlots = dayBuckets[0]?.slots || [];
 
   return (
     <div className="space-y-5">
@@ -333,6 +334,42 @@ export function GrowthRoadmapPanel({
                       : `${nextSlot.ready_drafts_count} hazır video var`}
                   </span>
                 </div>
+
+                {todaySlots.length > 1 && (
+                  <div className="pt-2 space-y-1.5">
+                    <div className="text-[11px] font-semibold text-slate-400">
+                      Bugünkü bütün paylaşımlar ({todaySlots.length} video):
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                      {todaySlots.map((slot, idx) => {
+                        const st = NICHE_THEME[slot.niche];
+                        const ttT = slot.platform_times?.TIKTOK || slot.time_baku;
+                        const igT = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
+                        return (
+                          <div
+                            key={`${slot.niche}-${idx}`}
+                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] bg-obsidian-950/75 ${
+                              idx === 0 ? "border-gold-500/40" : "border-slate-800"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 font-mono">
+                              <span className="font-bold text-slate-200">
+                                {idx + 1}. {st.label}
+                              </span>
+                              <span className={`h-2 w-2 rounded-full ${st.dot}`} />
+                            </div>
+                            <div className="truncate font-mono text-[10px] text-slate-300">
+                              {slot.account_handle}
+                            </div>
+                            <div className="font-mono text-[10px] text-gold-300">
+                              TT {ttT} • IG {igT}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-1.5">
@@ -702,26 +739,35 @@ export function GrowthRoadmapPanel({
                   <span className="text-xs font-bold text-slate-100">
                     {bucket.label}
                   </span>
-                  {theme && <span className={`h-2 w-2 rounded-full ${theme.dot}`} />}
+                  <div className="flex items-center gap-1">
+                    {bucket.slots.length > 0
+                      ? bucket.slots.map((s, idx) => (
+                          <span
+                            key={`${s.niche}-${idx}`}
+                            className={`h-2 w-2 rounded-full ${NICHE_THEME[s.niche].dot}`}
+                          />
+                        ))
+                      : theme && <span className={`h-2 w-2 rounded-full ${theme.dot}`} />}
+                  </div>
                 </div>
 
                 {bucket.isCompletedToday ? (
                   <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                     Tamamlanıb
                   </span>
-                ) : bucket.primarySlot ? (
+                ) : bucket.slots.length > 0 ? (
                   <div className="space-y-1">
-                    <div className="font-mono text-xs font-semibold text-gold-300">
-                      {bucket.primarySlot.time_baku}
-                    </div>
-                    <div className="truncate text-[10px] font-mono text-slate-400">
-                      {bucket.primarySlot.account_handle}
-                    </div>
-                    {bucket.slots.length > 1 && (
-                      <div className="text-[10px] text-slate-400">
-                        +{bucket.slots.length - 1} slot
+                    {bucket.slots.slice(0, 3).map((s, idx) => (
+                      <div
+                        key={`${s.niche}-${idx}`}
+                        className="flex items-center justify-between gap-1 text-[10px] font-mono"
+                      >
+                        <span className="text-gold-300 font-semibold">{s.time_baku}</span>
+                        <span className="truncate text-slate-400">
+                          {NICHE_THEME[s.niche].label}
+                        </span>
                       </div>
-                    )}
+                    ))}
                   </div>
                 ) : (
                   <span className="text-[10px] text-slate-500">Slot yoxdur</span>
@@ -754,28 +800,28 @@ export function GrowthRoadmapPanel({
               <div className="space-y-1.5">
                 {selectedBucket.slots.map((slot, idx) => {
                   const t = NICHE_THEME[slot.niche];
+                  const ttTime = slot.platform_times?.TIKTOK || slot.time_baku;
+                  const igTime = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
                   return (
                     <div
                       key={`${slot.date_baku}-${slot.niche}-${idx}`}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-obsidian-900/70 px-3 py-2 text-xs"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-gold-300">
-                          {slot.time_baku}
+                        <span className="font-mono font-bold text-slate-300">
+                          {idx + 1}.
                         </span>
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[10px] font-mono ${t.badge}`}
                         >
                           {slot.account_handle}
                         </span>
+                        <span className="font-mono text-[11px] text-gold-300">
+                          TikTok: {ttTime} • IG Reels: {igTime}
+                        </span>
                       </div>
                       <span className="text-[11px] text-slate-400">
-                        {slot.platform_times
-                          ? `TT ${slot.platform_times.TIKTOK || slot.time_baku} / IG ${slot.platform_times.INSTAGRAM_REELS || slot.time_baku}`
-                          : slot.platforms_remaining
-                              .map((ch) => (ch === "INSTAGRAM_REELS" ? "IG Reels" : "TikTok"))
-                              .join(" + ")}{" "}
-                        • {slot.needs_draft ? "Draft yoxdur" : `${slot.ready_drafts_count} hazır`}
+                        {slot.needs_draft ? "Draft yoxdur" : `${slot.ready_drafts_count} hazır`}
                       </span>
                     </div>
                   );
