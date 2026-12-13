@@ -122,7 +122,14 @@ export async function loadAgencyGrowthRoadmap(
     hourlyRows = buildHourlyPerfFromPublications(publications);
   }
 
-  const payload = buildGrowthRoadmapPayload({
+  const igAccountInsights = nicheRules.ig_account_insights as
+    | Record<string, IgAccountInsightsSummary>
+    | undefined;
+  const tiktokAccountInsights = nicheRules.tiktok_account_insights as
+    | Record<string, TikTokAccountInsightsSummary>
+    | undefined;
+
+  return buildGrowthRoadmapPayload({
     now,
     growthPlanRaw,
     publications,
@@ -130,21 +137,11 @@ export async function loadAgencyGrowthRoadmap(
     readyDraftsByNiche,
     leads30d: leadsRes.count || 0,
     channelHandles,
+    igAccountInsights:
+      igAccountInsights && typeof igAccountInsights === "object" ? igAccountInsights : undefined,
+    tiktokAccountInsights:
+      tiktokAccountInsights && typeof tiktokAccountInsights === "object"
+        ? tiktokAccountInsights
+        : undefined,
   });
-
-  const igAccountInsights = nicheRules.ig_account_insights as
-    | Record<string, IgAccountInsightsSummary>
-    | undefined;
-  if (igAccountInsights && typeof igAccountInsights === "object") {
-    payload.ig_account_insights = igAccountInsights;
-  }
-
-  const tiktokAccountInsights = nicheRules.tiktok_account_insights as
-    | Record<string, TikTokAccountInsightsSummary>
-    | undefined;
-  if (tiktokAccountInsights && typeof tiktokAccountInsights === "object") {
-    payload.tiktok_account_insights = tiktokAccountInsights;
-  }
-
-  return payload;
 }

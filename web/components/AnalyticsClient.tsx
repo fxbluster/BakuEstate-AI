@@ -724,12 +724,23 @@ export function AnalyticsClient({
     if (platformFilter !== "ALL") {
       return leaderboard.map((item) => {
         const ov = metricOverrides[item.id];
+        const raw = item as unknown as {
+          reach_count?: number | null;
+          avg_watch_sec?: number | null;
+          saves_count?: number | null;
+        };
         return {
           key: item.id,
           primary: item,
           totalViews: ov ? ov.views_count : item.views_count || 0,
           totalLikes: ov ? ov.likes_count : item.likes_count || 0,
           totalLeads: item.leads_count || 0,
+          totalReach: Number(raw.reach_count || 0),
+          totalSaves: Number(raw.saves_count || 0),
+          avgWatchSec:
+            typeof raw.avg_watch_sec === "number" && raw.avg_watch_sec > 0
+              ? raw.avg_watch_sec
+              : null,
           maxNer: item.ner_score,
           platforms: [item],
         };
@@ -744,6 +755,9 @@ export function AnalyticsClient({
         totalViews: number;
         totalLikes: number;
         totalLeads: number;
+        totalReach: number;
+        totalSaves: number;
+        avgWatchSec: number | null;
         maxNer: number | null;
         platforms: EnrichedPublication[];
       }
@@ -754,6 +768,17 @@ export function AnalyticsClient({
       const ov = metricOverrides[item.id];
       const views = ov ? ov.views_count : item.views_count || 0;
       const likes = ov ? ov.likes_count : item.likes_count || 0;
+      const raw = item as unknown as {
+        reach_count?: number | null;
+        avg_watch_sec?: number | null;
+        saves_count?: number | null;
+      };
+      const reach = Number(raw.reach_count || 0);
+      const saves = Number(raw.saves_count || 0);
+      const watch =
+        typeof raw.avg_watch_sec === "number" && raw.avg_watch_sec > 0
+          ? raw.avg_watch_sec
+          : null;
       const existing = groups.get(key);
       if (!existing) {
         groups.set(key, {
@@ -762,6 +787,9 @@ export function AnalyticsClient({
           totalViews: views,
           totalLikes: likes,
           totalLeads: item.leads_count || 0,
+          totalReach: reach,
+          totalSaves: saves,
+          avgWatchSec: watch,
           maxNer: item.ner_score ?? null,
           platforms: [item],
         });
@@ -769,6 +797,11 @@ export function AnalyticsClient({
         existing.totalViews += views;
         existing.totalLikes += likes;
         existing.totalLeads += item.leads_count || 0;
+        existing.totalReach += reach;
+        existing.totalSaves += saves;
+        if (watch !== null && (existing.avgWatchSec === null || watch > existing.avgWatchSec)) {
+          existing.avgWatchSec = watch;
+        }
         if (
           item.ner_score != null &&
           (existing.maxNer == null || item.ner_score > existing.maxNer)
@@ -1703,8 +1736,23 @@ export function AnalyticsClient({
                         <Eye className="h-3 w-3 text-sky-400" />
                         <span>{formatCompactNumber(group.totalViews)}</span>
                       </p>
-                      <p className="text-[10px] text-slate-400">baxış</p>
+                      <p className="text-[10px] text-slate-400">
+                        {group.totalReach > 0
+                          ? `${formatCompactNumber(group.totalReach)} nəfər`
+                          : "baxış"}
+                      </p>
                     </div>
+
+                    {(group.avgWatchSec !== null || group.totalSaves > 0) && (
+                      <div className="text-right hidden sm:block">
+                        <p className="text-xs font-bold text-emerald-300">
+                          {group.avgWatchSec !== null ? `${group.avgWatchSec}s` : `${group.totalSaves} save`}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {group.avgWatchSec !== null ? "orta baxış" : "saxlama"}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="text-right">
                       <p className="text-xs font-bold text-rose-300 flex items-center gap-1 justify-end">

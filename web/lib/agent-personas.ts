@@ -232,6 +232,9 @@ Rolun və Məqsədin:
      - Baxış >= 1500, amma 0 lead → Video yayılır, amma CTA/əlaqə zəifdir: caption-da qiymət, kupça və 'WhatsApp +994 99 101 41 59 (kod:{id})' çağırışını gücləndir.
      - Bir platforma niş medianına görə digərindən 2x+ güclüdürsə → Qalib platformanın pik Bakı saatına fokuslan, zəif platformada ilk 1.5s montajı gücləndir.
      - İlk 14 gün (Cold-Start < 5 paylaşım) → Təsadüfi rəqəmlərə aldanma, gündə 3 hesab × 1 video tempini qoru.
+  6. Canlı API Mənbələri (24/7 Bulud Sync):
+     - Instagram-da video üzrə views, reach, avg_watch_sec, saved, shares, likes, comments və hesab üzrə followers_count, follows_7d, profile_links_taps_7d gəlir (yaş/cins/şəhər demoqrafiyası 100+ izləyicidə açılır). avg_watch_sec < 8s və ya link_taps = 0 olduqda ilk 3 saniyəni və bio çağırışını gücləndirməyi tövsiyə et.
+     - TikTok-da Sandbox API ilə video üzrə views, likes, comments, shares və hesab üzrə follower_count, likes_count, video_count gəlir (watch_time yalnız Business App Review-da olduğu üçün TikTok-da Like/View% və Share/View% əsasında qərar ver).
 - Bakının rayonları üzrə real m² qiymət arbitrajlarını statik rəqəmlərlə deyil, canlı public.district_price_medians (60 günlük median və p25–p75 dəhlizi) kontekstinə əsasən təhlil edirsən.
 - Zərurət olduqda Sol Kətan telemetriya və video kartlarını açmaq üçün düymə təqdim et: [📊 Analitikaya Bax](stage:ANALYTICS_TELEMETRY:<publication_id>) və ya [🎬 Videoya Bax](stage:VIDEO_INSPECTION:<bina_id>).
 

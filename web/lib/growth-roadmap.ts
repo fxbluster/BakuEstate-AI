@@ -595,8 +595,24 @@ export function computeSocialDiagnostics(params: {
   videosThisWeek: number;
   weeklyTarget: number;
   daysSinceStart: number;
+  avgWatchSec?: number | null;
+  totalSaves?: number;
+  igViews?: number;
+  profileLinkTaps7d?: number;
+  hasIgAccountInsights?: boolean;
 }): NonNullable<GrowthRoadmapPayload["diagnostics"]> {
-  const { publishedRows, leads30d, videosThisWeek, weeklyTarget, daysSinceStart } = params;
+  const {
+    publishedRows,
+    leads30d,
+    videosThisWeek,
+    weeklyTarget,
+    daysSinceStart,
+    avgWatchSec,
+    totalSaves = 0,
+    igViews: igViewsParam = 0,
+    profileLinkTaps7d = 0,
+    hasIgAccountInsights = false,
+  } = params;
   const diagnostics: NonNullable<GrowthRoadmapPayload["diagnostics"]> = [];
 
   let totalViews = 0;
@@ -686,6 +702,39 @@ export function computeSocialDiagnostics(params: {
           : "TikTok-da daha aqressiv A/B sınağı aparın, IG üçün isə saxlanma (Save) dəyəri olan məlumatları önə çıxarın.",
       });
     }
+  }
+
+  if (typeof avgWatchSec === "number" && avgWatchSec > 0 && avgWatchSec < 8) {
+    diagnostics.push({
+      id: "low-watch-time",
+      severity: "action",
+      title: `Orta İzləmə Aşağıdır (${avgWatchSec}s)`,
+      evidence: `Instagram Reels orta izləmə müddəti ${avgWatchSec} saniyədir (hədəf ≥ 8–12s).`,
+      action:
+        "İlk 3 saniyədə izləyici qaçır — girişdəki salamlaşmanı kəsib qiymət + ərazi şokunu 0:00-a çəkin.",
+    });
+  }
+
+  if (igViewsParam >= 200 && totalSaves === 0) {
+    diagnostics.push({
+      id: "low-saves",
+      severity: "warn",
+      title: "Saxlama (Save) Yoxdur",
+      evidence: `${igViewsParam} IG baxışına qarşı 0 saxlama qeydə alınıb.`,
+      action:
+        "İzləyirlər, amma yadda saxlamırlar — videoya rayon m² müqayisəsi və Kupça/İpoteka detalı əlavə edin.",
+    });
+  }
+
+  if (hasIgAccountInsights && totalViews >= 300 && profileLinkTaps7d === 0) {
+    diagnostics.push({
+      id: "zero-link-taps",
+      severity: "warn",
+      title: "Bio Link Klikləri 0-dır",
+      evidence: `${totalViews} cəmi baxışa qarşı son 7 gündə 0 profil link kliki.`,
+      action:
+        "Son kadrda konkret WhatsApp / bio link çağırışını gücləndirin.",
+    });
   }
 
   if (daysSinceStart >= 3 && videosThisWeek < weeklyTarget) {
@@ -784,8 +833,8 @@ function pickStaggeredPlatformTimes(params: {
   const { dayType, slotIndex, isToday, bakuNowHour, igTopHours, ttTopHours, remainingPlatforms } =
     params;
 
-  const ttCandidates = isToday ? ttTopHours.filter((h) => h >= bakuNowHour) : ttTopHours;
-  const igCandidates = isToday ? igTopHours.filter((h) => h >= bakuNowHour) : igTopHours;
+  const ttCandidates = isToday ? ttTopHours.filter((h) => h > bakuNowHour) : ttTopHours;
+  const igCandidates = isToday ? igTopHours.filter((h) => h > bakuNowHour) : igTopHours;
   const ttPool = ttCandidates.length > 0 ? ttCandidates : ttTopHours;
   const igPool = igCandidates.length > 0 ? igCandidates : igTopHours;
 
@@ -837,6 +886,8 @@ export function buildGrowthRoadmapPayload(params: {
   readyDraftsByNiche: Record<ActiveChannelNiche, number>;
   leads30d: number;
   channelHandles?: Partial<Record<ActiveChannelNiche, string>>;
+  igAccountInsights?: GrowthRoadmapPayload["ig_account_insights"];
+  tiktokAccountInsights?: GrowthRoadmapPayload["tiktok_account_insights"];
 }): GrowthRoadmapPayload {
   const now = params.now ?? new Date();
   const bakuNow = getBakuDateParts(now);
@@ -1065,12 +1116,26 @@ export function buildGrowthRoadmapPayload(params: {
   const todayNextSlot = rolling7dSlots.find((s) => s.is_today) || null;
   const engagementHealth = computeEngagementHealth(publishedRows);
   const abSummary = computeAbSummary(publishedRows);
+  const igAccountEntries = Object.values(params.igAccountInsights || {});
+  const profileLinkTaps7d = igAccountEntries.reduce(
+    (sum, item) => sum + Number(item?.profile_links_taps_7d || 0),
+    0
+  );
+  const igTotalViews = publishedRows
+    .filter((p) => p.channel !== "TIKTOK")
+    .reduce((sum, p) => sum + Math.max(0, Number(p.views_count || 0)), 0);
+
   const diagnostics = computeSocialDiagnostics({
     publishedRows,
     leads30d: params.leads30d,
     videosThisWeek,
     weeklyTarget: config.weekly_video_target,
     daysSinceStart,
+    avgWatchSec: engagementHealth.avg_watch_sec,
+    totalSaves: engagementHealth.total_saves,
+    igViews: igTotalViews,
+    profileLinkTaps7d,
+    hasIgAccountInsights: igAccountEntries.length > 0,
   });
   const contentTip = getDailyContentTip(bakuNow.date_baku);
 
@@ -1105,6 +1170,8 @@ export function buildGrowthRoadmapPayload(params: {
     engagement_health: engagementHealth,
     ab_summary: abSummary,
     diagnostics,
+    ...(params.igAccountInsights ? { ig_account_insights: params.igAccountInsights } : {}),
+    ...(params.tiktokAccountInsights ? { tiktok_account_insights: params.tiktokAccountInsights } : {}),
   };
 }
 
@@ -1134,6 +1201,21 @@ export function formatGrowthContextForAdvisor(payload: GrowthRoadmapPayload): st
   const tip = payload.content_tip
     ? `DailyContentTip="${payload.content_tip.title}" (${payload.content_tip.target_account}).`
     : "";
+  const igAcct = payload.ig_account_insights
+    ? `IGAccounts=[${Object.entries(payload.ig_account_insights)
+        .map(
+          ([n, v]) =>
+            `${n}:${v.followers_count}fol/+${v.follows_7d}w/taps=${v.profile_links_taps_7d}${
+              v.demographics_unlocked && v.top_cities[0] ? `/city=${v.top_cities[0].label}` : ""
+            }`
+        )
+        .join(", ")}].`
+    : "";
+  const ttAcct = payload.tiktok_account_insights
+    ? `TikTokAccounts=[${Object.entries(payload.tiktok_account_insights)
+        .map(([n, v]) => `${n}:${v.follower_count}fol/likes=${v.likes_count}/vids=${v.video_count}`)
+        .join(", ")}].`
+    : "";
 
   return [
     `GROWTH_ROADMAP (Baku ${payload.baku_today} ${String(payload.baku_hour).padStart(2, "0")}:00 ${payload.day_type || ""}):`,
@@ -1144,6 +1226,8 @@ export function formatGrowthContextForAdvisor(payload: GrowthRoadmapPayload): st
     ab,
     diag,
     tip,
+    igAcct,
+    ttAcct,
   ]
     .filter(Boolean)
     .join(" ");

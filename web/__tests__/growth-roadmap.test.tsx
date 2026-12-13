@@ -554,8 +554,65 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     };
 
     render(<GrowthRoadmapPanel roadmap={payload} memberRole="ADMIN" />);
-    expect(screen.getByText(/TikTok Hesab Statistikaları/i)).not.toBeNull();
+    expect(screen.getByText(/6 Kanal İzləyici & Demoqrafiya Paneli/i)).not.toBeNull();
     expect(screen.getByText(/58 izləyici/i)).not.toBeNull();
     expect(screen.getByText(/Like: 310/i)).not.toBeNull();
+  });
+
+  it("triggers low-watch-time, low-saves, and zero-link-taps diagnostics and includes account stats in advisor context", () => {
+    const payload = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-13T12:00:00Z"), // 16:00 Baku
+      growthPlanRaw: { started_at: "2026-12-10T00:00:00Z" },
+      publications: [
+        {
+          listing_id: "l-watch",
+          channel: "INSTAGRAM_REELS",
+          channel_niche: "GENERAL",
+          published_at: "2026-12-12T15:00:00Z",
+          status: "PUBLISHED",
+          views_count: 350,
+          likes_count: 5,
+          comments_count: 0,
+          shares_count: 0,
+          saves_count: 0,
+          avg_watch_sec: 6.2,
+          reach_count: 300,
+        },
+      ],
+      readyDraftsByNiche: { AFFORDABLE: 1, GENERAL: 1, LUXURY: 1 },
+      leads30d: 0,
+      igAccountInsights: {
+        GENERAL: {
+          username: "bakuestate.official",
+          followers_count: 15,
+          follows_7d: 3,
+          profile_links_taps_7d: 0,
+          demographics_unlocked: false,
+          top_cities: [],
+          top_ages: [],
+          gender_split: [],
+          synced_at: "2026-12-13T11:00:00Z",
+        },
+      },
+      tiktokAccountInsights: {
+        GENERAL: {
+          display_name: "Baku Estate",
+          follower_count: 12,
+          following_count: 2,
+          likes_count: 40,
+          video_count: 2,
+          synced_at: "2026-12-13T11:00:00Z",
+        },
+      },
+    });
+
+    const diagIds = (payload.diagnostics || []).map((d) => d.id);
+    expect(diagIds).toContain("low-watch-time");
+    expect(diagIds).toContain("low-saves");
+    expect(diagIds).toContain("zero-link-taps");
+
+    const ctx = formatGrowthContextForAdvisor(payload);
+    expect(ctx).toContain("IGAccounts=[GENERAL:15fol/+3w/taps=0]");
+    expect(ctx).toContain("TikTokAccounts=[GENERAL:12fol/likes=40/vids=2]");
   });
 });
