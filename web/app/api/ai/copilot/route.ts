@@ -845,7 +845,6 @@ Hər kart üçün:
       resultData = parsed;
     } else if (payload.action === "agent_chat") {
       let conversationId = payload.conversation_id;
-      let existingMessages: AgentChatMessage[] = [];
       const canonicalAgent = resolvePersonaId(payload.agent_id);
       const roomType = canonicalAgent === "mudir" ? "OMNI" : "SPECIALIST";
 
@@ -853,296 +852,328 @@ Hər kart üçün:
         ? payload.context.initial_text.slice(0, 40)
         : payload.message.slice(0, 40) || "Yeni Söhbət";
 
-      if (conversationId && UUID_REGEX.test(conversationId)) {
-        const { data: conv } = await supabaseAdmin
-          .from("agent_conversations")
-          .select("id")
-          .eq("id", conversationId)
-          .eq("operator_id", operator.operatorId)
-          .eq("agency_id", operator.agencyId)
-          .maybeSingle();
+      const scope =
+        canonicalAgent === "musteri_psixologiyasi"
+          ? "crm"
+          : canonicalAgent === "analitika"
+          ? "analytics"
+          : "general";
 
-        if (!conv) {
-          await supabaseAdmin.from("agent_conversations").insert({
-            id: conversationId,
-            agency_id: operator.agencyId,
-            operator_id: operator.operatorId,
-            agent_id: canonicalAgent,
-            room_type: roomType,
-            title,
-          });
-        }
-      } else {
-        const { data: newConv } = await supabaseAdmin
-          .from("agent_conversations")
-          .insert({
-            agency_id: operator.agencyId,
-            operator_id: operator.operatorId,
-            agent_id: canonicalAgent,
-            room_type: roomType,
-            title,
-          })
-          .select("id")
-          .maybeSingle();
-
-        conversationId = newConv?.id || crypto.randomUUID();
-      }
-
-      // Read append-only agent_messages ordered by (created_at ASC, seq_num ASC)
-      try {
-        const { data: msgRows } = await supabaseAdmin
-          .from("agent_messages")
-          .select("id, sender_type, sender_name, content, action_payload, seq_num, created_at")
-          .eq("conversation_id", conversationId)
-          .eq("agency_id", operator.agencyId)
-          .order("created_at", { ascending: true })
-          .order("seq_num", { ascending: true });
-
-        if (Array.isArray(msgRows)) {
-          existingMessages = msgRows.map((r) =>
-            mapMessageRow(r as Record<string, unknown>)
-          );
-        }
-      } catch (e) {
-        console.warn("[COPILOT AGENT CHAT] Error loading agent_messages:", e);
-      }
-
-      const historyWindow = existingMessages.slice(-8);
-
-      // Load domain insights safely without .or(...) string interpolation
-      let domainInsights: string[] = [];
-      try {
-        const scope =
-          canonicalAgent === "musteri_psixologiyasi"
-            ? "crm"
-            : canonicalAgent === "analitika"
-            ? "analytics"
-            : "general";
-
-        const { data: insights } = await supabaseAdmin
-          .from("agent_learned_insights")
-          .select("domain, insight_text")
-          .eq("agency_id", operator.agencyId)
-          .eq("persona_scope", scope)
-          .order("created_at", { ascending: false })
-          .limit(3);
-
-        if (insights && insights.length > 0) {
-          domainInsights = insights.map(
-            (i) => `[${i.domain}]: ${i.insight_text}`
-          );
-        }
-      } catch (e) {
-        console.warn("[COPILOT AGENT CHAT] Error loading domain insights:", e);
-      }
-
-      // Load active portfolio listings scoped by agency_id (+ any bina_id mentioned in message)
-      let activePortfolioSummary = "";
-      let activeListings: Array<{
-        id: string;
-        bina_id: string | null;
-        title: string | null;
-        price_azn_normalized: number | null;
-        district_normalized: string | null;
-        location: string | null;
-        area: number | null;
-        rooms: number | null;
-        has_bill_of_sale: boolean | null;
-        editorial_status: string | null;
-        pipeline_status: string | null;
-      }> = [];
-      try {
-        const mentionedBinaIds = Array.from(
-          new Set(
-            (String(payload.message || "").match(/\b\d{6,8}\b/g) ?? []).slice(
-              0,
-              5
-            )
+      const mentionedBinaIds = Array.from(
+        new Set(
+          (String(payload.message || "").match(/\b\d{6,8}\b/g) ?? []).slice(
+            0,
+            5
           )
-        );
-        const [
-          recentRes,
-          mentionedRes,
-          totalActiveRes,
-          completedRendersRes,
-          leadsCountRes,
-          workersRes,
-          failedJobsRes,
-        ] = await Promise.all([
-          supabaseAdmin
-            .from("listings")
-            .select(
-              "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
-            )
-            .eq("agency_id", operator.agencyId)
-            .eq("source_availability", "ACTIVE")
-            .order("first_seen_at", { ascending: false })
-            .limit(15),
-          mentionedBinaIds.length > 0
-            ? supabaseAdmin
+        )
+      );
+
+      // Parallelize all independent context-loading steps before Gemini call
+      const [
+        convResult,
+        domainInsights,
+        portfolioResult,
+        roadmapResult,
+      ] = await Promise.all([
+        // 1. Conversation lookup/creation + existing messages (only if existing conv)
+        (async (): Promise<{ convId: string; existingMessages: AgentChatMessage[] }> => {
+          let resolvedConvId = conversationId;
+          let loadedMessages: AgentChatMessage[] = [];
+
+          if (resolvedConvId && UUID_REGEX.test(resolvedConvId)) {
+            const [{ data: conv }, { data: msgRows }] = await Promise.all([
+              supabaseAdmin
+                .from("agent_conversations")
+                .select("id")
+                .eq("id", resolvedConvId)
+                .eq("operator_id", operator.operatorId)
+                .eq("agency_id", operator.agencyId)
+                .maybeSingle(),
+              supabaseAdmin
+                .from("agent_messages")
+                .select("id, sender_type, sender_name, content, action_payload, seq_num, created_at")
+                .eq("conversation_id", resolvedConvId)
+                .eq("agency_id", operator.agencyId)
+                .order("created_at", { ascending: true })
+                .order("seq_num", { ascending: true }),
+            ]);
+
+            if (!conv) {
+              await supabaseAdmin.from("agent_conversations").insert({
+                id: resolvedConvId,
+                agency_id: operator.agencyId,
+                operator_id: operator.operatorId,
+                agent_id: canonicalAgent,
+                room_type: roomType,
+                title,
+              });
+            }
+            if (Array.isArray(msgRows)) {
+              loadedMessages = msgRows.map((r) =>
+                mapMessageRow(r as Record<string, unknown>)
+              );
+            }
+          } else {
+            const { data: newConv } = await supabaseAdmin
+              .from("agent_conversations")
+              .insert({
+                agency_id: operator.agencyId,
+                operator_id: operator.operatorId,
+                agent_id: canonicalAgent,
+                room_type: roomType,
+                title,
+              })
+              .select("id")
+              .maybeSingle();
+
+            resolvedConvId = newConv?.id || crypto.randomUUID();
+          }
+
+          return {
+            convId: resolvedConvId || crypto.randomUUID(),
+            existingMessages: loadedMessages,
+          };
+        })().catch((e) => {
+          console.warn("[COPILOT AGENT CHAT] Error loading conversation:", e);
+          return {
+            convId: conversationId || crypto.randomUUID(),
+            existingMessages: [] as AgentChatMessage[],
+          };
+        }),
+
+        // 2. Domain learned insights
+        (async (): Promise<string[]> => {
+          try {
+            const { data: insights } = await supabaseAdmin
+              .from("agent_learned_insights")
+              .select("domain, insight_text")
+              .eq("agency_id", operator.agencyId)
+              .eq("persona_scope", scope)
+              .order("created_at", { ascending: false })
+              .limit(3);
+
+            if (insights && insights.length > 0) {
+              return insights.map((i) => `[${i.domain}]: ${i.insight_text}`);
+            }
+          } catch (e) {
+            console.warn("[COPILOT AGENT CHAT] Error loading domain insights:", e);
+          }
+          return [];
+        })(),
+
+        // 3. Active portfolio listings & live ops summary
+        (async () => {
+          let activePortfolioSummary = "";
+          let activeListings: Array<{
+            id: string;
+            bina_id: string | null;
+            title: string | null;
+            price_azn_normalized: number | null;
+            district_normalized: string | null;
+            location: string | null;
+            area: number | null;
+            rooms: number | null;
+            has_bill_of_sale: boolean | null;
+            editorial_status: string | null;
+            pipeline_status: string | null;
+          }> = [];
+          try {
+            const [
+              recentRes,
+              mentionedRes,
+              totalActiveRes,
+              completedRendersRes,
+              leadsCountRes,
+              workersRes,
+              failedJobsRes,
+            ] = await Promise.all([
+              supabaseAdmin
                 .from("listings")
                 .select(
                   "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
                 )
                 .eq("agency_id", operator.agencyId)
-                .in("bina_id", mentionedBinaIds)
-            : Promise.resolve({ data: [] }),
-          supabaseAdmin
-            .from("listings")
-            .select("id", { count: "exact", head: true })
-            .eq("agency_id", operator.agencyId)
-            .eq("source_availability", "ACTIVE"),
-          supabaseAdmin
-            .from("render_versions")
-            .select("listing_id")
-            .eq("agency_id", operator.agencyId)
-            .eq("status", "COMPLETED")
-            .is("storage_pruned_at", null)
-            .not("video_cdn_url", "is", null),
-          supabaseAdmin
-            .from("buyer_leads")
-            .select("id", { count: "exact", head: true })
-            .eq("agency_id", operator.agencyId),
-          supabaseAdmin
-            .from("worker_status")
-            .select("worker_id, is_online, metadata_json")
-            .order("last_seen_at", { ascending: false })
-            .limit(3),
-          supabaseAdmin
-            .from("pipeline_jobs")
-            .select("id", { count: "exact", head: true })
-            .eq("agency_id", operator.agencyId)
-            .eq("status", "FAILED"),
-        ]);
-
-        const videoReadyIds = new Set<string>(
-          (completedRendersRes.data ?? []).map((r) => String(r.listing_id))
-        );
-
-        const mergedMap = new Map<string, NonNullable<typeof recentRes.data>[number]>();
-        for (const l of mentionedRes.data ?? []) {
-          mergedMap.set(l.id, l);
-        }
-        for (const l of recentRes.data ?? []) {
-          if (!mergedMap.has(l.id)) mergedMap.set(l.id, l);
-        }
-        activeListings = Array.from(mergedMap.values());
-
-        const totalActive = totalActiveRes.count ?? activeListings.length;
-        const totalWithVideo = videoReadyIds.size;
-        const totalNoVideo = Math.max(0, totalActive - totalWithVideo);
-        const totalLeads = leadsCountRes.count ?? 0;
-        const failedJobsCount = failedJobsRes.count ?? 0;
-        const onlineWorker = (workersRes.data ?? []).find(
-          (w) =>
-            Boolean(w.is_online) &&
-            String((w.metadata_json as Record<string, unknown> | null)?.state || "").toUpperCase() !== "STOPPED"
-        );
-        const workerSummary = onlineWorker
-          ? `Onlayn (${onlineWorker.worker_id})`
-          : "Oflayn";
-
-        const telosLine = `[BAKUESTATE CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Worker=${workerSummary}, Aktiv Elan=${totalActive}, Video Hazır=${totalWithVideo}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
-
-        if (activeListings.length > 0) {
-          const listLines = activeListings
-            .map(
-              (l) =>
-                `- #${l.bina_id || l.id} (id:${l.id}): ${sanitizeUntrustedListingText(l.title) || "Mənzil"}, ${Number(
-                  l.price_azn_normalized || 0
-                ).toLocaleString("az-AZ")} AZN (${
-                  sanitizeUntrustedListingText(l.district_normalized || l.location) || "Bakı"
-                }), Sahə: ${l.area || "-"} m², Otaq: ${
-                  l.rooms || "-"
-                }, Kupça: ${l.has_bill_of_sale ? "Var" : "Yoxdur"}, Video: ${
-                  videoReadyIds.has(l.id) ? "Hazır" : "Yoxdur"
-                }, Status: ${l.editorial_status || l.pipeline_status}`
-            )
-            .join("\n");
-          activePortfolioSummary = `${telosLine}\n${listLines}`;
-        } else {
-          activePortfolioSummary = telosLine;
-        }
-      } catch (e) {
-        console.warn("[COPILOT AGENT CHAT] Error loading portfolio listings:", e);
-      }
-
-      let growthRoadmapContext: string | undefined;
-      let roadmapTodayDate = "";
-      if (canonicalAgent === "analitika" || canonicalAgent === "mudir") {
-        try {
-          const [{ loadAgencyGrowthRoadmap }, { formatGrowthContextForAdvisor }] =
-            await Promise.all([
-              import("@/lib/growth-roadmap-server"),
-              import("@/lib/growth-roadmap"),
+                .eq("source_availability", "ACTIVE")
+                .order("first_seen_at", { ascending: false })
+                .limit(15),
+              mentionedBinaIds.length > 0
+                ? supabaseAdmin
+                    .from("listings")
+                    .select(
+                      "id, bina_id, title, price_azn_normalized, district_normalized, location, area, rooms, has_bill_of_sale, editorial_status, pipeline_status"
+                    )
+                    .eq("agency_id", operator.agencyId)
+                    .in("bina_id", mentionedBinaIds)
+                : Promise.resolve({ data: [] }),
+              supabaseAdmin
+                .from("listings")
+                .select("id", { count: "exact", head: true })
+                .eq("agency_id", operator.agencyId)
+                .eq("source_availability", "ACTIVE"),
+              supabaseAdmin
+                .from("render_versions")
+                .select("listing_id")
+                .eq("agency_id", operator.agencyId)
+                .eq("status", "COMPLETED")
+                .is("storage_pruned_at", null)
+                .not("video_cdn_url", "is", null),
+              supabaseAdmin
+                .from("buyer_leads")
+                .select("id", { count: "exact", head: true })
+                .eq("agency_id", operator.agencyId),
+              supabaseAdmin
+                .from("worker_status")
+                .select("worker_id, is_online, metadata_json")
+                .order("last_seen_at", { ascending: false })
+                .limit(3),
+              supabaseAdmin
+                .from("pipeline_jobs")
+                .select("id", { count: "exact", head: true })
+                .eq("agency_id", operator.agencyId)
+                .eq("status", "FAILED"),
             ]);
-          const [roadmapPayload, settingsRow, eventsRes, pubIdsRes] = await Promise.all([
-            loadAgencyGrowthRoadmap(supabaseAdmin, operator.agencyId),
-            supabaseAdmin
-              .from("agency_settings")
-              .select("auto_render_enabled")
-              .eq("agency_id", operator.agencyId)
-              .maybeSingle(),
-            supabaseAdmin
-              .from("listing_events")
-              .select("listing_id, event_type, old_value_json, new_value_json, price_delta_pct, listings(bina_id, title)")
-              .eq("agency_id", operator.agencyId)
-              .in("event_type", ["REMOVED_ON_BINA", "PRICE_CHANGED"])
-              .order("created_at", { ascending: false })
-              .limit(10),
-            supabaseAdmin
-              .from("publications")
-              .select("listing_id")
-              .eq("agency_id", operator.agencyId)
-              .eq("status", "PUBLISHED"),
-          ]);
-          roadmapTodayDate = roadmapPayload.baku_today;
-          const pubSet = new Set(
-            ((pubIdsRes.data || []) as Array<{ listing_id?: string | null }>)
-              .map((r) => r.listing_id)
-              .filter(Boolean)
-          );
-          const evRows = (eventsRes.data || []) as Array<{
-            listing_id?: string | null;
-            event_type?: string | null;
-            old_value_json?: Record<string, unknown> | null;
-            new_value_json?: Record<string, unknown> | null;
-            price_delta_pct?: number | null;
-            listings?: { bina_id?: string | null; title?: string | null } | Array<{ bina_id?: string | null; title?: string | null }> | null;
-          }>;
-          const removedAlerts = evRows
-            .filter((e) => e.event_type === "REMOVED_ON_BINA" && e.listing_id && pubSet.has(e.listing_id))
-            .map((e) => {
-              const l = Array.isArray(e.listings) ? e.listings[0] : e.listings;
-              return { bina_id: l?.bina_id ?? null, title: l?.title ?? null };
-            });
-          const priceDropAlerts = evRows
-            .filter(
-              (e) =>
-                e.event_type === "PRICE_CHANGED" &&
-                e.listing_id &&
-                pubSet.has(e.listing_id) &&
-                e.price_delta_pct !== null &&
-                Number(e.price_delta_pct) < 0
-            )
-            .map((e) => {
-              const l = Array.isArray(e.listings) ? e.listings[0] : e.listings;
-              return {
-                bina_id: l?.bina_id ?? null,
-                old_price: Number(e.old_value_json?.price_azn ?? e.old_value_json?.price ?? 0),
-                new_price: Number(e.new_value_json?.price_azn ?? e.new_value_json?.price ?? 0),
-                delta_pct: e.price_delta_pct ?? null,
-              };
-            });
-          growthRoadmapContext = formatGrowthContextForAdvisor(roadmapPayload, {
-            autoRenderEnabled: Boolean(settingsRow.data?.auto_render_enabled),
-            removedAlerts,
-            priceDropAlerts,
-          });
-        } catch (e) {
-          console.warn("[COPILOT AGENT CHAT] Error loading growth roadmap:", e);
-        }
-      }
+
+            const videoReadyIds = new Set<string>(
+              (completedRendersRes.data ?? []).map((r) => String(r.listing_id))
+            );
+
+            const mergedMap = new Map<string, NonNullable<typeof recentRes.data>[number]>();
+            for (const l of mentionedRes.data ?? []) {
+              mergedMap.set(l.id, l);
+            }
+            for (const l of recentRes.data ?? []) {
+              if (!mergedMap.has(l.id)) mergedMap.set(l.id, l);
+            }
+            activeListings = Array.from(mergedMap.values());
+
+            const totalActive = totalActiveRes.count ?? activeListings.length;
+            const totalWithVideo = videoReadyIds.size;
+            const totalNoVideo = Math.max(0, totalActive - totalWithVideo);
+            const totalLeads = leadsCountRes.count ?? 0;
+            const failedJobsCount = failedJobsRes.count ?? 0;
+            const onlineWorker = (workersRes.data ?? []).find(
+              (w) =>
+                Boolean(w.is_online) &&
+                String((w.metadata_json as Record<string, unknown> | null)?.state || "").toUpperCase() !== "STOPPED"
+            );
+            const workerSummary = onlineWorker
+              ? `Onlayn (${onlineWorker.worker_id})`
+              : "Oflayn";
+
+            const telosLine = `[BAKUESTATE CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Worker=${workerSummary}, Aktiv Elan=${totalActive}, Video Hazır=${totalWithVideo}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
+
+            if (activeListings.length > 0) {
+              const listLines = activeListings
+                .map(
+                  (l) =>
+                    `- #${l.bina_id || l.id} (id:${l.id}): ${sanitizeUntrustedListingText(l.title) || "Mənzil"}, ${Number(
+                      l.price_azn_normalized || 0
+                    ).toLocaleString("az-AZ")} AZN (${
+                      sanitizeUntrustedListingText(l.district_normalized || l.location) || "Bakı"
+                    }), Sahə: ${l.area || "-"} m², Otaq: ${
+                      l.rooms || "-"
+                    }, Kupça: ${l.has_bill_of_sale ? "Var" : "Yoxdur"}, Video: ${
+                      videoReadyIds.has(l.id) ? "Hazır" : "Yoxdur"
+                    }, Status: ${l.editorial_status || l.pipeline_status}`
+                )
+                .join("\n");
+              activePortfolioSummary = `${telosLine}\n${listLines}`;
+            } else {
+              activePortfolioSummary = telosLine;
+            }
+          } catch (e) {
+            console.warn("[COPILOT AGENT CHAT] Error loading portfolio listings:", e);
+          }
+          return { activePortfolioSummary, activeListings };
+        })(),
+
+        // 4. Growth roadmap + alerts (for analitika & mudir)
+        (async () => {
+          let growthRoadmapContext: string | undefined;
+          let roadmapTodayDate = "";
+          if (canonicalAgent === "analitika" || canonicalAgent === "mudir") {
+            try {
+              const [{ loadAgencyGrowthRoadmap }, { formatGrowthContextForAdvisor }] =
+                await Promise.all([
+                  import("@/lib/growth-roadmap-server"),
+                  import("@/lib/growth-roadmap"),
+                ]);
+              const [roadmapPayload, settingsRow, eventsRes, pubIdsRes] = await Promise.all([
+                loadAgencyGrowthRoadmap(supabaseAdmin, operator.agencyId),
+                supabaseAdmin
+                  .from("agency_settings")
+                  .select("auto_render_enabled")
+                  .eq("agency_id", operator.agencyId)
+                  .maybeSingle(),
+                supabaseAdmin
+                  .from("listing_events")
+                  .select("listing_id, event_type, old_value_json, new_value_json, price_delta_pct, listings(bina_id, title)")
+                  .eq("agency_id", operator.agencyId)
+                  .in("event_type", ["REMOVED_ON_BINA", "PRICE_CHANGED"])
+                  .order("created_at", { ascending: false })
+                  .limit(10),
+                supabaseAdmin
+                  .from("publications")
+                  .select("listing_id")
+                  .eq("agency_id", operator.agencyId)
+                  .eq("status", "PUBLISHED"),
+              ]);
+              roadmapTodayDate = roadmapPayload.baku_today;
+              const pubSet = new Set(
+                ((pubIdsRes.data || []) as Array<{ listing_id?: string | null }>)
+                  .map((r) => r.listing_id)
+                  .filter(Boolean)
+              );
+              const evRows = (eventsRes.data || []) as Array<{
+                listing_id?: string | null;
+                event_type?: string | null;
+                old_value_json?: Record<string, unknown> | null;
+                new_value_json?: Record<string, unknown> | null;
+                price_delta_pct?: number | null;
+                listings?: { bina_id?: string | null; title?: string | null } | Array<{ bina_id?: string | null; title?: string | null }> | null;
+              }>;
+              const removedAlerts = evRows
+                .filter((e) => e.event_type === "REMOVED_ON_BINA" && e.listing_id && pubSet.has(e.listing_id))
+                .map((e) => {
+                  const l = Array.isArray(e.listings) ? e.listings[0] : e.listings;
+                  return { bina_id: l?.bina_id ?? null, title: l?.title ?? null };
+                });
+              const priceDropAlerts = evRows
+                .filter(
+                  (e) =>
+                    e.event_type === "PRICE_CHANGED" &&
+                    e.listing_id &&
+                    pubSet.has(e.listing_id) &&
+                    e.price_delta_pct !== null &&
+                    Number(e.price_delta_pct) < 0
+                )
+                .map((e) => {
+                  const l = Array.isArray(e.listings) ? e.listings[0] : e.listings;
+                  return {
+                    bina_id: l?.bina_id ?? null,
+                    old_price: Number(e.old_value_json?.price_azn ?? e.old_value_json?.price ?? 0),
+                    new_price: Number(e.new_value_json?.price_azn ?? e.new_value_json?.price ?? 0),
+                    delta_pct: e.price_delta_pct ?? null,
+                  };
+                });
+              growthRoadmapContext = formatGrowthContextForAdvisor(roadmapPayload, {
+                autoRenderEnabled: Boolean(settingsRow.data?.auto_render_enabled),
+                removedAlerts,
+                priceDropAlerts,
+              });
+            } catch (e) {
+              console.warn("[COPILOT AGENT CHAT] Error loading growth roadmap:", e);
+            }
+          }
+          return { growthRoadmapContext, roadmapTodayDate };
+        })(),
+      ]);
+
+      conversationId = convResult.convId;
+      const existingMessages = convResult.existingMessages;
+      const historyWindow = existingMessages.slice(-8);
+      const { activePortfolioSummary, activeListings } = portfolioResult;
+      const { growthRoadmapContext, roadmapTodayDate } = roadmapResult;
 
       const intentRoute = routeAgentIntent(payload.message, canonicalAgent);
       const systemInstruction = buildAgentSystemInstruction(canonicalAgent, {
