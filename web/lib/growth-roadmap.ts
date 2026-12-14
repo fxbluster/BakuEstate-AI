@@ -1255,6 +1255,32 @@ export function buildGrowthRoadmapPayload(params: {
   });
   const contentTip = getDailyContentTip(bakuNow.date_baku);
 
+  let lastPublishedToday: GrowthRoadmapPayload["last_published_today"] = null;
+  let latestTodayMs = -1;
+  for (const row of publishedRows) {
+    if (!row.published_at) continue;
+    const d = new Date(row.published_at);
+    if (Number.isNaN(d.getTime())) continue;
+    const parts = getBakuDateParts(d);
+    if (parts.date_baku !== bakuNow.date_baku) continue;
+    const ms = d.getTime();
+    if (ms > latestTodayMs) {
+      latestTodayMs = ms;
+      const bakuD = new Date(ms + 4 * 60 * 60 * 1000);
+      const timeBaku = `${String(bakuD.getUTCHours()).padStart(2, "0")}:${String(
+        bakuD.getUTCMinutes()
+      ).padStart(2, "0")}`;
+      const niche = normalizeActiveNiche(String(row.channel_niche || "GENERAL"));
+      lastPublishedToday = {
+        account_handle: row.target_account_handle || handles[niche],
+        niche,
+        published_at: d.toISOString(),
+        time_baku: timeBaku,
+        minutes_ago: Math.max(0, Math.round((now.getTime() - ms) / 60000)),
+      };
+    }
+  }
+
   return {
     baku_now_iso: bakuNow.iso_baku,
     baku_today: bakuNow.date_baku,
@@ -1281,6 +1307,7 @@ export function buildGrowthRoadmapPayload(params: {
     hourly_scores: hourlyScores,
     channel_cadence: channelCadence,
     today_next_slot: todayNextSlot,
+    last_published_today: lastPublishedToday,
     rolling_7d_slots: rolling7dSlots,
     content_tip: contentTip,
     engagement_health: engagementHealth,
@@ -1342,6 +1369,21 @@ export function formatGrowthContextForAdvisor(
 
   const rhythmFlags = `AutoRender09_10=${extras?.autoRenderEnabled === true ? "ON" : extras?.autoRenderEnabled === false ? "OFF" : "UNKNOWN"}, InfoDayToday=${payload.is_info_day_today ? "YES(Wed)" : "NO"}, WeeklyReviewDay=${payload.is_weekly_review_day ? "YES(Sun)" : "NO"}, DailyTicks=[${(payload.daily_ticks || []).join(",")}].`;
 
+  let twoHourRuleLine = "";
+  if (payload.last_published_today) {
+    const last = payload.last_published_today;
+    const remainMin = Math.max(0, 120 - last.minutes_ago);
+    const nextAllowedMs = new Date(last.published_at).getTime() + 120 * 60 * 1000 + 4 * 60 * 60 * 1000;
+    const nextD = new Date(nextAllowedMs);
+    const nextBaku = `${String(nextD.getUTCHours()).padStart(2, "0")}:${String(
+      nextD.getUTCMinutes()
+    ).padStart(2, "0")}`;
+    twoHourRuleLine =
+      remainMin > 0
+        ? `LastPublishedToday=${last.account_handle} at ${last.time_baku} Bakı (${last.minutes_ago}m ago). TWO_HOUR_RULE_ACTIVE: Hesablar arası minimum 2 saat fasilə qanununa görə ${nextBaku} Bakı vaxtınadək (${remainMin} dəq) növbəti paylaşım etmək OLMAZ (əgər ${nextBaku} artıq gecə 22:00-dan sonraya düşürsə, qalan hesabı BU GÜN PAYLAŞMAQ OLMAZ — sabaha saxla).`
+        : `LastPublishedToday=${last.account_handle} at ${last.time_baku} Bakı (${last.minutes_ago}m ago, 2h cooldown cleared).`;
+  }
+
   const livenessAlerts: string[] = [];
   if (extras?.removedAlerts?.length) {
     livenessAlerts.push(
@@ -1394,6 +1436,7 @@ export function formatGrowthContextForAdvisor(
     `TopBayesianBakuHours=${top3Hours}. NextSlot=${nextCue}.`,
     kokpitSummary,
     rhythmFlags,
+    twoHourRuleLine,
     livenessAlerts.join(" "),
     eh,
     ab,

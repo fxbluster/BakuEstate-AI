@@ -367,6 +367,7 @@ export function DashboardClient({
     return [
       bakuDate,
       slotsKey,
+      initialRoadmap?.last_published_today?.published_at ?? "",
       publishedRemovedAlerts.length,
       publishedPriceDrops.length,
       autoRenderEnabled,
@@ -375,6 +376,7 @@ export function DashboardClient({
   }, [
     todaySlots,
     dailyTicks,
+    initialRoadmap?.last_published_today?.published_at,
     publishedRemovedAlerts.length,
     publishedPriceDrops.length,
     autoRenderEnabled,
@@ -428,6 +430,7 @@ export function DashboardClient({
             isWeeklyReviewDayToday: initialRoadmap?.is_weekly_review_day ?? false,
             autoRenderEnabled,
             workerOnline,
+            lastPublishedToday: initialRoadmap?.last_published_today ?? null,
             todaySlots: todaySlots.map((s) => ({
               account_handle: s.account_handle,
               time_baku: s.time_baku,

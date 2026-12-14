@@ -19,6 +19,13 @@ interface DailyBriefRequestBody {
   isWeeklyReviewDayToday?: boolean;
   autoRenderEnabled?: boolean;
   workerOnline?: boolean;
+  lastPublishedToday?: {
+    account_handle: string;
+    niche: string;
+    published_at: string;
+    time_baku: string;
+    minutes_ago: number;
+  } | null;
   todaySlots?: DailyBriefSlotInput[];
   removedAlerts?: Array<{ bina_id?: string | null; title?: string | null }>;
   priceDropAlerts?: Array<{
@@ -112,11 +119,12 @@ QƏTİ QAYDALAR:
 1. Şablon cümlələr, robotik siyahılar və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI") İŞLƏTMƏ. Normal insan kimi yaz.
 2. Hazırkı Bakı saatına bax (${bakuTimeStr}). Əgər bir paylaşımın saatı artıq keçibsə və hələ "Paylaşdım" işarələnməyibsə, bunu qətiyyən "növbəti saat" kimi yazma — de ki, vaxtı keçib / gecikib, paylaşılıbsa işarələsin.
 3. Boş tərif ("Hər şey əladır!", "Sistem hazırdır") yazma. Real vəziyyəti analiz elə: hansı hesablar artıq paylaşılıb (ticked: true), hansında video yoxdur, hansı paylaşım gözləyir, satılmış və ya qiyməti düşmüş elan varmı, avtopilot açıqdırmı, işçi kompüter onlayndırmı.
-4. Əgər günün əksər hesabları artıq paylaşılıbsa (məsələn 2/3-ü ticked: true) və saat artıq axşam gecdirsə (21:00-dan sonra), qalan 1 hesab üçün tələsdirmə — paylaşılıb bitənləri qeyd et və qalanı üçün "istəsən indi paylaş, ya da sabaha saxla" kimi rahat tövsiyə ver.
+4. İKİ SAAT QANUNU (ÇOX VACİB): Hesablar arasında minimum 2 saat fasilə qanunumuz var. Əgər "Son paylaşım" (lastPublishedToday) 2 saatdan az əvvəl edilibsə (məsələn, @bakuestate.premium az əvvəl paylaşılıbsa), növbəti icazə verilən saat "son_paylaşım + 2 saat"dır. Əgər o saat artıq 22:00-dan sonraya düşürsə, qalan hesabı BU GÜN PAYLAŞMAQ OLMAZ — istifadəçiyə açıq de ki, son paylaşım yenicə edildiyi üçün 2 saat qanununa görə bu gün daha paylaşmırıq, qalan hesab sabaha qalır!
 5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm və ya olmayan elan yazma.
 
 CARİ VƏZİYYƏT:
 - Bakı vaxtı: ${bakuTimeStr}
+- Son paylaşım (bu gün): ${body.lastPublishedToday ? `${body.lastPublishedToday.account_handle} — saat ${body.lastPublishedToday.time_baku} (${body.lastPublishedToday.minutes_ago} dəq əvvəl)` : "Bu gün hələ qeydə alınmayıb"}
 - Yol xəritəsi günü: Gün ${body.daysSinceStart ?? 1}
 - Bu gün Çərşənbə (Məlumat Videosu günü): ${body.isInfoDayToday ? "Bəli" : "Xeyr"}
 - Bu gün Bazar (Həftəlik Hesabat günü): ${body.isWeeklyReviewDayToday ? "Bəli" : "Xeyr"}

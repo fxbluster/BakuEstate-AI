@@ -677,6 +677,13 @@ export interface GrowthRoadmapPayload {
   hourly_scores: BayesianHourScore[];
   channel_cadence: ChannelCadenceItem[];
   today_next_slot: RecommendedSlot | null;
+  last_published_today?: {
+    account_handle: string;
+    niche: ActiveChannelNiche;
+    published_at: string;
+    time_baku: string;
+    minutes_ago: number;
+  } | null;
   rolling_7d_slots: RecommendedSlot[];
   content_tip?: DailyContentTip;
   engagement_health?: {
