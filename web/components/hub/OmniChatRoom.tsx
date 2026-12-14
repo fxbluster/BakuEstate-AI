@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import type { AgentPersonaId } from "@/lib/agent-personas";
 import type { AgentChatMessage } from "@/lib/ai-client";
-import { invokeCopilot, getAgentConversation } from "@/lib/ai-client";
+import { invokeCopilot } from "@/lib/ai-client";
 import { useCopilot } from "@/lib/copilot-context";
 import { ChatStream } from "./ChatStream";
 import { SpecialistRoomPills } from "./SpecialistRoomPills";
@@ -46,49 +46,30 @@ const SPECIALIST_PREVIEWS: {
 ];
 
 export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
-  const { selectedLeadId, selectedListingId, initialPrompt, setInitialPrompt } = useCopilot();
-  
+  const {
+    activePersona,
+    selectedLeadId,
+    selectedListingId,
+    initialPrompt,
+    setInitialPrompt,
+    autoSendPrompt,
+    freshThread,
+    setAutoSendPrompt,
+    setFreshThread,
+  } = useCopilot();
+
   // Local storage keys
   const storageMsgKey = "bakuestate_hub_mudir_messages";
   const storageConvKey = "bakuestate_hub_mudir_conv_id";
 
-  // Initialize confirmed messages from localStorage for instant retention across toggles/reloads
-  const [messages, setMessages] = useState<LocalChatMessage[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem(storageMsgKey);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed.filter(
-              (m: LocalChatMessage) => m.delivery_status !== "FAILED"
-            );
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-    return [];
-  });
+  // Start clean on page load/refresh; keep messages in-memory during active session
+  const [messages, setMessages] = useState<LocalChatMessage[]>([]);
 
   const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [conversationId, setConversationId] = useState<string | undefined>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem(storageConvKey);
-        if (saved) return saved;
-      } catch {
-        // ignore
-      }
-    }
-    return undefined;
-  });
+  const [conversationId, setConversationId] = useState<string | undefined>(undefined);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [failedTurn, setFailedTurn] = useState<{ id: string; text: string } | null>(null);
-
-  const initialPromptHandledRef = useRef(false);
 
   // Synchronize only confirmed (non-failed, non-sending) messages to localStorage
   useEffect(() => {
@@ -117,36 +98,8 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
     }
   }, [conversationId, storageConvKey]);
 
-  // Load latest OMNI conversation thread from server (agent_messages) via copilot API
-  const loadConversation = useCallback(async () => {
-    try {
-      const res = await getAgentConversation("mudir");
-      if (res.conversation_id) {
-        setConversationId(res.conversation_id);
-      }
-      if (Array.isArray(res.messages) && res.messages.length > 0) {
-        setMessages(res.messages.map((m) => ({ ...m, delivery_status: "SENT" })));
-      }
-    } catch (err) {
-      console.debug("Notice loading omni conversation thread:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadConversation();
-  }, [loadConversation]);
-
-  // Handle initial prompt from context
-  useEffect(() => {
-    if (initialPrompt && !initialPromptHandledRef.current) {
-      initialPromptHandledRef.current = true;
-      setInputText(initialPrompt);
-      setInitialPrompt(null);
-    }
-  }, [initialPrompt, setInitialPrompt]);
-
   // Send message to Müdir
-  const handleSendMessage = async (textToSend?: string, retryId?: string) => {
+  const handleSendMessage = useCallback(async (textToSend?: string, retryId?: string, startFresh?: boolean) => {
     const text = (textToSend || inputText).trim();
     if (!text || isLoading) return;
 
@@ -166,10 +119,14 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
       delivery_status: "SENDING",
     };
 
-    setMessages((prev) => [
-      ...prev.filter((m) => m.id !== msgId),
-      userMsg,
-    ]);
+    setMessages((prev) =>
+      startFresh
+        ? [userMsg]
+        : [...prev.filter((m) => m.id !== msgId), userMsg]
+    );
+    if (startFresh) {
+      setConversationId(undefined);
+    }
     setIsLoading(true);
 
     try {
@@ -180,7 +137,7 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
       }>({
         action: "agent_chat",
         agent_id: "mudir",
-        conversation_id: conversationId,
+        conversation_id: startFresh ? undefined : conversationId,
         message: text,
         context: {
           lead_id: selectedLeadId || undefined,
@@ -228,7 +185,55 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [
+    inputText,
+    isLoading,
+    conversationId,
+    selectedLeadId,
+    selectedListingId,
+  ]);
+
+  // Handle initial prompt from context
+  useEffect(() => {
+    if (activePersona === "mudir" && initialPrompt) {
+      const prompt = initialPrompt;
+      const shouldAutoSend = autoSendPrompt;
+      const shouldFresh = freshThread;
+      setInitialPrompt(null);
+      setAutoSendPrompt(false);
+      setFreshThread(false);
+
+      if (shouldFresh && typeof window !== "undefined") {
+        try {
+          localStorage.removeItem(storageMsgKey);
+          localStorage.removeItem(storageConvKey);
+        } catch {
+          // ignore
+        }
+      }
+
+      if (shouldAutoSend) {
+        void handleSendMessage(prompt, undefined, shouldFresh);
+      } else {
+        if (shouldFresh) {
+          setMessages([]);
+          setConversationId(undefined);
+        }
+        setInputText(prompt);
+      }
+    }
+  }, [
+    activePersona,
+    initialPrompt,
+    autoSendPrompt,
+    freshThread,
+    setInitialPrompt,
+    setAutoSendPrompt,
+    setFreshThread,
+    handleSendMessage,
+    storageMsgKey,
+    storageConvKey,
+  ]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {

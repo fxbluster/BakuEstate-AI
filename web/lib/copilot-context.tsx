@@ -147,6 +147,8 @@ export interface CopilotContextType {
   selectedListingId: string | null;
   initialText: string | null;
   initialPrompt: string | null;
+  autoSendPrompt: boolean;
+  freshThread: boolean;
 
   // Stage cards state
   stageCards: StageCardInstance[];
@@ -157,7 +159,13 @@ export interface CopilotContextType {
   openCopilot: (tab?: CopilotTab, context?: CopilotOpenContext) => void;
   openAgentHub: (
     persona?: SupportedPersonaId | string,
-    context?: { leadId?: string; listingId?: string; initialPrompt?: string }
+    context?: {
+      leadId?: string;
+      listingId?: string;
+      initialPrompt?: string;
+      autoSend?: boolean;
+      freshThread?: boolean;
+    }
   ) => void;
   closeCopilot: () => void;
   setActiveTab: (tab: CopilotTab) => void;
@@ -166,6 +174,8 @@ export interface CopilotContextType {
   setSelectedListingId: (id: string | null) => void;
   setInitialText: (text: string | null) => void;
   setInitialPrompt: (prompt: string | null) => void;
+  setAutoSendPrompt: (autoSend: boolean) => void;
+  setFreshThread: (fresh: boolean) => void;
 
   // Left canvas stage handlers
   openStageCard: (card: OpenStageCardInput) => void;
@@ -186,6 +196,8 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
   const [initialText, setInitialText] = useState<string | null>(null);
   const [initialPrompt, setInitialPrompt] = useState<string | null>(null);
+  const [autoSendPrompt, setAutoSendPrompt] = useState(false);
+  const [freshThread, setFreshThread] = useState(false);
 
   const setActivePersona = useCallback((persona: SupportedPersonaId | string) => {
     setActivePersonaState(resolvePersonaId(persona));
@@ -218,9 +230,17 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
 
   const openAgentHub = useCallback((
     persona: SupportedPersonaId | string = "mudir",
-    context?: { leadId?: string; listingId?: string; initialPrompt?: string }
+    context?: {
+      leadId?: string;
+      listingId?: string;
+      initialPrompt?: string;
+      autoSend?: boolean;
+      freshThread?: boolean;
+    }
   ) => {
     setActivePersonaState(resolvePersonaId(persona));
+    setAutoSendPrompt(Boolean(context?.autoSend));
+    setFreshThread(Boolean(context?.freshThread));
     if (context) {
       if (context.leadId !== undefined) {
         setSelectedLeadId(context.leadId ?? null);
@@ -375,6 +395,10 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
     setSelectedListingId,
     setInitialText,
     setInitialPrompt,
+    autoSendPrompt,
+    freshThread,
+    setAutoSendPrompt,
+    setFreshThread,
     openStageCard,
     closeStageCard,
     setActiveStageCardId,
@@ -389,6 +413,8 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
     selectedListingId,
     initialText,
     initialPrompt,
+    autoSendPrompt,
+    freshThread,
     stageCards,
     activeStageCardId,
     stageViewMode,
@@ -415,4 +441,8 @@ export function useCopilot(): CopilotContextType {
     throw new Error("useCopilot must be used within a CopilotProvider");
   }
   return context;
+}
+
+export function useOptionalCopilot(): CopilotContextType | null {
+  return useContext(CopilotContext) ?? null;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -18,7 +18,7 @@ import {
   XCircle,
   Sparkles,
 } from "lucide-react";
-import { useCopilot } from "@/lib/copilot-context";
+import { useOptionalCopilot } from "@/lib/copilot-context";
 import { createClient } from "@/lib/supabase/client";
 import {
   formatAzn,
@@ -76,18 +76,21 @@ interface DashboardClientProps {
 const SOLD_COMMENT_TEMPLATE =
   "❌ Bu mənzil artıq SATILIB. Oxşar əmlaklar üçün WhatsApp/DM yazın — sizə yeni siyahı göndərək.";
 
+const EMPTY_REMOVED_ALERTS: NonNullable<DashboardClientProps["initialRemovedAlerts"]> = [];
+const EMPTY_PUBLISHED_IDS: string[] = [];
+
 export function DashboardClient({
   initialTasks,
   initialPriceAlerts,
-  initialRemovedAlerts = [],
-  publishedListingIds = [],
+  initialRemovedAlerts = EMPTY_REMOVED_ALERTS,
+  publishedListingIds = EMPTY_PUBLISHED_IDS,
   initialRoadmap = null,
   initialAutoRenderEnabled = false,
   initialDuplicates,
   initialWorkers,
   kpi,
 }: DashboardClientProps) {
-  const { openAgentHub } = useCopilot();
+  const copilot = useOptionalCopilot();
   const [tasks, setTasks] = useState<FollowUpTask[]>(initialTasks);
   const [duplicates, setDuplicates] =
     useState<DuplicatePair[]>(initialDuplicates);
@@ -338,6 +341,9 @@ export function DashboardClient({
     publishedPriceDrops,
   ]);
 
+  const fallbackBriefRef = useRef(fallbackBrief);
+  fallbackBriefRef.current = fallbackBrief;
+
   const [aiBriefState, setAiBriefState] = useState<{
     loading: boolean;
     headline: string;
@@ -481,11 +487,12 @@ export function DashboardClient({
           }
         }
       } catch {
+        const fb = fallbackBriefRef.current;
         setAiBriefState({
           loading: false,
-          headline: fallbackBrief.headline,
-          advice: fallbackBrief.advice,
-          tone: fallbackBrief.tone,
+          headline: fb.headline,
+          advice: fb.advice,
+          tone: fb.tone,
           isAi: false,
         });
       }
@@ -501,13 +508,15 @@ export function DashboardClient({
       publishedPriceDrops,
       kpi,
       initialTasks.length,
-      fallbackBrief,
     ]
   );
 
+  const lastFetchedFingerprintRef = useRef<string | null>(null);
   useEffect(() => {
+    if (lastFetchedFingerprintRef.current === snapshotFingerprint) return;
+    lastFetchedFingerprintRef.current = snapshotFingerprint;
     void fetchAiBrief(false);
-  }, [fetchAiBrief]);
+  }, [snapshotFingerprint, fetchAiBrief]);
 
   const activeBrief = aiBriefState.headline
     ? aiBriefState
@@ -795,19 +804,23 @@ export function DashboardClient({
         role="button"
         tabIndex={0}
         onClick={() =>
-          openAgentHub("analitika", {
+          copilot?.openAgentHub("analitika", {
             initialPrompt: activeBrief.headline
               ? `İcmalda yazdığın bu vəziyyəti müzakirə edək: "${activeBrief.headline} ${activeBrief.advice}". İndi konkret nə edək?`
               : "Bugünkü ümumi vəziyyətə baxıb sadə dildə nə etməli olduğumuzu de.",
+            autoSend: true,
+            freshThread: true,
           })
         }
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            openAgentHub("analitika", {
+            copilot?.openAgentHub("analitika", {
               initialPrompt: activeBrief.headline
                 ? `İcmalda yazdığın bu vəziyyəti müzakirə edək: "${activeBrief.headline} ${activeBrief.advice}". İndi konkret nə edək?`
                 : "Bugünkü ümumi vəziyyətə baxıb sadə dildə nə etməli olduğumuzu de.",
+              autoSend: true,
+              freshThread: true,
             });
           }
         }}
