@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { AiBriefCards } from "@/components/AiBriefCards";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -949,6 +950,102 @@ export function AnalyticsClient({
     perNicheMedians.get(selectedNiche) ?? perNicheMedians.get("GENERAL") ?? 2200;
   const snapshotsCount = summary?.totals.snapshots_count ?? snapshots.length;
 
+  const weeklyAiData = useMemo(() => {
+    const nowMs = Date.now();
+    const day7Ms = nowMs - 7 * 24 * 60 * 60 * 1000;
+    const day14Ms = nowMs - 14 * 24 * 60 * 60 * 1000;
+    let thisWeekCount = 0;
+    let thisWeekViews = 0;
+    let thisWeekLikes = 0;
+    let thisWeekComments = 0;
+    let thisWeekShares = 0;
+    let prevWeekCount = 0;
+    let prevWeekViews = 0;
+    let prevWeekLikes = 0;
+
+    for (const p of publications) {
+      const ts = p.published_at ? new Date(p.published_at).getTime() : 0;
+      if (ts >= day7Ms) {
+        thisWeekCount += 1;
+        thisWeekViews += p.views_count || 0;
+        thisWeekLikes += p.likes_count || 0;
+        thisWeekComments += p.comments_count || 0;
+        thisWeekShares += p.shares_count || 0;
+      } else if (ts >= day14Ms) {
+        prevWeekCount += 1;
+        prevWeekViews += p.views_count || 0;
+        prevWeekLikes += p.likes_count || 0;
+      }
+    }
+
+    const recentComments = comments.slice(0, 8).map((c) => ({
+      author: c.author_handle ?? null,
+      text: (c.comment_text || "").slice(0, 140),
+      is_lead: Boolean(c.is_intent_lead),
+      channel: c.publication?.channel ?? null,
+    }));
+
+    const snapshotKey = [
+      roadmap?.baku_today ?? "",
+      thisWeekCount,
+      thisWeekViews,
+      thisWeekLikes,
+      recentComments.length,
+    ].join("|");
+
+    return {
+      snapshotKey,
+      payload: {
+        daysSinceStart: roadmap?.days_since_start ?? 1,
+        todayVideos: roadmap?.today_publications_stats ?? [],
+        telemetry: roadmap
+          ? {
+              videosThisWeek: roadmap.milestones.videos_this_week,
+              weeklyVideoTarget: roadmap.milestones.weekly_video_target,
+              videos30d: roadmap.milestones.videos_30d,
+              views30d: roadmap.milestones.views_30d,
+              leads30d: roadmap.milestones.leads_30d,
+              totalPublishedAllTime: roadmap.milestones.total_published_all_time,
+              igErPct: roadmap.engagement_health?.ig_er_pct,
+              tiktokErPct: roadmap.engagement_health?.tiktok_er_pct,
+              avgWatchSec: roadmap.engagement_health?.avg_watch_sec,
+              totalSaves: roadmap.engagement_health?.total_saves,
+              igAccounts: roadmap.ig_account_insights,
+              tiktokAccounts: roadmap.tiktok_account_insights,
+            }
+          : undefined,
+        weeklySummary: {
+          thisWeekCount,
+          thisWeekViews,
+          thisWeekLikes,
+          thisWeekComments,
+          thisWeekShares,
+          prevWeekCount,
+          prevWeekViews,
+          prevWeekLikes,
+          recentComments,
+        },
+      },
+      fallback: {
+        tasks: {
+          headline: `Bu həftə ${thisWeekCount} paylaşım edilib.`,
+          detail: "Həftəlik planı və növbəti addımları Qərargahda müzakirə edə bilərsən.",
+          tone: "normal" as const,
+        },
+        videos: {
+          headline: `Son 7 gündə ${thisWeekViews.toLocaleString()} baxış toplanıb.`,
+          detail: "Videoların gedişatı və şərhlər üzrə detallı analizi Qərargahda aça bilərsən.",
+          tone: "normal" as const,
+        },
+        accounts: {
+          headline: "3 hesabın həftəlik inkişafı izlənilir.",
+          detail: "Səhifələrin böyümə sürətini və gələcək hədəfləri Qərargahda müzakirə et.",
+          tone: "normal" as const,
+        },
+      },
+    };
+  }, [publications, comments, roadmap]);
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -1092,6 +1189,13 @@ export function AnalyticsClient({
       {/* 1. Account Filter Tabs */}
       {activeView === "analytics" && (
         <>
+      <AiBriefCards
+        scope="weekly"
+        sectionTitle="AI Həftəlik Analiz"
+        requestPayload={weeklyAiData.payload}
+        snapshotKey={weeklyAiData.snapshotKey}
+        fallback={weeklyAiData.fallback}
+      />
       <div className="exec-card p-3 bg-obsidian-900/90 border-slate-800/80">
         <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800/60">
           <div className="flex items-center gap-2">

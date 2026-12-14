@@ -1257,29 +1257,79 @@ export function buildGrowthRoadmapPayload(params: {
 
   let lastPublishedToday: GrowthRoadmapPayload["last_published_today"] = null;
   let latestTodayMs = -1;
+  const todayPublicationsStats: NonNullable<GrowthRoadmapPayload["today_publications_stats"]> = [];
+  let prevCount = 0;
+  let prevViews = 0;
+  let prevLikes = 0;
+  let prevSaves = 0;
+  let prevWatchSum = 0;
+  let prevWatchCount = 0;
+
   for (const row of publishedRows) {
     if (!row.published_at) continue;
     const d = new Date(row.published_at);
     if (Number.isNaN(d.getTime())) continue;
     const parts = getBakuDateParts(d);
-    if (parts.date_baku !== bakuNow.date_baku) continue;
-    const ms = d.getTime();
-    if (ms > latestTodayMs) {
-      latestTodayMs = ms;
+    const niche = normalizeActiveNiche(String(row.channel_niche || "GENERAL"));
+    const views = Math.max(0, Number(row.views_count || 0));
+    const likes = Math.max(0, Number(row.likes_count || 0));
+    const comments = Math.max(0, Number(row.comments_count || 0));
+    const shares = Math.max(0, Number(row.shares_count || 0));
+    const saves = Math.max(0, Number(row.saves_count || 0));
+    const watch = row.avg_watch_sec != null && Number(row.avg_watch_sec) > 0 ? Number(row.avg_watch_sec) : null;
+
+    if (parts.date_baku === bakuNow.date_baku) {
+      const ms = d.getTime();
       const bakuD = new Date(ms + 4 * 60 * 60 * 1000);
       const timeBaku = `${String(bakuD.getUTCHours()).padStart(2, "0")}:${String(
         bakuD.getUTCMinutes()
       ).padStart(2, "0")}`;
-      const niche = normalizeActiveNiche(String(row.channel_niche || "GENERAL"));
-      lastPublishedToday = {
-        account_handle: row.target_account_handle || handles[niche],
+      const handle = row.target_account_handle || handles[niche];
+      todayPublicationsStats.push({
+        account_handle: handle,
         niche,
-        published_at: d.toISOString(),
+        channel: String(row.channel || "INSTAGRAM_REELS"),
+        views,
+        likes,
+        comments,
+        shares,
+        saves,
+        avg_watch_sec: watch,
         time_baku: timeBaku,
-        minutes_ago: Math.max(0, Math.round((now.getTime() - ms) / 60000)),
-      };
+      });
+      if (ms > latestTodayMs) {
+        latestTodayMs = ms;
+        lastPublishedToday = {
+          account_handle: handle,
+          niche,
+          published_at: d.toISOString(),
+          time_baku: timeBaku,
+          minutes_ago: Math.max(0, Math.round((now.getTime() - ms) / 60000)),
+        };
+      }
+    } else {
+      prevCount += 1;
+      prevViews += views;
+      prevLikes += likes;
+      prevSaves += saves;
+      if (watch !== null) {
+        prevWatchSum += watch;
+        prevWatchCount += 1;
+      }
     }
   }
+
+  const previousPublicationsAvg =
+    prevCount > 0
+      ? {
+          count: prevCount,
+          avg_views: Math.round(prevViews / prevCount),
+          avg_likes: Math.round((prevLikes / prevCount) * 10) / 10,
+          avg_saves: Math.round((prevSaves / prevCount) * 10) / 10,
+          avg_watch_sec:
+            prevWatchCount > 0 ? Math.round((prevWatchSum / prevWatchCount) * 10) / 10 : 0,
+        }
+      : null;
 
   return {
     baku_now_iso: bakuNow.iso_baku,
@@ -1308,6 +1358,8 @@ export function buildGrowthRoadmapPayload(params: {
     channel_cadence: channelCadence,
     today_next_slot: todayNextSlot,
     last_published_today: lastPublishedToday,
+    today_publications_stats: todayPublicationsStats,
+    previous_publications_avg: previousPublicationsAvg,
     rolling_7d_slots: rolling7dSlots,
     content_tip: contentTip,
     engagement_health: engagementHealth,

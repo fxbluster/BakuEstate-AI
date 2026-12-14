@@ -684,6 +684,25 @@ export interface GrowthRoadmapPayload {
     time_baku: string;
     minutes_ago: number;
   } | null;
+  today_publications_stats?: Array<{
+    account_handle: string;
+    niche: ActiveChannelNiche;
+    channel: string;
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    saves: number;
+    avg_watch_sec: number | null;
+    time_baku: string;
+  }>;
+  previous_publications_avg?: {
+    count: number;
+    avg_views: number;
+    avg_likes: number;
+    avg_saves: number;
+    avg_watch_sec: number;
+  } | null;
   rolling_7d_slots: RecommendedSlot[];
   content_tip?: DailyContentTip;
   engagement_health?: {

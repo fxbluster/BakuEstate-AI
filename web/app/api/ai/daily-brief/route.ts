@@ -12,7 +12,8 @@ interface DailyBriefSlotInput {
   listing_summary?: string | null;
 }
 
-interface DailyBriefRequestBody {
+export interface DailyBriefRequestBody {
+  scope?: "daily" | "weekly";
   bakuTimeStr?: string;
   daysSinceStart?: number;
   isInfoDayToday?: boolean;
@@ -27,6 +28,25 @@ interface DailyBriefRequestBody {
     minutes_ago: number;
   } | null;
   todaySlots?: DailyBriefSlotInput[];
+  todayVideos?: Array<{
+    account_handle: string;
+    niche: string;
+    channel: string;
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    saves: number;
+    avg_watch_sec: number | null;
+    time_baku: string;
+  }>;
+  previousVideosAvg?: {
+    count: number;
+    avg_views: number;
+    avg_likes: number;
+    avg_saves: number;
+    avg_watch_sec: number;
+  } | null;
   removedAlerts?: Array<{ bina_id?: string | null; title?: string | null }>;
   priceDropAlerts?: Array<{
     bina_id?: string | null;
@@ -57,6 +77,22 @@ interface DailyBriefRequestBody {
       string,
       { follower_count?: number; likes_count?: number; video_count?: number }
     >;
+  };
+  weeklySummary?: {
+    thisWeekCount?: number;
+    thisWeekViews?: number;
+    thisWeekLikes?: number;
+    thisWeekComments?: number;
+    thisWeekShares?: number;
+    prevWeekCount?: number;
+    prevWeekViews?: number;
+    prevWeekLikes?: number;
+    recentComments?: Array<{
+      author?: string | null;
+      text?: string | null;
+      is_lead?: boolean;
+      channel?: string | null;
+    }>;
   };
 }
 
@@ -99,7 +135,7 @@ function parseJsonResponse(raw: string): TripleDailyBriefResponse | null {
           videos: normalizeCard(
             parsed.videos,
             "Videoların statistikası toplanır.",
-            "İlk paylaşımlardan sonra baxışlar burada analiz ediləcək."
+            "Paylaşımlardan sonra baxışlar burada analiz ediləcək."
           ),
           accounts: normalizeCard(
             parsed.accounts,
@@ -148,38 +184,78 @@ export async function POST(request: Request) {
     );
   }
 
+  const scope = body.scope === "weekly" ? "weekly" : "daily";
   const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
   const serverBakuTime = `${String(nowBaku.getUTCHours()).padStart(2, "0")}:${String(
     nowBaku.getUTCMinutes()
   ).padStart(2, "0")}`;
   const bakuTimeStr = body.bakuTimeStr || serverBakuTime;
 
-  const prompt = `Sən BakuEstate-in daxili AI tərəfdaşısan. Elvinlə (layihə sahibi) səmimi, təbii, canlı və ağıllı Azərbaycan dilində danışırsan.
+  const prompt =
+    scope === "weekly"
+      ? `Sən BakuEstate-in daxili AI tərəfdaşısan. Elvinlə (layihə sahibi) səmimi, təbii, canlı və ağıllı Azərbaycan dilində danışırsan. İndi **Analitika** səhifəsində **HƏFTƏLİK** (son 7 gün) baxış hazırlayırsan.
+
+QƏTİ QAYDALAR:
+1. Şablon cümlələr və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI", "ER") İŞLƏTMƏ. Sadə, insan dili ilə yaz.
+2. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm, olmayan şərh və ya olmayan video yazma!
+3. Bu həftənin nəticələrini əvvəlki dövrlə müqayisə et, şərhlərdə izləyicilərin nəyə reaksiya verdiyini/nə soruşduğunu (varsa) qeyd et və konkret nəyi yaxşılaşdırmaq olar onu de.
+
+HƏFTƏLİK VƏZİYYƏT:
+- Bakı vaxtı: ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})
+- Həftəlik göstəricilər və şərhlər: ${JSON.stringify(body.weeklySummary ?? {})}
+- Video və hesab statistikası: ${JSON.stringify(body.telemetry ?? {})}
+- Bu gün paylaşılan videolar: ${JSON.stringify(body.todayVideos ?? [])}
+
+3 AYRI HƏFTƏLİK KART ÜÇÜN CAVAB FORMATI (yalnız JSON):
+{
+  "tasks": {
+    "headline": "1 qısa cümlə: bu həftənin ümumi paylaşım tempi və planı necə gedir.",
+    "detail": "1-2 aydın cümlə: bu həftə nə yaxşı alındı, növbəti günlərdə nəyi dəyişmək və ya gücləndirmək lazımdır.",
+    "tone": "normal | attention | urgent"
+  },
+  "videos": {
+    "headline": "1 qısa cümlə: bu həftəki videoların performansı əvvəlki dövrlə müqayisədə necədir.",
+    "detail": "1-2 aydın cümlə: baxış/bəyənmə/saxlama və gələn şərhlərə əsasən nə yaxşı işləyir və videoları necə yaxşılaşdırmaq olar.",
+    "tone": "normal | attention | urgent"
+  },
+  "accounts": {
+    "headline": "1 qısa cümlə: 3 hesabın (Sərfəli, Rəsmi, Premium) bu həftəlik böyümə nəticəsi.",
+    "detail": "1-2 aydın cümlə: izləyici, bəyənmə, çatma (reach) artımı və qarşıdakı həftə üçün gözlənti.",
+    "tone": "normal | attention | urgent"
+  }
+}`
+      : `Sən BakuEstate-in daxili AI tərəfdaşısan. Elvinlə (layihə sahibi) səmimi, təbii, canlı və ağıllı Azərbaycan dilində danışırsan. İndi **İcmal** səhifəsində **BU GÜNÜN** baxışını hazırlayırsan.
 
 QƏTİ QAYDALAR:
 1. Şablon cümlələr və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI", "ER") İŞLƏTMƏ. Sadə, insan dili ilə yaz.
 2. Hazırkı Bakı saatına bax (${bakuTimeStr}). Vaxtı keçmiş paylaşımı "növbəti" kimi yazma.
 3. İKİ SAAT QANUNU: Hesablar arasında minimum 2 saat fasilə qanunumuz var. Əgər "Son paylaşım" 2 saatdan az əvvəl edilibsə və +2 saat artıq 22:00-dan sonraya düşürsə, qalan hesabı BU GÜN PAYLAŞMAQ OLMAZ — sabaha qalır.
-4. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm, olmayan video və ya olmayan baxış sayı yazma! Əgər baxış/statistika hələ azdırsa və ya sıfırdırsa, bunu dürüst və sadə şəkildə de.
+4. ÇOX VACİB (BU GÜN vs ÜMUMİ):
+   - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları (todayVideos) analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA! Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
+   - "Hesabların Bugünkü Nəticəsi" kartında da **BU GÜN** hansı hesabların paylaşım etdiyini, bugünkü nəticəsini (baxış/bəyənmə/izləyici) və yaxın gələcəkdə necə gedəcəyini yaz.
+5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm yazma.
 
-CARİ VƏZİYYƏT:
-- Bakı vaxtı: ${bakuTimeStr}
-- Yol xəritəsi günü: Gün ${body.daysSinceStart ?? 1}
+BU GÜNÜN VƏZİYYƏTİ:
+- Bakı vaxtı: ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})
 - Son paylaşım (bu gün): ${
-    body.lastPublishedToday
-      ? `${body.lastPublishedToday.account_handle} — saat ${body.lastPublishedToday.time_baku} (${body.lastPublishedToday.minutes_ago} dəq əvvəl)`
-      : "Bu gün hələ qeydə alınmayıb"
-  }
+          body.lastPublishedToday
+            ? `${body.lastPublishedToday.account_handle} — saat ${body.lastPublishedToday.time_baku} (${body.lastPublishedToday.minutes_ago} dəq əvvəl)`
+            : "Bu gün hələ qeydə alınmayıb"
+        }
 - Çərşənbə (Məlumat Günü): ${body.isInfoDayToday ? "Bəli" : "Xeyr"}
 - Avtomatik rejim (09:00–10:00): ${body.autoRenderEnabled ? "Açıq" : "Bağlı"}
 - Worker: ${body.workerOnline ? "Onlayn" : "Oflayn"}
-- Bugünkü hesablar: ${JSON.stringify(body.todaySlots ?? [])}
+- Bugünkü hesab planı: ${JSON.stringify(body.todaySlots ?? [])}
+- BU GÜN paylaşılan videoların canlı nəticələri: ${JSON.stringify(body.todayVideos ?? [])}
+- Əvvəlki günlərin orta video göstəricisi (müqayisə üçün): ${JSON.stringify(body.previousVideosAvg ?? null)}
 - Satılmış elan xəbərdarlığı: ${JSON.stringify(body.removedAlerts ?? [])}
 - Qiyməti düşmüş elanlar: ${JSON.stringify(body.priceDropAlerts ?? [])}
-- Ümumi saylar: ${JSON.stringify(body.kpi ?? {})}
-- Video və hesab statistikası: ${JSON.stringify(body.telemetry ?? {})}
+- Hesabların cari profil göstəriciləri: ${JSON.stringify({
+          igAccounts: body.telemetry?.igAccounts,
+          tiktokAccounts: body.telemetry?.tiktokAccounts,
+        })}
 
-3 AYRI KART ÜÇÜN CAVAB FORMATI (yalnız JSON):
+3 AYRI BUGÜNKÜ KART ÜÇÜN CAVAB FORMATI (yalnız JSON):
 {
   "tasks": {
     "headline": "1 qısa cümlə: bu gün paylaşılanlar, qalan tapşırıq və 2 saat qaydası üzrə real vəziyyət.",
@@ -187,13 +263,13 @@ CARİ VƏZİYYƏT:
     "tone": "normal | attention | urgent"
   },
   "videos": {
-    "headline": "1 qısa cümlə: bu gün/son günlər paylaşılan videoların ümumi gedişatı yaxşıdır yoxsa zəif.",
-    "detail": "1-2 aydın cümlə: baxış, bəyənmə, saxlama və izləmə müddətinə görə real dəyərləndirmə və növbəti videolar üçün qısa rəy.",
+    "headline": "1 qısa cümlə: BU GÜN paylaşılan videoların hazırkı gedişatı (yaxşıdır, hələ təzədir, yoxsa zəifdir).",
+    "detail": "1-2 aydın cümlə: bugünkü videoların baxış/reaksiyası və əvvəlki günlərlə müqayisədə nə yaxşıdır, nəyi yaxşılaşdırmaq olar.",
     "tone": "normal | attention | urgent"
   },
   "accounts": {
-    "headline": "1 qısa cümlə: 3 hesabın (Sərfəli, Rəsmi, Premium) ümumi böyümə vəziyyəti.",
-    "detail": "1-2 aydın cümlə: izləyici, aktivlik və hesabların yaxın gələcəkdə necə gedəcəyi barədə konkret fikir.",
+    "headline": "1 qısa cümlə: hesabların BU GÜNKÜ nəticəsi və aktivliyi.",
+    "detail": "1-2 aydın cümlə: bu gün paylaşım edən və gözləyən hesabların vəziyyəti və gələcək gedişatı.",
     "tone": "normal | attention | urgent"
   }
 }`;
