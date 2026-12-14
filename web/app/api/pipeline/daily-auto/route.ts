@@ -2,6 +2,73 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 
+export async function GET(request: Request) {
+  const auth = await requireOperator(request);
+  if (!auth.ok) {
+    return auth.response;
+  }
+
+  const { searchParams } = new URL(request.url);
+  const jobId = searchParams.get("job_id")?.trim();
+  if (!jobId) {
+    return NextResponse.json(
+      { success: false, error: "job_id tələb olunur." },
+      { status: 400 }
+    );
+  }
+
+  const supabase = createAdminClient();
+  const { data: scrapeJob, error } = await supabase
+    .from("pipeline_jobs")
+    .select("id, status, error_message, created_at, finished_at")
+    .eq("id", jobId)
+    .eq("agency_id", auth.operator.agencyId)
+    .maybeSingle();
+
+  if (error || !scrapeJob) {
+    return NextResponse.json(
+      { success: false, error: "İş tapılmadı." },
+      { status: 404 }
+    );
+  }
+
+  // Also check any RENDER_INITIAL jobs created after this scrape job started
+  const { data: renderJobs } = await supabase
+    .from("pipeline_jobs")
+    .select("id, status, error_message, params_json, finished_at")
+    .eq("agency_id", auth.operator.agencyId)
+    .eq("job_type", "RENDER_INITIAL")
+    .gte("created_at", scrapeJob.created_at)
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  const activeRenders = (renderJobs ?? []).filter(
+    (r) => r.status === "QUEUED" || r.status === "RUNNING"
+  );
+  const failedRenders = (renderJobs ?? []).filter((r) => r.status === "FAILED");
+  const succeededRenders = (renderJobs ?? []).filter(
+    (r) => r.status === "SUCCEEDED"
+  );
+
+  const scrapeDone =
+    scrapeJob.status === "SUCCEEDED" ||
+    scrapeJob.status === "FAILED" ||
+    scrapeJob.status === "CANCELLED";
+
+  return NextResponse.json({
+    success: true,
+    scrape_status: scrapeJob.status,
+    scrape_error: scrapeJob.error_message,
+    all_done: scrapeDone && activeRenders.length === 0,
+    active_renders_count: activeRenders.length,
+    succeeded_renders_count: succeededRenders.length,
+    failed_renders: failedRenders.map((r) => ({
+      bina_id: (r.params_json as Record<string, unknown> | null)?.bina_id ?? null,
+      error: r.error_message ?? null,
+    })),
+  });
+}
+
 export async function POST(request: Request) {
   const auth = await requireOperator(request);
   if (!auth.ok) {

@@ -13,7 +13,7 @@ interface DailyBriefSlotInput {
 }
 
 export interface DailyBriefRequestBody {
-  scope?: "daily" | "weekly" | "liveness";
+  scope?: "daily" | "weekly" | "liveness" | "render_report";
   bakuTimeStr?: string;
   daysSinceStart?: number;
   isInfoDayToday?: boolean;
@@ -22,6 +22,14 @@ export interface DailyBriefRequestBody {
   workerOnline?: boolean;
   livenessCheckedToday?: boolean;
   lastLivenessAtBaku?: string | null;
+  renderReport?: {
+    readyCount: number;
+    totalAccounts: number;
+    missingHandles: string[];
+    readyHandles: string[];
+    lastError?: string | null;
+    justCompleted?: boolean;
+  } | null;
   lastPublishedToday?: {
     account_handle: string;
     niche: string;
@@ -207,7 +215,9 @@ export async function POST(request: Request) {
       ? "weekly"
       : body.scope === "liveness"
         ? "liveness"
-        : "daily";
+        : body.scope === "render_report"
+          ? "render_report"
+          : "daily";
   const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
   const serverBakuTime = `${String(nowBaku.getUTCHours()).padStart(2, "0")}:${String(
     nowBaku.getUTCMinutes()
@@ -215,7 +225,31 @@ export async function POST(request: Request) {
   const bakuTimeStr = body.bakuTimeStr || serverBakuTime;
 
   const prompt =
-    scope === "liveness"
+    scope === "render_report"
+      ? `Sən BakuEstate-in daxili AI menecerisən. Elvinlə (layihə sahibi) səmimi, təbii və aydın Azərbaycan dilində danışırsan. İndi **Çatışmayan Videolar & Hazırlıq** qutusu üçün qısa rapor yazırsan.
+
+QAYDALAR:
+- Şablon və texniki sözlər ("SCRAPE_NEW", "RENDER_INITIAL", "pipeline", "draft", "niche") İŞLƏTMƏ.
+- Əgər bütün hesablar hazırdırsa (\`missingHandles\` boşdursa): de ki, bütün hesablar üçün hazır video tamdır (3/3) və əlavə işə ehtiyac yoxdur.
+- Əgər hansısa hesab əksikdirsə (\`missingHandles\` boş deyilsə): konkret hansı hesabın (məsələn @baku.serfeli.evler) əksik olduğunu yaz, əgər \`lastError\` varsa səbəbini sadə dildə de, və yuxarıdakı "Çatışmayanı Düzəlt" düyməsi ilə və ya Kokpitdən "Elan Seç"lə düzəldə biləcəyimizi qeyd et.
+
+CARİ HAZIRLIQ FAKTLARI:
+- Bakı vaxtı: ${bakuTimeStr}
+- Hazır video sayı: ${body.renderReport?.readyCount ?? 0} / ${body.renderReport?.totalAccounts ?? 3}
+- Hazır olan hesablar: ${JSON.stringify(body.renderReport?.readyHandles ?? [])}
+- Videosu əksik qalan hesablar: ${JSON.stringify(body.renderReport?.missingHandles ?? [])}
+- Son xəta (varsa): ${body.renderReport?.lastError || "Yoxdur"}
+- İndicə yoxlama/render bitibmi: ${body.renderReport?.justCompleted ? "Bəli" : "Xeyr"}
+
+CAVAB FORMATI (yalnız JSON):
+{
+  "liveness": {
+    "headline": "1 qısa, aydın cümlə: videolar tamdır (3/3) yoxsa hansı hesab əksikdir.",
+    "detail": "1-2 aydın cümlə: nəticə və ya problem varsa necə həll edək.",
+    "tone": "normal | attention | urgent"
+  }
+}`
+      : scope === "liveness"
       ? `Sən BakuEstate-in daxili AI menecerisən. Elvinlə (layihə sahibi) səmimi, təbii və ağıllı Azərbaycan dilində danışırsan. İndi **Paylaşılmış Elanlarda Dəyişikliklər** kartı üçün real yoxlama rəyini yazırsan.
 
 RAZILAŞDIĞIMIZ STRATEGİYA (bunu yadda saxla və şablon kimi yox, vəziyyətə uyğun təbii yaz):

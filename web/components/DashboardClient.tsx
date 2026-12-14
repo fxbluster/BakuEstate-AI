@@ -132,6 +132,20 @@ export function DashboardClient({
     tone: "normal",
   });
 
+  const [renderReportAi, setRenderReportAi] = useState<{
+    loading: boolean;
+    headline: string;
+    detail: string;
+    tone: "normal" | "attention" | "urgent";
+  }>({
+    loading: true,
+    headline: "",
+    detail: "",
+    tone: "normal",
+  });
+  const [lastRenderError, setLastRenderError] = useState<string | null>(null);
+  const [justCompletedRender, setJustCompletedRender] = useState<boolean>(false);
+
   const livenessMeta = useMemo(() => {
     const bakuNow = new Date(Date.now() + 4 * 60 * 60 * 1000);
     const bakuToday = `${bakuNow.getUTCFullYear()}-${String(
@@ -229,6 +243,8 @@ export function DashboardClient({
   async function handleTriggerNow3Videos() {
     if (now3Busy) return;
     setNow3Busy(true);
+    setLastRenderError(null);
+    setJustCompletedRender(false);
     setFeedback(null);
     try {
       const res = await fetch("/api/pipeline/daily-auto", {
@@ -236,15 +252,57 @@ export function DashboardClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "trigger_now" }),
       });
-      const json = (await res.json()) as { success?: boolean; error?: string };
+      const json = (await res.json()) as {
+        success?: boolean;
+        job_id?: string | null;
+        error?: string;
+      };
       if (!res.ok || !json.success) {
         throw new Error(json.error || "İş növbəyə atıla bilmədi.");
       }
+
+      if (json.job_id) {
+        const deadline = Date.now() + 90_000;
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const pollRes = await fetch(
+            `/api/pipeline/daily-auto?job_id=${encodeURIComponent(json.job_id)}`
+          );
+          const pollJson = (await pollRes.json()) as {
+            success?: boolean;
+            all_done?: boolean;
+            scrape_status?: string;
+            scrape_error?: string | null;
+            failed_renders?: Array<{ bina_id?: string | null; error?: string | null }>;
+          };
+          if (pollJson.scrape_status === "FAILED") {
+            setLastRenderError(
+              pollJson.scrape_error || "Bina.az taraması xəta ilə bitdi."
+            );
+            break;
+          }
+          if (pollJson.all_done) {
+            if (pollJson.failed_renders && pollJson.failed_renders.length > 0) {
+              const firstFail = pollJson.failed_renders[0];
+              setLastRenderError(
+                `#${firstFail.bina_id || "?"} render xətası: ${firstFail.error || "Naməlum xəta"}`
+              );
+            }
+            break;
+          }
+        }
+      }
+
+      setJustCompletedRender(true);
+      router.refresh();
       setFeedback({
         type: "ok",
-        text: "Çatışmayan hesablar üçün Bina.az taraması və render növbəsi başladıldı (hər hesabda max 1 hazır video).",
+        text: "Çatışmayan videoların yoxlanışı və hazırlığı tamamlandı — aşağıda AI raporuna baxa bilərsən.",
       });
     } catch (err) {
+      setLastRenderError(
+        err instanceof Error ? err.message : "Növbə xətası"
+      );
       setFeedback({
         type: "err",
         text: err instanceof Error ? err.message : "Növbə xətası",
@@ -519,6 +577,128 @@ export function DashboardClient({
     lastLivenessFpRef.current = livenessFingerprint;
     void fetchLivenessAi(false);
   }, [livenessFingerprint, fetchLivenessAi]);
+
+  const renderReadiness = useMemo(() => {
+    const readyHandles = todaySlots
+      .filter((s) => Boolean(s.suggested_draft) || dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0)
+      .map((s) => s.account_handle);
+    const missingHandles = todaySlots
+      .filter((s) => !s.is_info_day && !s.suggested_draft && !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0)
+      .map((s) => s.account_handle);
+    return {
+      readyCount: readyHandles.length,
+      totalAccounts: todaySlots.length || 3,
+      readyHandles,
+      missingHandles,
+    };
+  }, [todaySlots, dailyTicks]);
+
+  const renderReportFingerprint = useMemo(
+    () =>
+      [
+        renderReadiness.readyCount,
+        renderReadiness.totalAccounts,
+        renderReadiness.missingHandles.join(","),
+        lastRenderError ?? "",
+        justCompletedRender ? "1" : "0",
+      ].join("|"),
+    [renderReadiness, lastRenderError, justCompletedRender]
+  );
+
+  const fetchRenderReportAi = useCallback(
+    async (force = false) => {
+      const cacheKey = "bakuestate_ai_render_report_v1";
+      if (!force && typeof window !== "undefined") {
+        try {
+          const raw = window.sessionStorage.getItem(cacheKey);
+          if (raw) {
+            const cached = JSON.parse(raw) as {
+              key?: string;
+              data?: {
+                headline: string;
+                detail: string;
+                tone: "normal" | "attention" | "urgent";
+              };
+            };
+            if (cached.key === renderReportFingerprint && cached.data?.headline) {
+              setRenderReportAi({ loading: false, ...cached.data });
+              return;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      setRenderReportAi((prev) => ({ ...prev, loading: true }));
+      try {
+        const res = await fetch("/api/ai/daily-brief", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scope: "render_report",
+            renderReport: {
+              readyCount: renderReadiness.readyCount,
+              totalAccounts: renderReadiness.totalAccounts,
+              missingHandles: renderReadiness.missingHandles,
+              readyHandles: renderReadiness.readyHandles,
+              lastError: lastRenderError,
+              justCompleted: justCompletedRender,
+            },
+          }),
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          data?: {
+            liveness?: {
+              headline: string;
+              detail: string;
+              tone: "normal" | "attention" | "urgent";
+            };
+          };
+        };
+        if (!res.ok || !json.ok || !json.data?.liveness) {
+          throw new Error("Render report AI unavailable");
+        }
+        setRenderReportAi({ loading: false, ...json.data.liveness });
+        if (typeof window !== "undefined") {
+          try {
+            window.sessionStorage.setItem(
+              cacheKey,
+              JSON.stringify({
+                key: renderReportFingerprint,
+                data: json.data.liveness,
+              })
+            );
+          } catch {
+            // ignore
+          }
+        }
+      } catch {
+        const allDone = renderReadiness.missingHandles.length === 0 && !lastRenderError;
+        setRenderReportAi({
+          loading: false,
+          headline: allDone
+            ? `Bütün hesablar üçün videolar tamdır (${renderReadiness.readyCount}/${renderReadiness.totalAccounts}).`
+            : `${renderReadiness.readyCount}/${renderReadiness.totalAccounts} hesab hazırdır — ${renderReadiness.missingHandles.join(", ")} əksikdir.`,
+          detail: lastRenderError
+            ? `Son yoxlamada problem çıxdı: ${lastRenderError}`
+            : allDone
+              ? "Əlavə video düzəltməyə ehtiyac yoxdur."
+              : "Yuxarıdakı «Çatışmayanı Düzəlt» düyməsinə basıb çatışmayan hesabı tamamlaya bilərsən.",
+          tone: lastRenderError ? "urgent" : allDone ? "normal" : "attention",
+        });
+      }
+    },
+    [renderReportFingerprint, renderReadiness, lastRenderError, justCompletedRender]
+  );
+
+  const lastRenderFpRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastRenderFpRef.current === renderReportFingerprint) return;
+    lastRenderFpRef.current = renderReportFingerprint;
+    void fetchRenderReportAi(justCompletedRender);
+  }, [renderReportFingerprint, fetchRenderReportAi, justCompletedRender]);
 
   async function handleRunLivenessCheck() {
     if (livenessBusy) return;
@@ -936,11 +1116,73 @@ export function DashboardClient({
               title="Yalnız hazır videosu olmayan hesablar üçün (hər hesabda max 1 hazır video) render başladır"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>{now3Busy ? "Başladılır..." : "Çatışmayanı Düzəlt (1/hesab)"}</span>
+              <span>{now3Busy ? "Hazırlanır..." : "Çatışmayanı Düzəlt (1/hesab)"}</span>
             </button>
           </div>
         }
       />
+
+      {/* AI Video Hazırlıq Raporu */}
+      <button
+        type="button"
+        onClick={() =>
+          copilot?.openAgentHub("analitika", {
+            initialPrompt: renderReportAi.headline
+              ? `Video hazırlığı raporunu müzakirə edək: "${renderReportAi.headline} ${renderReportAi.detail}". Nə edək?`
+              : "Çatışmayan videolarla bağlı vəziyyətə baxaq.",
+            autoSend: true,
+            freshThread: false,
+          })
+        }
+        className={`w-full text-left exec-card p-4 transition hover:brightness-110 cursor-pointer ${
+          renderReportAi.tone === "urgent"
+            ? "border-rose-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-rose-500/10"
+            : renderReportAi.tone === "attention"
+              ? "border-amber-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-amber-500/10"
+              : "border-emerald-500/35 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-emerald-500/10"
+        }`}
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <Bot className="h-4 w-4 text-gold-300" />
+              <span className="text-xs font-bold text-slate-100">
+                AI Video Hazırlıq Raporu
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  renderReadiness.missingHandles.length === 0
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-amber-500/20 text-amber-300"
+                }`}
+              >
+                {renderReadiness.readyCount}/{renderReadiness.totalAccounts} Tam
+              </span>
+              {(now3Busy || renderReportAi.loading) && (
+                <span className="text-[11px] text-sky-300 animate-pulse">
+                  {now3Busy ? "Videolar yoxlanılır və hazırlanır..." : "AI analiz edir..."}
+                </span>
+              )}
+            </div>
+            {renderReportAi.loading && !renderReportAi.headline ? (
+              <p className="text-xs text-slate-400">Hazırlıq vəziyyəti yoxlanılır...</p>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-slate-100">
+                  {renderReportAi.headline}
+                </p>
+                <p className="text-[13px] text-slate-300">
+                  {renderReportAi.detail}
+                </p>
+              </>
+            )}
+          </div>
+          <span className="inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 text-xs font-semibold text-gold-300">
+            <span>Qərargahda Danış</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </span>
+        </div>
+      </button>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="exec-card p-4">
