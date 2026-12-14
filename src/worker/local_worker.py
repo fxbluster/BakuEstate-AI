@@ -837,6 +837,52 @@ class BakuLocalWorker:
                         used_niches.add(niche_key)
                         picked.append(row)
 
+                # If any missing niche (e.g. AFFORDABLE <= 120k AZN) wasn't found in unfiltered pages,
+                # query bina.az directly with that niche's price filter!
+                niche_price_ranges = {
+                    "AFFORDABLE": (0, 120000),
+                    "GENERAL": (120001, 249999),
+                    "LUXURY": (250000, 0),
+                }
+                if len(picked) < force_max_renders and scraper is not None:
+                    orig_min = getattr(scraper, "min_price", 0)
+                    orig_max = getattr(scraper, "max_price", 0)
+                    try:
+                        for niche_key in missing_niches:
+                            if len(picked) >= force_max_renders:
+                                break
+                            if niche_key in used_niches or niche_key not in niche_price_ranges:
+                                continue
+                            n_min, n_max = niche_price_ranges[niche_key]
+                            scraper.min_price = n_min
+                            scraper.max_price = n_max
+                            logger.info(
+                                "Filtered bina.az search for missing niche %s (price_from=%s, price_to=%s)...",
+                                niche_key,
+                                n_min,
+                                n_max,
+                            )
+                            filtered_rows = self.pipeline.run_ingestion(
+                                pages=1,
+                                limit_per_page=8,
+                                enqueue_render_jobs=False,
+                                check_existing_for_changes=False,
+                            )
+                            if isinstance(filtered_rows, list):
+                                if isinstance(ingested, list):
+                                    ingested.extend(filtered_rows)
+                                for f_row in filtered_rows:
+                                    if not isinstance(f_row, dict):
+                                        continue
+                                    f_niche = str(f_row.get("canonical_niche") or "GENERAL").upper()
+                                    if f_niche == niche_key:
+                                        used_niches.add(niche_key)
+                                        picked.append(f_row)
+                                        break
+                    finally:
+                        scraper.min_price = orig_min
+                        scraper.max_price = orig_max
+
                 utc_now = datetime.now(timezone.utc)
                 expires_at = (utc_now + timedelta(hours=max(1, int(AUTO_JOB_TTL_HOURS)))).isoformat()
                 queued_listing_ids = set()
