@@ -111,8 +111,9 @@ export async function POST(request: Request) {
 QƏTİ QAYDALAR:
 1. Şablon cümlələr, robotik siyahılar və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI") İŞLƏTMƏ. Normal insan kimi yaz.
 2. Hazırkı Bakı saatına bax (${bakuTimeStr}). Əgər bir paylaşımın saatı artıq keçibsə və hələ "Paylaşdım" işarələnməyibsə, bunu qətiyyən "növbəti saat" kimi yazma — de ki, vaxtı keçib / gecikib, paylaşılıbsa işarələsin.
-3. Boş tərif ("Hər şey əladır!", "Sistem hazırdır") yazma. Real vəziyyəti analiz elə: hansı hesabda video yoxdur, hansı paylaşım gözləyir, satılmış və ya qiyməti düşmüş elan varmı, avtopilot açıqdırmı, işçi kompüter onlayndırmı.
-4. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm və ya olmayan elan yazma.
+3. Boş tərif ("Hər şey əladır!", "Sistem hazırdır") yazma. Real vəziyyəti analiz elə: hansı hesablar artıq paylaşılıb (ticked: true), hansında video yoxdur, hansı paylaşım gözləyir, satılmış və ya qiyməti düşmüş elan varmı, avtopilot açıqdırmı, işçi kompüter onlayndırmı.
+4. Əgər günün əksər hesabları artıq paylaşılıbsa (məsələn 2/3-ü ticked: true) və saat artıq axşam gecdirsə (21:00-dan sonra), qalan 1 hesab üçün tələsdirmə — paylaşılıb bitənləri qeyd et və qalanı üçün "istəsən indi paylaş, ya da sabaha saxla" kimi rahat tövsiyə ver.
+5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm və ya olmayan elan yazma.
 
 CARİ VƏZİYYƏT:
 - Bakı vaxtı: ${bakuTimeStr}

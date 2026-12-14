@@ -360,12 +360,12 @@ export function DashboardClient({
 
   const snapshotFingerprint = useMemo(() => {
     const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
-    const quarterHour = `${nowBaku.getUTCFullYear()}-${nowBaku.getUTCMonth()}-${nowBaku.getUTCDate()}-${nowBaku.getUTCHours()}-${Math.floor(nowBaku.getUTCMinutes() / 15)}`;
+    const bakuDate = `${nowBaku.getUTCFullYear()}-${nowBaku.getUTCMonth()}-${nowBaku.getUTCDate()}`;
     const slotsKey = todaySlots
-      .map((s) => `${s.niche}:${Boolean(s.suggested_draft)}:${dailyTicks.includes(s.niche)}`)
+      .map((s) => `${s.niche}:${Boolean(s.suggested_draft)}:${dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0}`)
       .join(",");
     return [
-      quarterHour,
+      bakuDate,
       slotsKey,
       publishedRemovedAlerts.length,
       publishedPriceDrops.length,
@@ -521,6 +521,23 @@ export function DashboardClient({
   const activeBrief = aiBriefState.headline
     ? aiBriefState
     : { ...fallbackBrief, loading: aiBriefState.loading, isAi: false };
+
+  const lastSentBriefRef = useRef<string>("");
+  const handleOpenBriefInHub = useCallback(() => {
+    const briefKey = `${activeBrief.headline}|${activeBrief.advice}`;
+    if (lastSentBriefRef.current === briefKey) {
+      copilot?.openAgentHub("analitika");
+      return;
+    }
+    lastSentBriefRef.current = briefKey;
+    copilot?.openAgentHub("analitika", {
+      initialPrompt: activeBrief.headline
+        ? `İcmalda yazdığın bu vəziyyəti müzakirə edək: "${activeBrief.headline} ${activeBrief.advice}". İndi konkret nə edək?`
+        : "Bugünkü ümumi vəziyyətə baxıb sadə dildə nə etməli olduğumuzu de.",
+      autoSend: true,
+      freshThread: false,
+    });
+  }, [activeBrief.headline, activeBrief.advice, copilot]);
 
   const duplicateListingIds = useMemo(
     () => new Set(duplicates.map((d) => d.candidate.id)),
@@ -803,25 +820,11 @@ export function DashboardClient({
       <div
         role="button"
         tabIndex={0}
-        onClick={() =>
-          copilot?.openAgentHub("analitika", {
-            initialPrompt: activeBrief.headline
-              ? `İcmalda yazdığın bu vəziyyəti müzakirə edək: "${activeBrief.headline} ${activeBrief.advice}". İndi konkret nə edək?`
-              : "Bugünkü ümumi vəziyyətə baxıb sadə dildə nə etməli olduğumuzu de.",
-            autoSend: true,
-            freshThread: true,
-          })
-        }
+        onClick={handleOpenBriefInHub}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            copilot?.openAgentHub("analitika", {
-              initialPrompt: activeBrief.headline
-                ? `İcmalda yazdığın bu vəziyyəti müzakirə edək: "${activeBrief.headline} ${activeBrief.advice}". İndi konkret nə edək?`
-                : "Bugünkü ümumi vəziyyətə baxıb sadə dildə nə etməli olduğumuzu de.",
-              autoSend: true,
-              freshThread: true,
-            });
+            handleOpenBriefInHub();
           }
         }}
         className={`w-full cursor-pointer text-left exec-card p-4 transition hover:brightness-110 ${

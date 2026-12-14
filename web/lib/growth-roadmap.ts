@@ -1321,9 +1321,12 @@ export function formatGrowthContextForAdvisor(
 
   const ticks = new Set(payload.daily_ticks || []);
   const todaySlots = payload.rolling_7d_slots.filter((s) => s.is_today);
+  const doneCount = todaySlots.filter(
+    (s) => ticks.has(s.niche) || s.platforms_remaining.length === 0
+  ).length;
   const kokpitSummary =
     todaySlots.length > 0
-      ? `TodayKokpit=[${todaySlots
+      ? `CompletedToday=${doneCount}/${todaySlots.length}; TodayKokpit=[${todaySlots
           .map((s) => {
             const done = ticks.has(s.niche) || s.platforms_remaining.length === 0;
             const draftStr = s.is_info_day
@@ -1331,7 +1334,7 @@ export function formatGrowthContextForAdvisor(
               : s.suggested_draft
                 ? `draft=#${s.suggested_draft.bina_id}(${s.suggested_draft.price_azn ?? "?"}AZN)`
                 : "no_draft";
-            const status = done ? "DONE" : s.is_past_window ? "PAST_WINDOW" : "UPCOMING";
+            const status = done ? "PAYLASILDI_DONE" : s.is_past_window ? "PAST_WINDOW" : "UPCOMING";
             return `${s.account_handle}@${s.window_label || s.time_baku}[${status};${draftStr}]`;
           })
           .join(" | ")}].`

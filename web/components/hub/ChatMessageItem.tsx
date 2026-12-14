@@ -412,21 +412,28 @@ export function ChatMessageItem({
         {/* Executable Action Card or OPEN_STAGE_CARD Pill */}
         {message.action_payload && (
           (message.action_payload as { type?: string }).type === "OPEN_STAGE_CARD" ? (
-            <div className="mt-3 pt-2.5 border-t border-slate-800/80">
-              {(() => {
-                const payload = message.action_payload as Record<string, unknown>;
-                const rawType = String(payload.card_type || payload.cardType || "VIDEO_INSPECTION");
-                const targetId = String(
-                  payload.target_entity_id ||
-                  payload.targetEntityId ||
-                  payload.listing_id ||
-                  payload.listingId ||
-                  payload.lead_id ||
-                  payload.leadId ||
-                  ""
-                );
-                const title = String(payload.title || payload.label || "🎬 Səhnədə Aç");
-                return (
+            (() => {
+              const payload = message.action_payload as Record<string, unknown>;
+              const rawType = String(payload.card_type || payload.cardType || "VIDEO_INSPECTION");
+              const targetId = String(
+                payload.target_entity_id ||
+                payload.targetEntityId ||
+                payload.listing_id ||
+                payload.listingId ||
+                payload.lead_id ||
+                payload.leadId ||
+                ""
+              );
+              const hasInlineStageLink =
+                Boolean(targetId) &&
+                message.content.includes("stage:") &&
+                message.content.includes(targetId);
+              if (hasInlineStageLink) {
+                return null;
+              }
+              const title = String(payload.title || payload.label || "🎬 Səhnədə Aç");
+              return (
+                <div className="mt-3 pt-2.5 border-t border-slate-800/80">
                   <button
                     type="button"
                     onClick={() => handleOpenStage(rawType, targetId, title)}
@@ -436,9 +443,9 @@ export function ChatMessageItem({
                     <span>{title}</span>
                     <ArrowRight className="h-3.5 w-3.5 opacity-70" />
                   </button>
-                );
-              })()}
-            </div>
+                </div>
+              );
+            })()
           ) : (
             <ActionCardView
               card={message.action_payload}
