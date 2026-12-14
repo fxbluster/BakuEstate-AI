@@ -1355,19 +1355,50 @@ class BakuLocalWorker:
         url = f"https://bina.az/items/{bina_id}"
 
         start_t = time.time()
+        resp = None
+        last_exc: Optional[Exception] = None
+        # Standard requests (direct residential IPv4, no curl_cffi TLS tarpit / dead proxy)
+        # responds in ~1s on Baku residential internet.
         try:
-            http_get = getattr(self.pipeline.scraper, "_http_get", None)
-            if callable(http_get):
-                resp = http_get(url, timeout=12)
-            else:
-                resp = self.pipeline.scraper.session.get(url, timeout=12)
-            elapsed_ms = int((time.time() - start_t) * 1000)
-            status_code = resp.status_code
-            html = resp.text or ""
+            import requests as _std_requests
+
+            std_resp = _std_requests.get(
+                url,
+                headers={
+                    "User-Agent": (
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                        "AppleWebKit/537.36 (KHTML, like Gecko) "
+                        "Chrome/131.0.0.0 Safari/537.36"
+                    ),
+                    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                    "Accept-Language": "az,ru;q=0.9,en;q=0.8",
+                    "Cache-Control": "no-cache",
+                },
+                timeout=6,
+            )
+            if std_resp.status_code not in (403, 429):
+                resp = std_resp
         except Exception as exc:
+            last_exc = exc
+
+        if resp is None:
+            try:
+                http_get = getattr(self.pipeline.scraper, "_http_get", None)
+                if callable(http_get):
+                    resp = http_get(url, timeout=8)
+                else:
+                    resp = self.pipeline.scraper.session.get(url, timeout=8)
+            except Exception as exc:
+                last_exc = exc
+
+        if resp is None:
             elapsed_ms = int((time.time() - start_t) * 1000)
-            logger.error("Preflight live fetch failed for %s: %s", bina_id, exc)
-            raise RuntimeError(f"Preflight şəbəkə xətası: {exc}")
+            logger.error("Preflight live fetch failed for %s: %s", bina_id, last_exc)
+            raise RuntimeError(f"Preflight şəbəkə xətası: {last_exc}")
+
+        elapsed_ms = int((time.time() - start_t) * 1000)
+        status_code = resp.status_code
+        html = resp.text or ""
 
         # 1. Check Deletion / Delisting
         is_removed = False

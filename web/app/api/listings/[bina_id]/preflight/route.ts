@@ -430,7 +430,7 @@ export async function POST(
         const pollStart = Date.now();
         let workerResult: Record<string, unknown> | null = null;
 
-        while (Date.now() - pollStart < 6500) {
+        while (Date.now() - pollStart < 10000) {
           await new Promise((r) => setTimeout(r, 400));
 
           const { data: jobStatus } = await supabase
