@@ -1058,6 +1058,7 @@ export function buildGrowthRoadmapPayload(params: {
 
   const publishedTodayListings = todayListingsSet.size;
   const remainingTodayListings = Math.max(0, dailyCap - publishedTodayListings);
+  const tickSet = new Set(params.dailyTicks ?? []);
 
   // Rolling 7-day deterministic slot planner
   const simWeekCounts: Record<ActiveChannelNiche, number> = { ...postsThisWeekByNiche };
@@ -1070,16 +1071,76 @@ export function buildGrowthRoadmapPayload(params: {
     const isToday = dayOffset === 0;
     const slotsForDay = isInfoDay ? (isToday && remainingTodayListings === 0 ? 0 : 1) : isToday ? remainingTodayListings : dailyCap;
 
-    if (isToday && slotsForDay === 0) {
-      continue;
-    }
-
     const daySlots: RecommendedSlot[] = [];
     const usedNichesForDay = new Set<ActiveChannelNiche>();
-    if (isToday && dailyCap <= 3) {
+    if (isToday && isInfoDay && slotsForDay === 0) {
+      const completedToday = Array.from(completedPlatformsTodayByNiche.GENERAL);
+      const staggered = pickStaggeredPlatformTimes({
+        dayType,
+        niche: "GENERAL",
+        slotIndex: 0,
+        isToday: true,
+        bakuNowHour: bakuNow.hour_baku,
+        remainingPlatforms: [],
+      });
+      daySlots.push({
+        date_baku: dateBaku,
+        day_type: dayType,
+        window_label: staggered.windowLabel,
+        is_past_window: false,
+        time_baku: staggered.primaryTime,
+        hour_baku: staggered.primaryHour,
+        platform_times: {
+          INSTAGRAM_REELS: staggered.igTime,
+          TIKTOK: staggered.ttTime,
+        },
+        niche: "GENERAL",
+        account_handle: handles.GENERAL,
+        platforms_remaining: [],
+        platforms_completed: completedToday,
+        ready_drafts_count: 0,
+        needs_draft: false,
+        suggested_draft: null,
+        is_info_day: true,
+        info_topic: INFO_DAY_TOPICS_BY_NICHE.GENERAL,
+        is_today: true,
+        reason: `${staggered.windowLabel} • Məlumat Videosu Günü (Paylaşıldı)`,
+      });
+    } else if (isToday && !isInfoDay && dailyCap <= 3) {
       for (const n of ACTIVE_CHANNEL_NICHES) {
         if (completedPlatformsTodayByNiche[n].size >= 2) {
           usedNichesForDay.add(n);
+          const completedToday = Array.from(completedPlatformsTodayByNiche[n]);
+          const staggered = pickStaggeredPlatformTimes({
+            dayType,
+            niche: n,
+            slotIndex: NICHE_TIE_ORDER[n],
+            isToday: true,
+            bakuNowHour: bakuNow.hour_baku,
+            remainingPlatforms: [],
+          });
+          daySlots.push({
+            date_baku: dateBaku,
+            day_type: dayType,
+            window_label: staggered.windowLabel,
+            is_past_window: false,
+            time_baku: staggered.primaryTime,
+            hour_baku: staggered.primaryHour,
+            platform_times: {
+              INSTAGRAM_REELS: staggered.igTime,
+              TIKTOK: staggered.ttTime,
+            },
+            niche: n,
+            account_handle: handles[n],
+            platforms_remaining: [],
+            platforms_completed: completedToday,
+            ready_drafts_count: params.readyDraftsByNiche[n] || 0,
+            needs_draft: false,
+            suggested_draft: params.readyDraftItemsByNiche?.[n] ?? null,
+            is_info_day: false,
+            is_today: true,
+            reason: `${staggered.windowLabel} • Paylaşıldı`,
+          });
         }
       }
     }
@@ -1158,8 +1219,16 @@ export function buildGrowthRoadmapPayload(params: {
   }
 
   const todayNextSlot =
-    rolling7dSlots.find((s) => s.is_today && !s.is_past_window) ||
-    rolling7dSlots.find((s) => s.is_today) ||
+    rolling7dSlots.find(
+      (s) =>
+        s.is_today &&
+        s.platforms_remaining.length > 0 &&
+        !tickSet.has(s.niche) &&
+        !s.is_past_window
+    ) ||
+    rolling7dSlots.find(
+      (s) => s.is_today && s.platforms_remaining.length > 0 && !tickSet.has(s.niche)
+    ) ||
     null;
   const engagementHealth = computeEngagementHealth(publishedRows);
   const abSummary = computeAbSummary(publishedRows);
