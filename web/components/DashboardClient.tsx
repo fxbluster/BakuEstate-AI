@@ -283,40 +283,68 @@ export function DashboardClient({
   }
 
   const aiBrief = useMemo(() => {
+    const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
+    const nowMinutes = nowBaku.getUTCHours() * 60 + nowBaku.getUTCMinutes();
+    const toMinutes = (hhmm?: string) => {
+      if (!hhmm || !hhmm.includes(":")) return null;
+      const [h, m] = hhmm.split(":").map(Number);
+      return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+    };
+
     const missingHandles = todaySlots
       .filter((s) => !s.is_info_day && !s.suggested_draft && !dailyTicks.includes(s.niche))
       .map((s) => s.account_handle);
     const readyCount = todaySlots.filter((s) => Boolean(s.suggested_draft)).length;
-    const tickedCount = todaySlots.filter(
-      (s) => dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0
-    ).length;
+    const remainingSlots = todaySlots.filter(
+      (s) => !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0
+    );
+    const overdueSlots = remainingSlots.filter((s) => {
+      const mins = toMinutes(s.time_baku);
+      return mins !== null && mins < nowMinutes;
+    });
+    const upcomingSlots = remainingSlots.filter((s) => {
+      const mins = toMinutes(s.time_baku);
+      return mins === null || mins >= nowMinutes;
+    });
 
     const issues: string[] = [];
     if (publishedRemovedAlerts.length > 0) {
       issues.push(
-        `Satılmış paylaşım var (${publishedRemovedAlerts.map((e) => `#${e.listings?.bina_id}`).join(", ")}) — videonu silmə, kommenti yenilə.`
+        `Satılmış paylaşım var (${publishedRemovedAlerts.map((e) => `#${e.listings?.bina_id}`).join(", ")}) — videonu silmə, ilk rəyə «Satılıb» yaz.`
       );
     }
     if (publishedPriceDrops.length > 0) {
       issues.push(
-        `Qiyməti düşən elan var (${publishedPriceDrops.map((e) => `#${e.listings?.bina_id}`).join(", ")}) — endirim videosu yarat.`
+        `Qiyməti düşən elan var (${publishedPriceDrops.map((e) => `#${e.listings?.bina_id}`).join(", ")}) — endirim videosu yaratmaq məsləhətdir.`
       );
     }
     if (missingHandles.length > 0) {
-      issues.push(`Hazır videosu olmayan hesab: ${missingHandles.join(", ")}.`);
+      issues.push(
+        `${missingHandles.join(", ")} üçün hazır video yoxdur — yuxarıdakı «Çatışmayanı Düzəlt» düyməsi ilə indi hazırlada bilərsən.`
+      );
     }
 
     let summaryText = "Sistem hazırdır.";
     if (initialRoadmap) {
       const dayNum = initialRoadmap.days_since_start;
       if (initialRoadmap.is_info_day_today) {
-        summaryText = `Gün ${dayNum} • Bu gün Çərşənbə — Məlumat Videosu Günüdür (1 video paylaşılır, avtomatik elan renderi bağlıdır).`;
-      } else if (tickedCount >= todaySlots.length && todaySlots.length > 0) {
-        summaryText = `Gün ${dayNum} • Bugünkü bütün paylaşımlar (${tickedCount}/${todaySlots.length}) tamamlanıb.`;
+        summaryText = `Gün ${dayNum} • Bu gün Çərşənbə — Məlumat Videosu günüdür (1 video paylaşılır).`;
+      } else if (todaySlots.length > 0 && remainingSlots.length === 0) {
+        summaryText = `Gün ${dayNum} • Bugünkü bütün paylaşımlar (${todaySlots.length}/${todaySlots.length}) tamamlanıb.`;
+      } else if (readyCount === todaySlots.length && todaySlots.length > 0) {
+        if (overdueSlots.length > 0 && upcomingSlots.length > 0) {
+          summaryText = `Gün ${dayNum} • Bütün ${todaySlots.length} hesab üçün hazır video var. ${overdueSlots[0].account_handle} (${overdueSlots[0].time_baku}) hələ işarələnməyib; növbəti paylaşım saat ${upcomingSlots[0].time_baku} (${upcomingSlots[0].account_handle}).`;
+        } else if (overdueSlots.length > 0) {
+          summaryText = `Gün ${dayNum} • Bütün ${todaySlots.length} hesab üçün hazır video var. ${overdueSlots.map((s) => `${s.account_handle} (${s.time_baku})`).join(", ")} paylaşımı gözləyir.`;
+        } else if (upcomingSlots.length > 0) {
+          summaryText = `Gün ${dayNum} • Bütün ${todaySlots.length} hesab üçün hazır video var. Növbəti paylaşım saat ${upcomingSlots[0].time_baku} (${upcomingSlots[0].account_handle}).`;
+        } else {
+          summaryText = `Gün ${dayNum} • Bütün ${todaySlots.length} hesab üçün hazır video var.`;
+        }
       } else {
-        summaryText = `Gün ${dayNum} • Bugünkü ${todaySlots.length} hesabdan ${readyCount}-də hazır video var${
-          initialRoadmap.today_next_slot
-            ? `, növbəti saat ${initialRoadmap.today_next_slot.time_baku} (${initialRoadmap.today_next_slot.account_handle}).`
+        summaryText = `Gün ${dayNum} • Bugünkü ${todaySlots.length} hesabdan ${readyCount}-i üçün hazır video var${
+          missingHandles.length > 0
+            ? `, ${missingHandles.join(", ")} üçün video yoxdur.`
             : "."
         }`;
       }
@@ -324,13 +352,14 @@ export function DashboardClient({
 
     const adviceText =
       issues[0] ||
-      initialRoadmap?.diagnostics?.[0]?.action ||
-      (autoRenderEnabled
-        ? "Avtomatik rejim (09–10) açıqdır — sabah yalnız çatışmayan hesablar üçün video hazırlanacaq."
-        : "Avtomatik rejim bağlıdır — istəsən yuxarıdan aça bilərsən.");
+      (overdueSlots.length > 0
+        ? `${overdueSlots[0].account_handle} üçün ${overdueSlots[0].time_baku} vaxtı keçib — paylaşmısansa «Paylaşdım» düyməsinə bas, paylaşmamısansa indi paylaşa bilərsən.`
+        : !autoRenderEnabled
+          ? "Sabah üçün avtomatik video hazırlığı bağlıdır — hər səhər 09:00–10:00 arası özü hazırlasın deyə yuxarıdan yandıra bilərsən."
+          : "Hər şey qaydasındadır — sabah 09:00–10:00 arası çatışmayan hesablar üçün avtomatik video hazırlanacaq.");
 
     return {
-      hasProblem: issues.length > 0,
+      hasProblem: issues.length > 0 || overdueSlots.length > 0,
       summaryText,
       adviceText,
     };
