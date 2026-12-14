@@ -861,47 +861,15 @@ class BakuLocalWorker:
 
         # Keep Elanlar Reyestri clean: do not leave unrendered "Videosuz" rows
         # from bulk SCRAPE_NEW unless they were actually queued for video render.
-        if not specific_id and isinstance(ingested, list) and self.repo.is_configured():
-            client = getattr(self.repo, "client", None)
-            if client is not None:
-                for row in ingested:
-                    if not isinstance(row, dict):
-                        continue
-                    lid = str(row.get("id") or "").strip()
-                    p_status = str(row.get("pipeline_status") or "NEW").strip().upper()
-                    if not lid or p_status != "NEW":
-                        continue
-                    try:
-                        has_render = (
-                            client.table("render_versions")
-                            .select("id", count="exact")
-                            .eq("listing_id", lid)
-                            .limit(1)
-                            .execute()
-                        )
-                        has_pub = (
-                            client.table("publications")
-                            .select("id", count="exact")
-                            .eq("listing_id", lid)
-                            .limit(1)
-                            .execute()
-                        )
-                        has_job = (
-                            client.table("pipeline_jobs")
-                            .select("id", count="exact")
-                            .eq("listing_id", lid)
-                            .in_("status", ["QUEUED", "RUNNING", "SUCCEEDED"])
-                            .limit(1)
-                            .execute()
-                        )
-                        if (
-                            not (has_render.data or [])
-                            and not (has_pub.data or [])
-                            and not (has_job.data or [])
-                        ):
-                            client.table("listings").delete().eq("id", lid).execute()
-                    except Exception:
-                        pass
+        if not specific_id and isinstance(ingested, list) and hasattr(self.repo, "prune_unrendered_new_listing"):
+            for row in ingested:
+                if not isinstance(row, dict):
+                    continue
+                lid = str(row.get("id") or "").strip()
+                p_status = str(row.get("pipeline_status") or "NEW").strip().upper()
+                if not lid or p_status != "NEW":
+                    continue
+                self.repo.prune_unrendered_new_listing(lid)
 
         return {
             "job_type": "SCRAPE_NEW",

@@ -663,6 +663,45 @@ class SupabaseRepo:
             logger.error("Exception in update_listing: %s", exc)
         return None
 
+    def prune_unrendered_new_listing(self, listing_id: str) -> bool:
+        """Delete an unrendered NEW listing if it has no renders, publications, or active/succeeded jobs."""
+        if not self.is_configured() or not listing_id:
+            return False
+        lid = str(listing_id).strip()
+        try:
+            for table, extra_params in (
+                ("render_versions", {"listing_id": f"eq.{lid}", "select": "id", "limit": "1"}),
+                ("publications", {"listing_id": f"eq.{lid}", "select": "id", "limit": "1"}),
+                (
+                    "pipeline_jobs",
+                    {
+                        "listing_id": f"eq.{lid}",
+                        "status": "in.(QUEUED,RUNNING,SUCCEEDED)",
+                        "select": "id",
+                        "limit": "1",
+                    },
+                ),
+            ):
+                r = self.session.get(
+                    self._rest_url(table),
+                    headers=self._headers(),
+                    params=extra_params,
+                    timeout=self.timeout,
+                )
+                if r.status_code == 200 and (r.json() or []):
+                    return False
+
+            del_resp = self.session.delete(
+                self._rest_url("listings"),
+                headers=self._headers(),
+                params={"id": f"eq.{lid}", "pipeline_status": "eq.NEW"},
+                timeout=self.timeout,
+            )
+            return del_resp.status_code in (200, 204)
+        except Exception as exc:
+            logger.debug("prune_unrendered_new_listing failed for %s: %s", lid, exc)
+            return False
+
     def find_repost_candidates(
         self,
         owner_phone_normalized: Optional[str],
