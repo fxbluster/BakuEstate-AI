@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -282,7 +282,12 @@ export function DashboardClient({
     }
   }
 
-  const aiBrief = useMemo(() => {
+  const workerOnline = useMemo(
+    () => initialWorkers.some((w) => w.is_online),
+    [initialWorkers]
+  );
+
+  const fallbackBrief = useMemo(() => {
     const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
     const nowMinutes = nowBaku.getUTCHours() * 60 + nowBaku.getUTCMinutes();
     const toMinutes = (hhmm?: string) => {
@@ -294,7 +299,6 @@ export function DashboardClient({
     const missingHandles = todaySlots
       .filter((s) => !s.is_info_day && !s.suggested_draft && !dailyTicks.includes(s.niche))
       .map((s) => s.account_handle);
-    const readyCount = todaySlots.filter((s) => Boolean(s.suggested_draft)).length;
     const remainingSlots = todaySlots.filter(
       (s) => !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0
     );
@@ -302,75 +306,212 @@ export function DashboardClient({
       const mins = toMinutes(s.time_baku);
       return mins !== null && mins < nowMinutes;
     });
-    const upcomingSlots = remainingSlots.filter((s) => {
-      const mins = toMinutes(s.time_baku);
-      return mins === null || mins >= nowMinutes;
-    });
 
-    const issues: string[] = [];
-    if (publishedRemovedAlerts.length > 0) {
-      issues.push(
-        `Satılmış paylaşım var (${publishedRemovedAlerts.map((e) => `#${e.listings?.bina_id}`).join(", ")}) — videonu silmə, ilk rəyə «Satılıb» yaz.`
-      );
-    }
-    if (publishedPriceDrops.length > 0) {
-      issues.push(
-        `Qiyməti düşən elan var (${publishedPriceDrops.map((e) => `#${e.listings?.bina_id}`).join(", ")}) — endirim videosu yaratmaq məsləhətdir.`
-      );
-    }
-    if (missingHandles.length > 0) {
-      issues.push(
-        `${missingHandles.join(", ")} üçün hazır video yoxdur — yuxarıdakı «Çatışmayanı Düzəlt» düyməsi ilə indi hazırlada bilərsən.`
-      );
-    }
-
-    let summaryText = "Sistem hazırdır.";
-    if (initialRoadmap) {
-      const dayNum = initialRoadmap.days_since_start;
-      if (initialRoadmap.is_info_day_today) {
-        summaryText = `Gün ${dayNum} • Bu gün Çərşənbə — Məlumat Videosu günüdür (1 video paylaşılır).`;
-      } else if (todaySlots.length > 0 && remainingSlots.length === 0) {
-        summaryText = `Gün ${dayNum} • Bugünkü bütün paylaşımlar (${todaySlots.length}/${todaySlots.length}) tamamlanıb.`;
-      } else if (readyCount === todaySlots.length && todaySlots.length > 0) {
-        if (overdueSlots.length > 0 && upcomingSlots.length > 0) {
-          summaryText = `Gün ${dayNum} • Bütün ${todaySlots.length} hesab üçün hazır video var. ${overdueSlots[0].account_handle} (${overdueSlots[0].time_baku}) hələ işarələnməyib; növbəti paylaşım saat ${upcomingSlots[0].time_baku} (${upcomingSlots[0].account_handle}).`;
-        } else if (overdueSlots.length > 0) {
-          summaryText = `Gün ${dayNum} • Bütün ${todaySlots.length} hesab üçün hazır video var. ${overdueSlots.map((s) => `${s.account_handle} (${s.time_baku})`).join(", ")} paylaşımı gözləyir.`;
-        } else if (upcomingSlots.length > 0) {
-          summaryText = `Gün ${dayNum} • Bütün ${todaySlots.length} hesab üçün hazır video var. Növbəti paylaşım saat ${upcomingSlots[0].time_baku} (${upcomingSlots[0].account_handle}).`;
-        } else {
-          summaryText = `Gün ${dayNum} • Bütün ${todaySlots.length} hesab üçün hazır video var.`;
-        }
-      } else {
-        summaryText = `Gün ${dayNum} • Bugünkü ${todaySlots.length} hesabdan ${readyCount}-i üçün hazır video var${
-          missingHandles.length > 0
-            ? `, ${missingHandles.join(", ")} üçün video yoxdur.`
-            : "."
-        }`;
-      }
-    }
-
-    const adviceText =
-      issues[0] ||
-      (overdueSlots.length > 0
-        ? `${overdueSlots[0].account_handle} üçün ${overdueSlots[0].time_baku} vaxtı keçib — paylaşmısansa «Paylaşdım» düyməsinə bas, paylaşmamısansa indi paylaşa bilərsən.`
-        : !autoRenderEnabled
-          ? "Sabah üçün avtomatik video hazırlığı bağlıdır — hər səhər 09:00–10:00 arası özü hazırlasın deyə yuxarıdan yandıra bilərsən."
-          : "Hər şey qaydasındadır — sabah 09:00–10:00 arası çatışmayan hesablar üçün avtomatik video hazırlanacaq.");
+    const tone: "normal" | "attention" | "urgent" =
+      publishedRemovedAlerts.length > 0 || publishedPriceDrops.length > 0
+        ? "urgent"
+        : missingHandles.length > 0 || overdueSlots.length > 0
+          ? "attention"
+          : "normal";
 
     return {
-      hasProblem: issues.length > 0 || overdueSlots.length > 0,
-      summaryText,
-      adviceText,
+      headline:
+        overdueSlots.length > 0
+          ? `${overdueSlots[0].account_handle} (${overdueSlots[0].time_baku}) paylaşımı hələ işarələnməyib.`
+          : missingHandles.length > 0
+            ? `${missingHandles.join(", ")} üçün hazır video yoxdur.`
+            : "Bugünkü paylaşımlar nəzarətdədir.",
+      advice:
+        publishedRemovedAlerts.length > 0
+          ? `Satılmış elan var (#${publishedRemovedAlerts.map((e) => e.listings?.bina_id).join(", ")}) — videonu silmə, ilk rəyə «Satılıb» yaz.`
+          : publishedPriceDrops.length > 0
+            ? `Qiyməti düşən elan var (#${publishedPriceDrops.map((e) => e.listings?.bina_id).join(", ")}) — endirim videosu yarat.`
+            : missingHandles.length > 0
+              ? "Yuxarıdakı «Çatışmayanı Düzəlt» düyməsi ilə çatışmayan videonu hazırla."
+              : "Qərargahda açıb detallı müzakirə edə bilərsən.",
+      tone,
     };
   }, [
     todaySlots,
     dailyTicks,
     publishedRemovedAlerts,
     publishedPriceDrops,
-    initialRoadmap,
-    autoRenderEnabled,
   ]);
+
+  const [aiBriefState, setAiBriefState] = useState<{
+    loading: boolean;
+    headline: string;
+    advice: string;
+    tone: "normal" | "attention" | "urgent";
+    isAi: boolean;
+  }>({
+    loading: true,
+    headline: "",
+    advice: "",
+    tone: "normal",
+    isAi: false,
+  });
+
+  const snapshotFingerprint = useMemo(() => {
+    const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
+    const quarterHour = `${nowBaku.getUTCFullYear()}-${nowBaku.getUTCMonth()}-${nowBaku.getUTCDate()}-${nowBaku.getUTCHours()}-${Math.floor(nowBaku.getUTCMinutes() / 15)}`;
+    const slotsKey = todaySlots
+      .map((s) => `${s.niche}:${Boolean(s.suggested_draft)}:${dailyTicks.includes(s.niche)}`)
+      .join(",");
+    return [
+      quarterHour,
+      slotsKey,
+      publishedRemovedAlerts.length,
+      publishedPriceDrops.length,
+      autoRenderEnabled,
+      workerOnline,
+    ].join("|");
+  }, [
+    todaySlots,
+    dailyTicks,
+    publishedRemovedAlerts.length,
+    publishedPriceDrops.length,
+    autoRenderEnabled,
+    workerOnline,
+  ]);
+
+  const fetchAiBrief = useCallback(
+    async (force = false) => {
+      const cacheKey = "bakuestate_ai_daily_brief_v1";
+      if (!force && typeof window !== "undefined") {
+        try {
+          const raw = window.sessionStorage.getItem(cacheKey);
+          if (raw) {
+            const cached = JSON.parse(raw) as {
+              key?: string;
+              headline?: string;
+              advice?: string;
+              tone?: "normal" | "attention" | "urgent";
+            };
+            if (cached.key === snapshotFingerprint && cached.headline && cached.advice) {
+              setAiBriefState({
+                loading: false,
+                headline: cached.headline,
+                advice: cached.advice,
+                tone: cached.tone || "normal",
+                isAi: true,
+              });
+              return;
+            }
+          }
+        } catch {
+          // ignore cache parse errors
+        }
+      }
+
+      setAiBriefState((prev) => ({ ...prev, loading: true }));
+
+      const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
+      const bakuTimeStr = `${String(nowBaku.getUTCHours()).padStart(2, "0")}:${String(
+        nowBaku.getUTCMinutes()
+      ).padStart(2, "0")}`;
+
+      try {
+        const res = await fetch("/api/ai/daily-brief", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            bakuTimeStr,
+            daysSinceStart: initialRoadmap?.days_since_start ?? 1,
+            isInfoDayToday: initialRoadmap?.is_info_day_today ?? false,
+            isWeeklyReviewDayToday: initialRoadmap?.is_weekly_review_day ?? false,
+            autoRenderEnabled,
+            workerOnline,
+            todaySlots: todaySlots.map((s) => ({
+              account_handle: s.account_handle,
+              time_baku: s.time_baku,
+              ready: Boolean(s.suggested_draft),
+              ticked: dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0,
+              listing_summary: s.suggested_draft
+                ? `#${s.suggested_draft.bina_id} (${s.suggested_draft.title || ""})`
+                : null,
+            })),
+            removedAlerts: publishedRemovedAlerts.map((e) => ({
+              bina_id: e.listings?.bina_id ?? null,
+              title: e.listings?.title ?? null,
+            })),
+            priceDropAlerts: publishedPriceDrops.map((e) => ({
+              bina_id: e.listings?.bina_id ?? null,
+              price_delta_pct: e.price_delta_pct ?? null,
+            })),
+            kpi: {
+              activeListings: kpi.activeListings,
+              queuedJobs: kpi.queuedJobs,
+              openLeads: kpi.openLeads,
+              openTasks: initialTasks.length,
+            },
+          }),
+        });
+
+        const json = (await res.json()) as {
+          ok?: boolean;
+          data?: {
+            headline: string;
+            advice: string;
+            tone: "normal" | "attention" | "urgent";
+          };
+        };
+
+        if (!res.ok || !json.ok || !json.data) {
+          throw new Error("AI brief unavailable");
+        }
+
+        const nextState = {
+          loading: false,
+          headline: json.data.headline,
+          advice: json.data.advice,
+          tone: json.data.tone,
+          isAi: true,
+        };
+        setAiBriefState(nextState);
+
+        if (typeof window !== "undefined") {
+          try {
+            window.sessionStorage.setItem(
+              cacheKey,
+              JSON.stringify({ key: snapshotFingerprint, ...json.data })
+            );
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+      } catch {
+        setAiBriefState({
+          loading: false,
+          headline: fallbackBrief.headline,
+          advice: fallbackBrief.advice,
+          tone: fallbackBrief.tone,
+          isAi: false,
+        });
+      }
+    },
+    [
+      snapshotFingerprint,
+      initialRoadmap,
+      autoRenderEnabled,
+      workerOnline,
+      todaySlots,
+      dailyTicks,
+      publishedRemovedAlerts,
+      publishedPriceDrops,
+      kpi,
+      initialTasks.length,
+      fallbackBrief,
+    ]
+  );
+
+  useEffect(() => {
+    void fetchAiBrief(false);
+  }, [fetchAiBrief]);
+
+  const activeBrief = aiBriefState.headline
+    ? aiBriefState
+    : { ...fallbackBrief, loading: aiBriefState.loading, isAi: false };
 
   const duplicateListingIds = useMemo(
     () => new Set(duplicates.map((d) => d.candidate.id)),
@@ -649,28 +790,44 @@ export function DashboardClient({
         </div>
       </div>
 
-      {/* AI Gündəlik Xülasə & Tövsiyə Kartı (Kliklədikdə Qərargahı açır) */}
-      <button
-        type="button"
+      {/* AI Gündəlik Xülasə & Tövsiyə Kartı (Real Gemini analizi, kliklədikdə Qərargahı açır) */}
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() =>
           openAgentHub("analitika", {
-            initialPrompt:
-              "Bugünkü ümumi vəziyyətə, çatışmayan videolara və statistikaya baxıb sadə dildə nə etməli olduğumuzu de.",
+            initialPrompt: activeBrief.headline
+              ? `İcmalda yazdığın bu vəziyyəti müzakirə edək: "${activeBrief.headline} ${activeBrief.advice}". İndi konkret nə edək?`
+              : "Bugünkü ümumi vəziyyətə baxıb sadə dildə nə etməli olduğumuzu de.",
           })
         }
-        className={`w-full text-left exec-card p-4 transition hover:brightness-110 ${
-          aiBrief.hasProblem
-            ? "border-amber-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-amber-500/10"
-            : "border-sky-500/35 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-sky-500/10"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openAgentHub("analitika", {
+              initialPrompt: activeBrief.headline
+                ? `İcmalda yazdığın bu vəziyyəti müzakirə edək: "${activeBrief.headline} ${activeBrief.advice}". İndi konkret nə edək?`
+                : "Bugünkü ümumi vəziyyətə baxıb sadə dildə nə etməli olduğumuzu de.",
+            });
+          }
+        }}
+        className={`w-full cursor-pointer text-left exec-card p-4 transition hover:brightness-110 ${
+          activeBrief.tone === "urgent"
+            ? "border-rose-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-rose-500/10"
+            : activeBrief.tone === "attention"
+              ? "border-amber-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-amber-500/10"
+              : "border-sky-500/35 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-sky-500/10"
         }`}
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3 min-w-0">
             <div
               className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                aiBrief.hasProblem
-                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                  : "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                activeBrief.tone === "urgent"
+                  ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                  : activeBrief.tone === "attention"
+                    ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                    : "border-sky-500/40 bg-sky-500/15 text-sky-300"
               }`}
             >
               <Bot className="h-4 w-4" />
@@ -680,23 +837,58 @@ export function DashboardClient({
                 <span className="text-xs font-bold text-slate-100">
                   AI Xülasə &amp; Tövsiyə
                 </span>
-                {aiBrief.hasProblem && (
-                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                    Diqqət
+                {activeBrief.tone !== "normal" && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      activeBrief.tone === "urgent"
+                        ? "bg-rose-500/20 text-rose-300"
+                        : "bg-amber-500/20 text-amber-300"
+                    }`}
+                  >
+                    {activeBrief.tone === "urgent" ? "Təcili" : "Diqqət"}
+                  </span>
+                )}
+                {aiBriefState.loading && (
+                  <span className="text-[10px] text-sky-300 animate-pulse">
+                    AI düşünür...
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-200">{aiBrief.summaryText}</p>
-              <p className="text-[11px] text-slate-400">{aiBrief.adviceText}</p>
+              {aiBriefState.loading && !aiBriefState.headline ? (
+                <p className="text-xs text-slate-400">
+                  Bugünkü hesablar, vaxtlar və elanlar analiz edilir...
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-100">{activeBrief.headline}</p>
+                  <p className="text-[11px] text-slate-400">{activeBrief.advice}</p>
+                </>
+              )}
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200">
-            <span>Qərargahda Danış</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </span>
+          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void fetchAiBrief(true);
+              }}
+              disabled={aiBriefState.loading}
+              title="AI xülasəsini yenilə"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-obsidian-800/80 text-slate-300 hover:border-slate-500 hover:text-slate-100 transition disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${aiBriefState.loading ? "animate-spin" : ""}`}
+              />
+            </button>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200">
+              <span>Qərargahda Danış</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </div>
         </div>
-      </button>
+      </div>
 
       {/* Bugünkü Tapşırıq Kokpiti */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
