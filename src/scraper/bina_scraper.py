@@ -170,7 +170,16 @@ class BinaScraper:
             logger.info("BinaScraper configured with proxy: %s", redacted)
 
     def _http_get(self, url: str, **kwargs: Any):
-        """Executes GET with Chrome TLS impersonation, proxy IP/fingerprint rotation on 403, and direct fallback."""
+        """Executes GET with fast direct requests on residential IP (when no proxy), Chrome TLS impersonation, and proxy rotation on 403."""
+        if not self.proxy_url and not self._custom_session:
+            try:
+                std_kwargs = dict(kwargs)
+                std_kwargs.setdefault("timeout", 8)
+                std_resp = requests.get(url, headers=DEFAULT_HEADERS, **std_kwargs)
+                if getattr(std_resp, "status_code", None) not in (403, 429):
+                    return std_resp
+            except Exception:
+                pass
         resp = self.session.get(url, **kwargs)
         if getattr(resp, "status_code", None) == 403 and self.proxy_url and not self._custom_session:
             profiles = ("chrome124", "safari17_0")
