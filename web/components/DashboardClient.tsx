@@ -14,6 +14,7 @@ import {
   ExternalLink,
   RefreshCw,
   TrendingDown,
+  TrendingUp,
   Video,
   XCircle,
   Sparkles,
@@ -346,15 +347,15 @@ export function DashboardClient({
 
   const [aiBriefState, setAiBriefState] = useState<{
     loading: boolean;
-    headline: string;
-    advice: string;
-    tone: "normal" | "attention" | "urgent";
+    tasks: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" } | null;
+    videos: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" } | null;
+    accounts: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" } | null;
     isAi: boolean;
   }>({
     loading: true,
-    headline: "",
-    advice: "",
-    tone: "normal",
+    tasks: null,
+    videos: null,
+    accounts: null,
     isAi: false,
   });
 
@@ -385,23 +386,28 @@ export function DashboardClient({
 
   const fetchAiBrief = useCallback(
     async (force = false) => {
-      const cacheKey = "bakuestate_ai_daily_brief_v1";
+      const cacheKey = "bakuestate_ai_daily_brief_v2";
       if (!force && typeof window !== "undefined") {
         try {
           const raw = window.sessionStorage.getItem(cacheKey);
           if (raw) {
             const cached = JSON.parse(raw) as {
               key?: string;
-              headline?: string;
-              advice?: string;
-              tone?: "normal" | "attention" | "urgent";
+              tasks?: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" };
+              videos?: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" };
+              accounts?: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" };
             };
-            if (cached.key === snapshotFingerprint && cached.headline && cached.advice) {
+            if (
+              cached.key === snapshotFingerprint &&
+              cached.tasks &&
+              cached.videos &&
+              cached.accounts
+            ) {
               setAiBriefState({
                 loading: false,
-                headline: cached.headline,
-                advice: cached.advice,
-                tone: cached.tone || "normal",
+                tasks: cached.tasks,
+                videos: cached.videos,
+                accounts: cached.accounts,
                 isAi: true,
               });
               return;
@@ -454,15 +460,31 @@ export function DashboardClient({
               openLeads: kpi.openLeads,
               openTasks: initialTasks.length,
             },
+            telemetry: initialRoadmap
+              ? {
+                  videosThisWeek: initialRoadmap.milestones.videos_this_week,
+                  weeklyVideoTarget: initialRoadmap.milestones.weekly_video_target,
+                  videos30d: initialRoadmap.milestones.videos_30d,
+                  views30d: initialRoadmap.milestones.views_30d,
+                  leads30d: initialRoadmap.milestones.leads_30d,
+                  totalPublishedAllTime: initialRoadmap.milestones.total_published_all_time,
+                  igErPct: initialRoadmap.engagement_health?.ig_er_pct,
+                  tiktokErPct: initialRoadmap.engagement_health?.tiktok_er_pct,
+                  avgWatchSec: initialRoadmap.engagement_health?.avg_watch_sec,
+                  totalSaves: initialRoadmap.engagement_health?.total_saves,
+                  igAccounts: initialRoadmap.ig_account_insights,
+                  tiktokAccounts: initialRoadmap.tiktok_account_insights,
+                }
+              : undefined,
           }),
         });
 
         const json = (await res.json()) as {
           ok?: boolean;
           data?: {
-            headline: string;
-            advice: string;
-            tone: "normal" | "attention" | "urgent";
+            tasks: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" };
+            videos: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" };
+            accounts: { headline: string; detail: string; tone: "normal" | "attention" | "urgent" };
           };
         };
 
@@ -470,14 +492,13 @@ export function DashboardClient({
           throw new Error("AI brief unavailable");
         }
 
-        const nextState = {
+        setAiBriefState({
           loading: false,
-          headline: json.data.headline,
-          advice: json.data.advice,
-          tone: json.data.tone,
+          tasks: json.data.tasks,
+          videos: json.data.videos,
+          accounts: json.data.accounts,
           isAi: true,
-        };
-        setAiBriefState(nextState);
+        });
 
         if (typeof window !== "undefined") {
           try {
@@ -493,9 +514,17 @@ export function DashboardClient({
         const fb = fallbackBriefRef.current;
         setAiBriefState({
           loading: false,
-          headline: fb.headline,
-          advice: fb.advice,
-          tone: fb.tone,
+          tasks: { headline: fb.headline, detail: fb.advice, tone: fb.tone },
+          videos: {
+            headline: "Videoların statistikası toplanır.",
+            detail: "Paylaşımlar artdıqca baxış və saxlama gedişatı burada analiz olunacaq.",
+            tone: "normal",
+          },
+          accounts: {
+            headline: "3 hesab stabil böyümə mərhələsindədir.",
+            detail: "Səhifələrin inkişafı və gələcək planı Qərargahda müzakirə edə bilərsən.",
+            tone: "normal",
+          },
           isAi: false,
         });
       }
@@ -521,26 +550,51 @@ export function DashboardClient({
     void fetchAiBrief(false);
   }, [snapshotFingerprint, fetchAiBrief]);
 
-  const activeBrief = aiBriefState.headline
-    ? aiBriefState
-    : { ...fallbackBrief, loading: aiBriefState.loading, isAi: false };
+  const tasksBrief = aiBriefState.tasks || {
+    headline: fallbackBrief.headline,
+    detail: fallbackBrief.advice,
+    tone: fallbackBrief.tone,
+  };
+  const videosBrief = aiBriefState.videos || {
+    headline: "Videoların statistikası toplanır.",
+    detail: "Paylaşılan videoların baxış və reaksiya gedişatı burada görünəcək.",
+    tone: "normal" as const,
+  };
+  const accountsBrief = aiBriefState.accounts || {
+    headline: "Hesabların gedişatı izlənilir.",
+    detail: "3 səhifənin gələcəyi və böyümə tempi barədə burada rəy veriləcək.",
+    tone: "normal" as const,
+  };
 
   const lastSentBriefRef = useRef<string>("");
-  const handleOpenBriefInHub = useCallback(() => {
-    const briefKey = `${activeBrief.headline}|${activeBrief.advice}`;
-    if (lastSentBriefRef.current === briefKey) {
-      copilot?.openAgentHub("analitika");
-      return;
-    }
-    lastSentBriefRef.current = briefKey;
-    copilot?.openAgentHub("analitika", {
-      initialPrompt: activeBrief.headline
-        ? `İcmalda yazdığın bu vəziyyəti müzakirə edək: "${activeBrief.headline} ${activeBrief.advice}". İndi konkret nə edək?`
-        : "Bugünkü ümumi vəziyyətə baxıb sadə dildə nə etməli olduğumuzu de.",
-      autoSend: true,
-      freshThread: false,
-    });
-  }, [activeBrief.headline, activeBrief.advice, copilot]);
+  const handleOpenBriefInHub = useCallback(
+    (cardType: "tasks" | "videos" | "accounts") => {
+      const card =
+        cardType === "videos"
+          ? videosBrief
+          : cardType === "accounts"
+            ? accountsBrief
+            : tasksBrief;
+      const briefKey = `${cardType}|${card.headline}|${card.detail}`;
+      if (lastSentBriefRef.current === briefKey) {
+        copilot?.openAgentHub("analitika");
+        return;
+      }
+      lastSentBriefRef.current = briefKey;
+      const topicLabel =
+        cardType === "videos"
+          ? "videoların gedişatını"
+          : cardType === "accounts"
+            ? "hesabların gələcəyini"
+            : "bugünkü tapşırıqları";
+      copilot?.openAgentHub("analitika", {
+        initialPrompt: `İcmaldakı bu qeydin əsasında ${topicLabel} müzakirə edək: "${card.headline} ${card.detail}". Nə tövsiyə edirsən?`,
+        autoSend: true,
+        freshThread: false,
+      });
+    },
+    [tasksBrief, videosBrief, accountsBrief, copilot]
+  );
 
   const duplicateListingIds = useMemo(
     () => new Set(duplicates.map((d) => d.candidate.id)),
@@ -819,95 +873,136 @@ export function DashboardClient({
         </div>
       </div>
 
-      {/* AI Gündəlik Xülasə & Tövsiyə Kartı (Real Gemini analizi, kliklədikdə Qərargahı açır) */}
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={handleOpenBriefInHub}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            handleOpenBriefInHub();
-          }
-        }}
-        className={`w-full cursor-pointer text-left exec-card p-4 transition hover:brightness-110 ${
-          activeBrief.tone === "urgent"
-            ? "border-rose-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-rose-500/10"
-            : activeBrief.tone === "attention"
-              ? "border-amber-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-amber-500/10"
-              : "border-sky-500/35 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-sky-500/10"
-        }`}
-      >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3 min-w-0">
-            <div
-              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                activeBrief.tone === "urgent"
-                  ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
-                  : activeBrief.tone === "attention"
-                    ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                    : "border-sky-500/40 bg-sky-500/15 text-sky-300"
-              }`}
-            >
-              <Bot className="h-4 w-4" />
-            </div>
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-slate-100">
-                  AI Xülasə &amp; Tövsiyə
-                </span>
-                {activeBrief.tone !== "normal" && (
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                      activeBrief.tone === "urgent"
-                        ? "bg-rose-500/20 text-rose-300"
-                        : "bg-amber-500/20 text-amber-300"
-                    }`}
-                  >
-                    {activeBrief.tone === "urgent" ? "Təcili" : "Diqqət"}
-                  </span>
-                )}
-                {aiBriefState.loading && (
-                  <span className="text-[10px] text-sky-300 animate-pulse">
-                    AI düşünür...
-                  </span>
-                )}
-              </div>
-              {aiBriefState.loading && !aiBriefState.headline ? (
-                <p className="text-xs text-slate-400">
-                  Bugünkü hesablar, vaxtlar və elanlar analiz edilir...
-                </p>
-              ) : (
-                <>
-                  <p className="text-xs text-slate-100">{activeBrief.headline}</p>
-                  <p className="text-[11px] text-slate-400">{activeBrief.advice}</p>
-                </>
-              )}
-            </div>
+      {/* AI Gündəlik Analiz — 3 Geniş Kart (Tapşırıqlar, Videolar, Hesablar) */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Bot className="h-4 w-4 text-sky-300" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+              AI Gündəlik Baxış
+            </h2>
+            {aiBriefState.loading && (
+              <span className="text-[11px] text-sky-300 animate-pulse">
+                AI analiz edir...
+              </span>
+            )}
           </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void fetchAiBrief(true);
-              }}
-              disabled={aiBriefState.loading}
-              title="AI xülasəsini yenilə"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-obsidian-800/80 text-slate-300 hover:border-slate-500 hover:text-slate-100 transition disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${aiBriefState.loading ? "animate-spin" : ""}`}
-              />
-            </button>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200">
-              <span>Qərargahda Danış</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => void fetchAiBrief(true)}
+            disabled={aiBriefState.loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-obsidian-900 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500 hover:text-white transition disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${aiBriefState.loading ? "animate-spin" : ""}`}
+            />
+            <span>Yenilə</span>
+          </button>
         </div>
-      </div>
+
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          {[
+            {
+              key: "tasks" as const,
+              title: "Xülasə & Tövsiyə",
+              cta: "Qərargahda Danış",
+              icon: Bot,
+              data: tasksBrief,
+              accent:
+                tasksBrief.tone === "urgent"
+                  ? "border-rose-500/40 from-obsidian-900 via-obsidian-900 to-rose-500/10"
+                  : tasksBrief.tone === "attention"
+                    ? "border-amber-500/40 from-obsidian-900 via-obsidian-900 to-amber-500/10"
+                    : "border-sky-500/35 from-obsidian-900 via-obsidian-900 to-sky-500/10",
+              badgeText:
+                tasksBrief.tone === "urgent"
+                  ? "Təcili"
+                  : tasksBrief.tone === "attention"
+                    ? "Diqqət"
+                    : null,
+            },
+            {
+              key: "videos" as const,
+              title: "Videoların Gedişatı",
+              cta: "Videoları Müzakirə Et",
+              icon: Video,
+              data: videosBrief,
+              accent:
+                videosBrief.tone === "urgent"
+                  ? "border-rose-500/40 from-obsidian-900 via-obsidian-900 to-rose-500/10"
+                  : videosBrief.tone === "attention"
+                    ? "border-amber-500/40 from-obsidian-900 via-obsidian-900 to-amber-500/10"
+                    : "border-emerald-500/35 from-obsidian-900 via-obsidian-900 to-emerald-500/10",
+              badgeText:
+                videosBrief.tone === "urgent"
+                  ? "Zəif"
+                  : videosBrief.tone === "attention"
+                    ? "İzlə"
+                    : null,
+            },
+            {
+              key: "accounts" as const,
+              title: "Hesabların Gələcəyi",
+              cta: "Strategiyaya Bax",
+              icon: TrendingUp,
+              data: accountsBrief,
+              accent:
+                accountsBrief.tone === "urgent"
+                  ? "border-rose-500/40 from-obsidian-900 via-obsidian-900 to-rose-500/10"
+                  : accountsBrief.tone === "attention"
+                    ? "border-amber-500/40 from-obsidian-900 via-obsidian-900 to-amber-500/10"
+                    : "border-gold-500/35 from-obsidian-900 via-obsidian-900 to-gold-500/10",
+              badgeText: null,
+            },
+          ].map((card) => {
+            const IconComp = card.icon;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                onClick={() => handleOpenBriefInHub(card.key)}
+                className={`flex flex-col justify-between text-left exec-card bg-gradient-to-br p-5 transition hover:brightness-110 cursor-pointer ${card.accent}`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <IconComp className="h-4 w-4 text-gold-300" />
+                      <span className="text-sm font-bold text-slate-100">
+                        {card.title}
+                      </span>
+                    </div>
+                    {card.badgeText && (
+                      <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                        {card.badgeText}
+                      </span>
+                    )}
+                  </div>
+
+                  {aiBriefState.loading && !aiBriefState.tasks ? (
+                    <p className="text-sm text-slate-400">Analiz hazırlanır...</p>
+                  ) : (
+                    <>
+                      <p className="text-sm font-medium leading-snug text-slate-100">
+                        {card.data.headline}
+                      </p>
+                      <p className="text-[13px] leading-relaxed text-slate-300">
+                        {card.data.detail}
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-800/70 flex items-center justify-end">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300">
+                    <span>{card.cta}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Bugünkü Tapşırıq Kokpiti */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
