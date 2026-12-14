@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  Bot,
   CalendarClock,
   CheckCircle2,
   Clock,
@@ -18,6 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AiBriefCards } from "@/components/AiBriefCards";
+import { useOptionalCopilot } from "@/lib/copilot-context";
 import { createClient } from "@/lib/supabase/client";
 import {
   formatAzn,
@@ -63,6 +66,7 @@ interface DashboardClientProps {
   publishedListingIds?: string[];
   initialRoadmap?: GrowthRoadmapPayload | null;
   initialAutoRenderEnabled?: boolean;
+  initialLastLivenessAt?: string | null;
   initialDuplicates: DuplicatePair[];
   initialWorkers: WorkerStatusRow[];
   kpi: {
@@ -85,10 +89,13 @@ export function DashboardClient({
   publishedListingIds = EMPTY_PUBLISHED_IDS,
   initialRoadmap = null,
   initialAutoRenderEnabled = false,
+  initialLastLivenessAt = null,
   initialDuplicates,
   initialWorkers,
   kpi,
 }: DashboardClientProps) {
+  const router = useRouter();
+  const copilot = useOptionalCopilot();
   const [tasks, setTasks] = useState<FollowUpTask[]>(initialTasks);
   const [duplicates, setDuplicates] =
     useState<DuplicatePair[]>(initialDuplicates);
@@ -109,6 +116,46 @@ export function DashboardClient({
     initialRoadmap?.daily_ticks ?? []
   );
   const [tickBusyNiche, setTickBusyNiche] = useState<string | null>(null);
+  const [lastLivenessAt, setLastLivenessAt] = useState<string | null>(
+    initialLastLivenessAt
+  );
+  const [livenessBusy, setLivenessBusy] = useState<boolean>(false);
+  const [livenessAi, setLivenessAi] = useState<{
+    loading: boolean;
+    headline: string;
+    detail: string;
+    tone: "normal" | "attention" | "urgent";
+  }>({
+    loading: true,
+    headline: "",
+    detail: "",
+    tone: "normal",
+  });
+
+  const livenessMeta = useMemo(() => {
+    const bakuNow = new Date(Date.now() + 4 * 60 * 60 * 1000);
+    const bakuToday = `${bakuNow.getUTCFullYear()}-${String(
+      bakuNow.getUTCMonth() + 1
+    ).padStart(2, "0")}-${String(bakuNow.getUTCDate()).padStart(2, "0")}`;
+    if (!lastLivenessAt) {
+      return { checkedToday: false, timeBaku: null as string | null };
+    }
+    const d = new Date(lastLivenessAt);
+    if (Number.isNaN(d.getTime())) {
+      return { checkedToday: false, timeBaku: null as string | null };
+    }
+    const bakuD = new Date(d.getTime() + 4 * 60 * 60 * 1000);
+    const dateStr = `${bakuD.getUTCFullYear()}-${String(
+      bakuD.getUTCMonth() + 1
+    ).padStart(2, "0")}-${String(bakuD.getUTCDate()).padStart(2, "0")}`;
+    const timeStr = `${String(bakuD.getUTCHours()).padStart(2, "0")}:${String(
+      bakuD.getUTCMinutes()
+    ).padStart(2, "0")}`;
+    return {
+      checkedToday: dateStr === bakuToday,
+      timeBaku: timeStr,
+    };
+  }, [lastLivenessAt]);
 
   async function handleToggleSlotTick(dateBaku: string, niche: ActiveChannelNiche) {
     if (tickBusyNiche) return;
@@ -339,6 +386,210 @@ export function DashboardClient({
     publishedPriceDrops,
   ]);
 
+  const livenessFingerprint = useMemo(
+    () =>
+      [
+        livenessMeta.checkedToday ? "1" : "0",
+        lastLivenessAt ?? "",
+        publishedRemovedAlerts.length,
+        publishedPriceDrops.length,
+        kpi.activeListings,
+      ].join("|"),
+    [
+      livenessMeta.checkedToday,
+      lastLivenessAt,
+      publishedRemovedAlerts.length,
+      publishedPriceDrops.length,
+      kpi.activeListings,
+    ]
+  );
+
+  const fetchLivenessAi = useCallback(
+    async (force = false) => {
+      const cacheKey = "bakuestate_ai_liveness_v1";
+      if (!force && typeof window !== "undefined") {
+        try {
+          const raw = window.sessionStorage.getItem(cacheKey);
+          if (raw) {
+            const cached = JSON.parse(raw) as {
+              key?: string;
+              data?: {
+                headline: string;
+                detail: string;
+                tone: "normal" | "attention" | "urgent";
+              };
+            };
+            if (cached.key === livenessFingerprint && cached.data?.headline) {
+              setLivenessAi({ loading: false, ...cached.data });
+              return;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      setLivenessAi((prev) => ({ ...prev, loading: true }));
+      try {
+        const res = await fetch("/api/ai/daily-brief", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scope: "liveness",
+            livenessCheckedToday: livenessMeta.checkedToday,
+            lastLivenessAtBaku: livenessMeta.timeBaku,
+            kpi: { activeListings: kpi.activeListings },
+            removedAlerts: publishedRemovedAlerts.map((e) => ({
+              bina_id: e.listings?.bina_id ?? null,
+              title: e.listings?.title ?? null,
+            })),
+            priceDropAlerts: publishedPriceDrops.map((e) => ({
+              bina_id: e.listings?.bina_id ?? null,
+              price_delta_pct: e.price_delta_pct ?? null,
+            })),
+          }),
+        });
+        const json = (await res.json()) as {
+          ok?: boolean;
+          data?: {
+            liveness?: {
+              headline: string;
+              detail: string;
+              tone: "normal" | "attention" | "urgent";
+            };
+          };
+        };
+        if (!res.ok || !json.ok || !json.data?.liveness) {
+          throw new Error("Liveness AI unavailable");
+        }
+        setLivenessAi({ loading: false, ...json.data.liveness });
+        if (typeof window !== "undefined") {
+          try {
+            window.sessionStorage.setItem(
+              cacheKey,
+              JSON.stringify({
+                key: livenessFingerprint,
+                data: json.data.liveness,
+              })
+            );
+          } catch {
+            // ignore
+          }
+        }
+      } catch {
+        const fallbackLiveness =
+          publishedRemovedAlerts.length > 0 || publishedPriceDrops.length > 0
+            ? {
+                headline: "Paylaşılan elanlarda dəyişiklik aşkarlanıb.",
+                detail:
+                  publishedRemovedAlerts.length > 0
+                    ? "Satılan elanın videosunu silmə — ilk kommenti pinləyib lid yığa bilərsən."
+                    : "Qiyməti düşən elan üçün yeni endirim videosu hazırlaya bilərsən.",
+                tone: "attention" as const,
+              }
+            : livenessMeta.checkedToday
+              ? {
+                  headline: "Bu gün yoxlama aparılıb — hər şey qaydasındadır.",
+                  detail:
+                    "Paylaşılan bütün elanlar aktivdir və qiymət dəyişikliyi yoxdur.",
+                  tone: "normal" as const,
+                }
+              : {
+                  headline: "Bugünkü elan yoxlaması hələ edilməyib.",
+                  detail:
+                    "Gündə 1 dəfə «Elanları Yoxla» düyməsinə bas ki, satılmış və ya qiyməti düşmüş elanları yoxlayaq.",
+                  tone: "attention" as const,
+                };
+        setLivenessAi({ loading: false, ...fallbackLiveness });
+      }
+    },
+    [
+      livenessFingerprint,
+      livenessMeta.checkedToday,
+      livenessMeta.timeBaku,
+      kpi.activeListings,
+      publishedRemovedAlerts,
+      publishedPriceDrops,
+    ]
+  );
+
+  const lastLivenessFpRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastLivenessFpRef.current === livenessFingerprint) return;
+    lastLivenessFpRef.current = livenessFingerprint;
+    void fetchLivenessAi(false);
+  }, [livenessFingerprint, fetchLivenessAi]);
+
+  async function handleRunLivenessCheck() {
+    if (livenessBusy) return;
+    setLivenessBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/pipeline/liveness-now", {
+        method: "POST",
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        job_id?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.job_id) {
+        throw new Error(json.error || "Yoxlama başladıla bilmədi.");
+      }
+
+      const deadline = Date.now() + 45_000;
+      let finishedStatus = "QUEUED";
+      let finishedAt: string | null = null;
+      let errMsg: string | null = null;
+
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const pollRes = await fetch(
+          `/api/pipeline/liveness-now?job_id=${encodeURIComponent(json.job_id)}`
+        );
+        const pollJson = (await pollRes.json()) as {
+          ok?: boolean;
+          status?: string;
+          finished_at?: string | null;
+          error_message?: string | null;
+        };
+        if (pollJson.status === "SUCCEEDED") {
+          finishedStatus = "SUCCEEDED";
+          finishedAt = pollJson.finished_at || new Date().toISOString();
+          break;
+        }
+        if (pollJson.status === "FAILED" || pollJson.status === "CANCELLED") {
+          finishedStatus = pollJson.status;
+          errMsg = pollJson.error_message || "Yoxlama xəta ilə bitdi.";
+          break;
+        }
+      }
+
+      if (finishedStatus === "SUCCEEDED") {
+        setLastLivenessAt(finishedAt || new Date().toISOString());
+        setFeedback({
+          type: "ok",
+          text: "Paylaşılan elanlar canlı yoxlandı.",
+        });
+        router.refresh();
+      } else if (finishedStatus === "FAILED" || finishedStatus === "CANCELLED") {
+        throw new Error(errMsg || "Yoxlama uğursuz oldu.");
+      } else {
+        setFeedback({
+          type: "ok",
+          text: "Yoxlama növbəyə qoyuldu — kompüterdəki worker açıqdırsa bir neçə saniyəyə tamamlanacaq.",
+        });
+      }
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Yoxlama xətası",
+      });
+    } finally {
+      setLivenessBusy(false);
+    }
+  }
+
   const snapshotFingerprint = useMemo(() => {
     const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
     const bakuDate = `${nowBaku.getUTCFullYear()}-${nowBaku.getUTCMonth()}-${nowBaku.getUTCDate()}`;
@@ -356,6 +607,8 @@ export function DashboardClient({
       publishedPriceDrops.length,
       autoRenderEnabled,
       workerOnline,
+      livenessMeta.checkedToday,
+      livenessMeta.timeBaku ?? "",
     ].join("|");
   }, [
     todaySlots,
@@ -365,6 +618,8 @@ export function DashboardClient({
     publishedPriceDrops.length,
     autoRenderEnabled,
     workerOnline,
+    livenessMeta.checkedToday,
+    livenessMeta.timeBaku,
   ]);
 
   const dailyBriefPayload = useMemo(
@@ -374,6 +629,8 @@ export function DashboardClient({
       isWeeklyReviewDayToday: initialRoadmap?.is_weekly_review_day ?? false,
       autoRenderEnabled,
       workerOnline,
+      livenessCheckedToday: livenessMeta.checkedToday,
+      lastLivenessAtBaku: livenessMeta.timeBaku,
       lastPublishedToday: initialRoadmap?.last_published_today ?? null,
       todayVideos: initialRoadmap?.today_publications_stats ?? [],
       previousVideosAvg: initialRoadmap?.previous_publications_avg ?? null,
@@ -411,6 +668,8 @@ export function DashboardClient({
       initialRoadmap,
       autoRenderEnabled,
       workerOnline,
+      livenessMeta.checkedToday,
+      livenessMeta.timeBaku,
       todaySlots,
       dailyTicks,
       publishedRemovedAlerts,
@@ -857,20 +1116,96 @@ export function DashboardClient({
         </div>
 
         <div className="lg:col-span-5 exec-card p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-100">
-              Paylaşılmış Elanlarda Dəyişikliklər
-            </h2>
-            <span className="text-[10px] font-mono text-slate-400">
-              Gündəlik 10:00 Bakı
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-100">
+                Paylaşılmış Elanlarda Dəyişikliklər
+              </h2>
+              {livenessMeta.checkedToday ? (
+                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  ✓ Bu gün yoxlanılıb{livenessMeta.timeBaku ? ` (${livenessMeta.timeBaku})` : ""}
+                </span>
+              ) : (
+                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                  Bu gün yoxlanılmayıb
+                </span>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={livenessBusy}
+              onClick={handleRunLivenessCheck}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+                livenessMeta.checkedToday
+                  ? "border border-slate-700 bg-obsidian-900 text-slate-200 hover:border-slate-500"
+                  : "bg-gold-500 text-obsidian-950 hover:bg-gold-400"
+              }`}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${livenessBusy ? "animate-spin" : ""}`}
+              />
+              <span>
+                {livenessBusy
+                  ? "Yoxlanılır..."
+                  : livenessMeta.checkedToday
+                    ? "Yenidən Yoxla"
+                    : "Elanları Yoxla"}
+              </span>
+            </button>
           </div>
 
-          {publishedRemovedAlerts.length === 0 && publishedPriceDrops.length === 0 ? (
-            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 p-4 text-xs text-slate-400 leading-relaxed">
-              Paylaşılmış elanlar arasında satılmış və ya qiyməti düşmüş elan yoxdur. Hər gün 10:00-da Bina.az avtomatik yoxlanılır.
+          <button
+            type="button"
+            onClick={() =>
+              copilot?.openAgentHub("analitika", {
+                initialPrompt: livenessAi.headline
+                  ? `Paylaşılmış elanların yoxlamasını müzakirə edək: "${livenessAi.headline} ${livenessAi.detail}". Necə davam edək?`
+                  : "Paylaşılan elanlarda satılan və ya qiyməti düşən varsa necə davam edək?",
+                autoSend: true,
+                freshThread: false,
+              })
+            }
+            className={`w-full text-left rounded-xl border p-4 transition hover:brightness-110 cursor-pointer space-y-1.5 ${
+              livenessAi.tone === "urgent"
+                ? "border-rose-500/40 bg-rose-500/10"
+                : livenessAi.tone === "attention"
+                  ? "border-amber-500/40 bg-amber-500/10"
+                  : "border-emerald-500/30 bg-obsidian-950/70"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200">
+                <Bot className="h-3.5 w-3.5 text-gold-300" />
+                <span>AI Menecer Rəyi</span>
+              </span>
+              {livenessAi.loading && (
+                <span className="text-[11px] text-sky-300 animate-pulse">
+                  Analiz edilir...
+                </span>
+              )}
             </div>
-          ) : (
+            {livenessAi.loading && !livenessAi.headline ? (
+              <p className="text-xs text-slate-400">Vəziyyət yoxlanılır...</p>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-slate-100">
+                  {livenessAi.headline}
+                </p>
+                <p className="text-[13px] leading-relaxed text-slate-300">
+                  {livenessAi.detail}
+                </p>
+              </>
+            )}
+            <div className="pt-1 flex justify-end">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gold-300">
+                <span>Qərargahda Danış</span>
+                <ArrowRight className="h-3 w-3" />
+              </span>
+            </div>
+          </button>
+
+          {(publishedRemovedAlerts.length > 0 || publishedPriceDrops.length > 0) && (
             <div className="space-y-2.5">
               {publishedRemovedAlerts.map((ev) => (
                 <div

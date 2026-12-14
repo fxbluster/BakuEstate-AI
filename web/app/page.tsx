@@ -67,6 +67,7 @@ export default async function DashboardPage() {
     queuedJobsCount,
     openLeadsCount,
     initialRoadmap,
+    lastLivenessRes,
   ] = await Promise.all([
     supabase
       .from("follow_up_tasks")
@@ -123,6 +124,14 @@ export default async function DashboardPage() {
     member?.agency_id
       ? loadAgencyGrowthRoadmap(supabase, member.agency_id).catch(() => null)
       : Promise.resolve(null as GrowthRoadmapPayload | null),
+    supabase
+      .from("pipeline_jobs")
+      .select("finished_at, created_at")
+      .eq("job_type", "LIVENESS_CHECK")
+      .eq("status", "SUCCEEDED")
+      .order("finished_at", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
 
   const dupCandidates = (dupListingsRes.data as Listing[] | null) ?? [];
@@ -175,6 +184,11 @@ export default async function DashboardPage() {
       publishedListingIds={publishedListingIds}
       initialRoadmap={initialRoadmap}
       initialAutoRenderEnabled={initialAutoRenderEnabled}
+      initialLastLivenessAt={
+        (lastLivenessRes.data?.finished_at as string | null) ||
+        (lastLivenessRes.data?.created_at as string | null) ||
+        null
+      }
       initialDuplicates={duplicates}
       initialWorkers={(workerRes.data as WorkerStatusRow[] | null) ?? []}
       kpi={{

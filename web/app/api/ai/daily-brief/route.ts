@@ -13,13 +13,15 @@ interface DailyBriefSlotInput {
 }
 
 export interface DailyBriefRequestBody {
-  scope?: "daily" | "weekly";
+  scope?: "daily" | "weekly" | "liveness";
   bakuTimeStr?: string;
   daysSinceStart?: number;
   isInfoDayToday?: boolean;
   isWeeklyReviewDayToday?: boolean;
   autoRenderEnabled?: boolean;
   workerOnline?: boolean;
+  livenessCheckedToday?: boolean;
+  lastLivenessAtBaku?: string | null;
   lastPublishedToday?: {
     account_handle: string;
     niche: string;
@@ -106,6 +108,7 @@ export interface TripleDailyBriefResponse {
   tasks: BriefCardPayload;
   videos: BriefCardPayload;
   accounts: BriefCardPayload;
+  liveness?: BriefCardPayload;
 }
 
 function normalizeCard(
@@ -124,7 +127,22 @@ function normalizeCard(
 function parseJsonResponse(raw: string): TripleDailyBriefResponse | null {
   const tryParse = (text: string): TripleDailyBriefResponse | null => {
     try {
-      const parsed = JSON.parse(text) as Partial<TripleDailyBriefResponse>;
+      const parsed = JSON.parse(text) as Partial<TripleDailyBriefResponse> & {
+        liveness?: Partial<BriefCardPayload>;
+      };
+      if (parsed.liveness && !parsed.tasks) {
+        const livenessCard = normalizeCard(
+          parsed.liveness,
+          "Paylaşılan elanların yoxlanışı hazırdır.",
+          "Detalları Qərargahda müzakirə edə bilərik."
+        );
+        return {
+          tasks: livenessCard,
+          videos: livenessCard,
+          accounts: livenessCard,
+          liveness: livenessCard,
+        };
+      }
       if (parsed.tasks && parsed.videos && parsed.accounts) {
         return {
           tasks: normalizeCard(
@@ -184,7 +202,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const scope = body.scope === "weekly" ? "weekly" : "daily";
+  const scope =
+    body.scope === "weekly"
+      ? "weekly"
+      : body.scope === "liveness"
+        ? "liveness"
+        : "daily";
   const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
   const serverBakuTime = `${String(nowBaku.getUTCHours()).padStart(2, "0")}:${String(
     nowBaku.getUTCMinutes()
@@ -192,7 +215,32 @@ export async function POST(request: Request) {
   const bakuTimeStr = body.bakuTimeStr || serverBakuTime;
 
   const prompt =
-    scope === "weekly"
+    scope === "liveness"
+      ? `Sən BakuEstate-in daxili AI menecerisən. Elvinlə (layihə sahibi) səmimi, təbii və ağıllı Azərbaycan dilində danışırsan. İndi **Paylaşılmış Elanlarda Dəyişikliklər** kartı üçün real yoxlama rəyini yazırsan.
+
+RAZILAŞDIĞIMIZ STRATEGİYA (bunu yadda saxla və şablon kimi yox, vəziyyətə uyğun təbii yaz):
+- Əgər paylaşılan elan **satılıbsa / bina.az-dan silinibsə**: videonu TikTok və Instagram-dan **QƏTİYYƏN SİLMƏK OLMAZ** (baxış/alqoritm itməsin). Əksinə, ilk kommentə *"Bu mənzil artıq satılıb, oxşar elanlar üçün DM/WhatsApp yazın"* yazıb pinləmək lazımdır ki, gələn müştərilər lidə çevrilsin.
+- Əgər paylaşılan elanın **qiyməti düşübsə**: həmin elan üçün yeni **endirim videosu** hazırlayıb paylaşmaq lazımdır.
+- Əgər **bu gün hələ yoxlama edilməyibsə** (\`livenessCheckedToday: false\`): Elvinə sadə şəkildə xatırlat ki, bu gün paylaşılan elanlar hələ yoxlanılmayıb — yuxarıdakı düyməyə basıb yoxlasın.
+- Əgər **bu gün yoxlanılıbsa və satılmış / qiyməti düşmüş elan yoxdursa**: sadəcə de ki, yoxlandı, bütün paylaşılan elanlar aktivdir və qiymətlər yerindədir — narahatlığa səbəb yoxdur.
+
+CARİ YOXLAMA FAKTLARI:
+- Bakı vaxtı: ${bakuTimeStr}
+- Bu gün yoxlanılıbmı: ${body.livenessCheckedToday ? "Bəli" : "Xeyr"}
+- Son yoxlama vaxtı: ${body.lastLivenessAtBaku || "Məlum deyil"}
+- Paylaşılmış aktiv elan sayı: ${body.kpi?.activeListings ?? 0}
+- Satılmış / silinmiş paylaşılan elanlar: ${JSON.stringify(body.removedAlerts ?? [])}
+- Qiyməti düşmüş paylaşılan elanlar: ${JSON.stringify(body.priceDropAlerts ?? [])}
+
+CAVAB FORMATI (yalnız JSON):
+{
+  "liveness": {
+    "headline": "1 qısa, aydın cümlə: bu gün yoxlanılıbmı və nəticə nədir.",
+    "detail": "1-2 aydın cümlə: lazım deyilsə sadəcə okey olduğunu de; nəsə varsa strategiyamıza uyğun necə həll edəcəyimizi izah et.",
+    "tone": "normal | attention | urgent"
+  }
+}`
+      : scope === "weekly"
       ? `Sən BakuEstate-in daxili AI tərəfdaşısan. Elvinlə (layihə sahibi) səmimi, təbii, canlı və ağıllı Azərbaycan dilində danışırsan. İndi **Analitika** səhifəsində **HƏFTƏLİK** (son 7 gün) baxış hazırlayırsan.
 
 QƏTİ QAYDALAR:
@@ -245,6 +293,7 @@ BU GÜNÜN VƏZİYYƏTİ:
 - Çərşənbə (Məlumat Günü): ${body.isInfoDayToday ? "Bəli" : "Xeyr"}
 - Avtomatik rejim (09:00–10:00): ${body.autoRenderEnabled ? "Açıq" : "Bağlı"}
 - Worker: ${body.workerOnline ? "Onlayn" : "Oflayn"}
+- Paylaşılan elanların bugünkü yoxlaması: ${body.livenessCheckedToday ? "Bu gün yoxlanılıb" : "Bu gün hələ yoxlanılmayıb (xatırlat)"}
 - Bugünkü hesab planı: ${JSON.stringify(body.todaySlots ?? [])}
 - BU GÜN paylaşılan videoların canlı nəticələri: ${JSON.stringify(body.todayVideos ?? [])}
 - Əvvəlki günlərin orta video göstəricisi (müqayisə üçün): ${JSON.stringify(body.previousVideosAvg ?? null)}

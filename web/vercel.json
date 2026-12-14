@@ -1,8 +1,0 @@
-{
-  "crons": [
-    {
-      "path": "/api/cron/liveness",
-      "schedule": "0 6 * * *"
-    }
-  ]
-}
