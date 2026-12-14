@@ -175,7 +175,9 @@ class BinaScraper:
             try:
                 std_kwargs = dict(kwargs)
                 std_kwargs.setdefault("timeout", 8)
-                std_resp = requests.get(url, headers=DEFAULT_HEADERS, **std_kwargs)
+                extra_headers = std_kwargs.pop("headers", None) or {}
+                merged_headers = {**DEFAULT_HEADERS, **extra_headers}
+                std_resp = requests.get(url, headers=merged_headers, **std_kwargs)
                 if getattr(std_resp, "status_code", None) not in (403, 429):
                     return std_resp
             except Exception:
