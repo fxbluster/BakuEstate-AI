@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
+  Bot,
   CalendarClock,
   CheckCircle2,
   Clock,
@@ -17,6 +18,7 @@ import {
   XCircle,
   Sparkles,
 } from "lucide-react";
+import { useCopilot } from "@/lib/copilot-context";
 import { createClient } from "@/lib/supabase/client";
 import {
   formatAzn,
@@ -85,6 +87,7 @@ export function DashboardClient({
   initialWorkers,
   kpi,
 }: DashboardClientProps) {
+  const { openAgentHub } = useCopilot();
   const [tasks, setTasks] = useState<FollowUpTask[]>(initialTasks);
   const [duplicates, setDuplicates] =
     useState<DuplicatePair[]>(initialDuplicates);
@@ -278,6 +281,67 @@ export function DashboardClient({
       setFeedback({ type: "err", text: "Kopyalama mümkün olmadı." });
     }
   }
+
+  const aiBrief = useMemo(() => {
+    const missingHandles = todaySlots
+      .filter((s) => !s.is_info_day && !s.suggested_draft && !dailyTicks.includes(s.niche))
+      .map((s) => s.account_handle);
+    const readyCount = todaySlots.filter((s) => Boolean(s.suggested_draft)).length;
+    const tickedCount = todaySlots.filter(
+      (s) => dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0
+    ).length;
+
+    const issues: string[] = [];
+    if (publishedRemovedAlerts.length > 0) {
+      issues.push(
+        `Satılmış paylaşım var (${publishedRemovedAlerts.map((e) => `#${e.listings?.bina_id}`).join(", ")}) — videonu silmə, kommenti yenilə.`
+      );
+    }
+    if (publishedPriceDrops.length > 0) {
+      issues.push(
+        `Qiyməti düşən elan var (${publishedPriceDrops.map((e) => `#${e.listings?.bina_id}`).join(", ")}) — endirim videosu yarat.`
+      );
+    }
+    if (missingHandles.length > 0) {
+      issues.push(`Hazır videosu olmayan hesab: ${missingHandles.join(", ")}.`);
+    }
+
+    let summaryText = "Sistem hazırdır.";
+    if (initialRoadmap) {
+      const dayNum = initialRoadmap.days_since_start;
+      if (initialRoadmap.is_info_day_today) {
+        summaryText = `Gün ${dayNum} • Bu gün Çərşənbə — Məlumat Videosu Günüdür (1 video paylaşılır, avtomatik elan renderi bağlıdır).`;
+      } else if (tickedCount >= todaySlots.length && todaySlots.length > 0) {
+        summaryText = `Gün ${dayNum} • Bugünkü bütün paylaşımlar (${tickedCount}/${todaySlots.length}) tamamlanıb.`;
+      } else {
+        summaryText = `Gün ${dayNum} • Bugünkü ${todaySlots.length} hesabdan ${readyCount}-də hazır video var${
+          initialRoadmap.today_next_slot
+            ? `, növbəti saat ${initialRoadmap.today_next_slot.time_baku} (${initialRoadmap.today_next_slot.account_handle}).`
+            : "."
+        }`;
+      }
+    }
+
+    const adviceText =
+      issues[0] ||
+      initialRoadmap?.diagnostics?.[0]?.action ||
+      (autoRenderEnabled
+        ? "Avtomatik rejim (09–10) açıqdır — sabah yalnız çatışmayan hesablar üçün video hazırlanacaq."
+        : "Avtomatik rejim bağlıdır — istəsən yuxarıdan aça bilərsən.");
+
+    return {
+      hasProblem: issues.length > 0,
+      summaryText,
+      adviceText,
+    };
+  }, [
+    todaySlots,
+    dailyTicks,
+    publishedRemovedAlerts,
+    publishedPriceDrops,
+    initialRoadmap,
+    autoRenderEnabled,
+  ]);
 
   const duplicateListingIds = useMemo(
     () => new Set(duplicates.map((d) => d.candidate.id)),
@@ -555,6 +619,55 @@ export function DashboardClient({
           </p>
         </div>
       </div>
+
+      {/* AI Gündəlik Xülasə & Tövsiyə Kartı (Kliklədikdə Qərargahı açır) */}
+      <button
+        type="button"
+        onClick={() =>
+          openAgentHub("analitika", {
+            initialPrompt:
+              "Bugünkü ümumi vəziyyətə, çatışmayan videolara və statistikaya baxıb sadə dildə nə etməli olduğumuzu de.",
+          })
+        }
+        className={`w-full text-left exec-card p-4 transition hover:brightness-110 ${
+          aiBrief.hasProblem
+            ? "border-amber-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-amber-500/10"
+            : "border-sky-500/35 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-sky-500/10"
+        }`}
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3 min-w-0">
+            <div
+              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                aiBrief.hasProblem
+                  ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                  : "border-sky-500/40 bg-sky-500/15 text-sky-300"
+              }`}
+            >
+              <Bot className="h-4 w-4" />
+            </div>
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-slate-100">
+                  AI Xülasə &amp; Tövsiyə
+                </span>
+                {aiBrief.hasProblem && (
+                  <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                    Diqqət
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-200">{aiBrief.summaryText}</p>
+              <p className="text-[11px] text-slate-400">{aiBrief.adviceText}</p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200">
+            <span>Qərargahda Danış</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </span>
+        </div>
+      </button>
 
       {/* Bugünkü Tapşırıq Kokpiti */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
