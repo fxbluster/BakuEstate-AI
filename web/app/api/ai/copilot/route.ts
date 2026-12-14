@@ -1068,6 +1068,7 @@ Hər kart üçün:
       }
 
       let growthRoadmapContext: string | undefined;
+      let roadmapTodayDate = "";
       if (canonicalAgent === "analitika" || canonicalAgent === "mudir") {
         try {
           const [{ loadAgencyGrowthRoadmap }, { formatGrowthContextForAdvisor }] =
@@ -1075,11 +1076,69 @@ Hər kart üçün:
               import("@/lib/growth-roadmap-server"),
               import("@/lib/growth-roadmap"),
             ]);
-          const roadmapPayload = await loadAgencyGrowthRoadmap(
-            supabaseAdmin,
-            operator.agencyId
+          const [roadmapPayload, settingsRow, eventsRes, pubIdsRes] = await Promise.all([
+            loadAgencyGrowthRoadmap(supabaseAdmin, operator.agencyId),
+            supabaseAdmin
+              .from("agency_settings")
+              .select("auto_render_enabled")
+              .eq("agency_id", operator.agencyId)
+              .maybeSingle(),
+            supabaseAdmin
+              .from("listing_events")
+              .select("listing_id, event_type, old_value_json, new_value_json, price_delta_pct, listings(bina_id, title)")
+              .eq("agency_id", operator.agencyId)
+              .in("event_type", ["REMOVED_ON_BINA", "PRICE_CHANGED"])
+              .order("created_at", { ascending: false })
+              .limit(10),
+            supabaseAdmin
+              .from("publications")
+              .select("listing_id")
+              .eq("agency_id", operator.agencyId)
+              .eq("status", "PUBLISHED"),
+          ]);
+          roadmapTodayDate = roadmapPayload.baku_today;
+          const pubSet = new Set(
+            ((pubIdsRes.data || []) as Array<{ listing_id?: string | null }>)
+              .map((r) => r.listing_id)
+              .filter(Boolean)
           );
-          growthRoadmapContext = formatGrowthContextForAdvisor(roadmapPayload);
+          const evRows = (eventsRes.data || []) as Array<{
+            listing_id?: string | null;
+            event_type?: string | null;
+            old_value_json?: Record<string, unknown> | null;
+            new_value_json?: Record<string, unknown> | null;
+            price_delta_pct?: number | null;
+            listings?: { bina_id?: string | null; title?: string | null } | Array<{ bina_id?: string | null; title?: string | null }> | null;
+          }>;
+          const removedAlerts = evRows
+            .filter((e) => e.event_type === "REMOVED_ON_BINA" && e.listing_id && pubSet.has(e.listing_id))
+            .map((e) => {
+              const l = Array.isArray(e.listings) ? e.listings[0] : e.listings;
+              return { bina_id: l?.bina_id ?? null, title: l?.title ?? null };
+            });
+          const priceDropAlerts = evRows
+            .filter(
+              (e) =>
+                e.event_type === "PRICE_CHANGED" &&
+                e.listing_id &&
+                pubSet.has(e.listing_id) &&
+                e.price_delta_pct !== null &&
+                Number(e.price_delta_pct) < 0
+            )
+            .map((e) => {
+              const l = Array.isArray(e.listings) ? e.listings[0] : e.listings;
+              return {
+                bina_id: l?.bina_id ?? null,
+                old_price: Number(e.old_value_json?.price_azn ?? e.old_value_json?.price ?? 0),
+                new_price: Number(e.new_value_json?.price_azn ?? e.new_value_json?.price ?? 0),
+                delta_pct: e.price_delta_pct ?? null,
+              };
+            });
+          growthRoadmapContext = formatGrowthContextForAdvisor(roadmapPayload, {
+            autoRenderEnabled: Boolean(settingsRow.data?.auto_render_enabled),
+            removedAlerts,
+            priceDropAlerts,
+          });
         } catch (e) {
           console.warn("[COPILOT AGENT CHAT] Error loading growth roadmap:", e);
         }
@@ -1146,6 +1205,26 @@ Tələb olunan çıxış JSON formatı:
     "domain": "sahə",
     "insight_text": "əldə edilən dərslik nəticə",
     "confidence_score": 0.85
+  } VƏ YA {
+    "type": "TOGGLE_SLOT_TICK",
+    "date_baku": "${roadmapTodayDate || "YYYY-MM-DD"}",
+    "niche": "AFFORDABLE | GENERAL | LUXURY",
+    "account_handle": "@baku.serfeli.evler | @bakuestate.official | @bakuestate.premium",
+    "label": "Paylaşdım kimi işarələ"
+  } VƏ YA {
+    "type": "TOGGLE_AUTO_RENDER",
+    "enabled": true,
+    "label": "Avtomatik (09-10) rejimini aç/bağla"
+  } VƏ YA {
+    "type": "TRIGGER_MISSING_RENDERS",
+    "label": "Çatışmayan videonu düzəlt"
+  } VƏ YA {
+    "type": "UPDATE_GROWTH_CONFIG",
+    "weekly_video_target": 21,
+    "monthly_view_target": 10000,
+    "monthly_lead_target": 5,
+    "daily_listing_cap_override": 3,
+    "label": "Yol xəritəsi hədəflərini yenilə"
   }
 }
 `;
@@ -1158,7 +1237,20 @@ Tələb olunan çıxış JSON formatı:
             | "OPEN_STAGE_CARD"
             | "UPDATE_LEAD_STAGE"
             | "DISPATCH_WHATSAPP"
-            | "SAVE_INSIGHT";
+            | "SAVE_INSIGHT"
+            | "TOGGLE_SLOT_TICK"
+            | "TOGGLE_AUTO_RENDER"
+            | "TRIGGER_MISSING_RENDERS"
+            | "UPDATE_GROWTH_CONFIG";
+          date_baku?: string;
+          niche?: string;
+          account_handle?: string;
+          enabled?: boolean;
+          label?: string;
+          weekly_video_target?: number;
+          monthly_view_target?: number;
+          monthly_lead_target?: number;
+          daily_listing_cap_override?: number | null;
           cardType?:
             | "VIDEO_INSPECTION"
             | "ANALYTICS_TELEMETRY"
@@ -1268,6 +1360,62 @@ Tələb olunan çıxış JSON formatı:
               typeof parsed.action_payload.confidence_score === "number"
                 ? parsed.action_payload.confidence_score
                 : 0.85,
+          };
+        } else if (parsed.action_payload.type === "TOGGLE_SLOT_TICK") {
+          const rawNiche = String(parsed.action_payload.niche || "").toUpperCase();
+          const dateBaku = String(parsed.action_payload.date_baku || roadmapTodayDate || "").trim();
+          if (
+            /^\d{4}-\d{2}-\d{2}$/.test(dateBaku) &&
+            (rawNiche === "AFFORDABLE" || rawNiche === "GENERAL" || rawNiche === "LUXURY")
+          ) {
+            resolvedActionPayload = {
+              type: "TOGGLE_SLOT_TICK",
+              date_baku: dateBaku,
+              niche: rawNiche,
+              account_handle:
+                parsed.action_payload.account_handle ||
+                (rawNiche === "AFFORDABLE"
+                  ? "@baku.serfeli.evler"
+                  : rawNiche === "LUXURY"
+                    ? "@bakuestate.premium"
+                    : "@bakuestate.official"),
+              label: parsed.action_payload.label || "Paylaşdım kimi işarələ",
+            };
+          }
+        } else if (
+          parsed.action_payload.type === "TOGGLE_AUTO_RENDER" &&
+          typeof parsed.action_payload.enabled === "boolean"
+        ) {
+          resolvedActionPayload = {
+            type: "TOGGLE_AUTO_RENDER",
+            enabled: parsed.action_payload.enabled,
+            label:
+              parsed.action_payload.label ||
+              (parsed.action_payload.enabled
+                ? "Avtomatik (09–10) rejimini aç"
+                : "Avtomatik (09–10) rejimini söndür"),
+          };
+        } else if (parsed.action_payload.type === "TRIGGER_MISSING_RENDERS") {
+          resolvedActionPayload = {
+            type: "TRIGGER_MISSING_RENDERS",
+            label: parsed.action_payload.label || "Çatışmayanı Düzəlt (1/hesab)",
+          };
+        } else if (parsed.action_payload.type === "UPDATE_GROWTH_CONFIG") {
+          resolvedActionPayload = {
+            type: "UPDATE_GROWTH_CONFIG",
+            ...(typeof parsed.action_payload.weekly_video_target === "number"
+              ? { weekly_video_target: parsed.action_payload.weekly_video_target }
+              : {}),
+            ...(typeof parsed.action_payload.monthly_view_target === "number"
+              ? { monthly_view_target: parsed.action_payload.monthly_view_target }
+              : {}),
+            ...(typeof parsed.action_payload.monthly_lead_target === "number"
+              ? { monthly_lead_target: parsed.action_payload.monthly_lead_target }
+              : {}),
+            ...(parsed.action_payload.daily_listing_cap_override !== undefined
+              ? { daily_listing_cap_override: parsed.action_payload.daily_listing_cap_override }
+              : {}),
+            label: parsed.action_payload.label || "Yol xəritəsi hədəflərini yenilə",
           };
         }
       }

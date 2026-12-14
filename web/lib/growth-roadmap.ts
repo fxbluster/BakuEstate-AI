@@ -1225,7 +1225,21 @@ export function buildGrowthRoadmapPayload(params: {
   };
 }
 
-export function formatGrowthContextForAdvisor(payload: GrowthRoadmapPayload): string {
+export interface GrowthAdvisorExtras {
+  autoRenderEnabled?: boolean;
+  removedAlerts?: Array<{ bina_id?: string | null; title?: string | null }>;
+  priceDropAlerts?: Array<{
+    bina_id?: string | null;
+    old_price?: number;
+    new_price?: number;
+    delta_pct?: number | null;
+  }>;
+}
+
+export function formatGrowthContextForAdvisor(
+  payload: GrowthRoadmapPayload,
+  extras?: GrowthAdvisorExtras
+): string {
   const top3Hours = [...payload.hourly_scores]
     .sort((a, b) => b.bayesian_score - a.bayesian_score)
     .slice(0, 3)
@@ -1235,6 +1249,40 @@ export function formatGrowthContextForAdvisor(payload: GrowthRoadmapPayload): st
   const nextCue = payload.today_next_slot
     ? `${payload.today_next_slot.time_baku} ${payload.today_next_slot.account_handle} (TT=${payload.today_next_slot.platform_times?.TIKTOK || payload.today_next_slot.time_baku}, IG=${payload.today_next_slot.platform_times?.INSTAGRAM_REELS || payload.today_next_slot.time_baku}; ${payload.today_next_slot.platforms_remaining.join("+")})`
     : "Bu gün üçün limit tamamlanıb";
+
+  const ticks = new Set(payload.daily_ticks || []);
+  const todaySlots = payload.rolling_7d_slots.filter((s) => s.is_today);
+  const kokpitSummary =
+    todaySlots.length > 0
+      ? `TodayKokpit=[${todaySlots
+          .map((s) => {
+            const done = ticks.has(s.niche) || s.platforms_remaining.length === 0;
+            const draftStr = s.is_info_day
+              ? `INFO_DAY("${s.info_topic || "Məlumat"}")`
+              : s.suggested_draft
+                ? `draft=#${s.suggested_draft.bina_id}(${s.suggested_draft.price_azn ?? "?"}AZN)`
+                : "no_draft";
+            const status = done ? "DONE" : s.is_past_window ? "PAST_WINDOW" : "UPCOMING";
+            return `${s.account_handle}@${s.window_label || s.time_baku}[${status};${draftStr}]`;
+          })
+          .join(" | ")}].`
+      : "TodayKokpit=[ALL_DONE].";
+
+  const rhythmFlags = `AutoRender09_10=${extras?.autoRenderEnabled === true ? "ON" : extras?.autoRenderEnabled === false ? "OFF" : "UNKNOWN"}, InfoDayToday=${payload.is_info_day_today ? "YES(Wed)" : "NO"}, WeeklyReviewDay=${payload.is_weekly_review_day ? "YES(Sun)" : "NO"}, DailyTicks=[${(payload.daily_ticks || []).join(",")}].`;
+
+  const livenessAlerts: string[] = [];
+  if (extras?.removedAlerts?.length) {
+    livenessAlerts.push(
+      `SoldRemoved=[${extras.removedAlerts.map((r) => `#${r.bina_id || "?"}`).join(",")}]`
+    );
+  }
+  if (extras?.priceDropAlerts?.length) {
+    livenessAlerts.push(
+      `PriceDrops=[${extras.priceDropAlerts
+        .map((p) => `#${p.bina_id || "?"}(${p.old_price ?? "?"}->${p.new_price ?? "?"})`)
+        .join(",")}]`
+    );
+  }
 
   const eh = payload.engagement_health
     ? `IG_ER=${payload.engagement_health.ig_er_pct}% TT_ER=${payload.engagement_health.tiktok_er_pct}% ShareRate=${payload.engagement_health.share_rate_pct}%${payload.engagement_health.total_saves ? ` Saves=${payload.engagement_health.total_saves}` : ""}${payload.engagement_health.avg_watch_sec ? ` AvgWatch=${payload.engagement_health.avg_watch_sec}s` : ""}.`
@@ -1272,6 +1320,9 @@ export function formatGrowthContextForAdvisor(payload: GrowthRoadmapPayload): st
     `Phase=${payload.phase} (Day ${payload.days_since_start}), DailyCap=${payload.daily_listing_cap}, RemainingToday=${payload.remaining_today_listings}.`,
     `30d=${payload.milestones.videos_30d} posts / ${payload.milestones.views_30d} views (target ${payload.milestones.monthly_view_target}) / ${payload.milestones.leads_30d} leads.`,
     `TopBayesianBakuHours=${top3Hours}. NextSlot=${nextCue}.`,
+    kokpitSummary,
+    rhythmFlags,
+    livenessAlerts.join(" "),
     eh,
     ab,
     diag,

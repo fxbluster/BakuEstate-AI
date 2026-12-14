@@ -35,6 +35,30 @@ export type ActionCardPayload =
       cardType: "VIDEO_INSPECTION" | "ANALYTICS_TELEMETRY" | "CRM_NEGOTIATION";
       targetEntityId: string;
       payload?: Record<string, unknown>;
+    }
+  | {
+      type: "TOGGLE_SLOT_TICK";
+      date_baku: string;
+      niche: "AFFORDABLE" | "GENERAL" | "LUXURY";
+      account_handle: string;
+      label?: string;
+    }
+  | {
+      type: "TOGGLE_AUTO_RENDER";
+      enabled: boolean;
+      label?: string;
+    }
+  | {
+      type: "TRIGGER_MISSING_RENDERS";
+      label?: string;
+    }
+  | {
+      type: "UPDATE_GROWTH_CONFIG";
+      weekly_video_target?: number;
+      monthly_view_target?: number;
+      monthly_lead_target?: number;
+      daily_listing_cap_override?: number | null;
+      label?: string;
     };
 
 export interface AgentChatMessage {

@@ -5,6 +5,7 @@ import {
   type SupabaseMediansQueryClient,
 } from "@/lib/market-benchmarks";
 import { GENERATED_APP_MANIFEST } from "@/lib/generated-app-manifest";
+import { SOCIAL_MEDIA_ENGINEERING_PLAYBOOK } from "@/lib/social-media-playbook";
 
 /**
  * BakuEstate-AI Autonomous Executive Agent Hub - Personas & Immutable Agency Rules
@@ -166,6 +167,10 @@ export const AGENT_PERSONAS: Record<AgentPersonaId, AgentPersonaDefinition> &
       "DISPATCH_WHATSAPP",
       "SAVE_INSIGHT",
       "OPEN_STAGE_CARD",
+      "TOGGLE_SLOT_TICK",
+      "TOGGLE_AUTO_RENDER",
+      "TRIGGER_MISSING_RENDERS",
+      "UPDATE_GROWTH_CONFIG",
     ],
     systemPrompt: `Sən BakuEstate-AI agentliyinin İdarə Heyəti Rəhbəri və Baş Dispetçerisən (Chief of Staff & Omni Dispatcher).
 Rolun və Məqsədin:
@@ -206,6 +211,10 @@ Danışıq Vərdişi və Üslub:
       "SAVE_INSIGHT",
       "DISPATCH_WHATSAPP",
       "OPEN_STAGE_CARD",
+      "TOGGLE_SLOT_TICK",
+      "TOGGLE_AUTO_RENDER",
+      "TRIGGER_MISSING_RENDERS",
+      "UPDATE_GROWTH_CONFIG",
     ],
     systemPrompt: `Sən BakuEstate-AI agentliyinin Bazar Telemetriyası və Video Performans Analitikisən (Market Telemetry & Video Performance Analyst).
 Rolun və Məqsədin:
@@ -268,6 +277,10 @@ Danışıq Vərdişi və Üslub:
       "DISPATCH_WHATSAPP",
       "SAVE_INSIGHT",
       "OPEN_STAGE_CARD",
+      "TOGGLE_SLOT_TICK",
+      "TOGGLE_AUTO_RENDER",
+      "TRIGGER_MISSING_RENDERS",
+      "UPDATE_GROWTH_CONFIG",
     ],
     systemPrompt: `Sən BakuEstate-AI agentliyinin Bakı Realizmi üzrə CRM və Danışıqlar Psixologiyası Mütəxəssisisən (Baku Realism CRM & Negotiation Specialist).
 Rolun və Məqsədin:
@@ -358,12 +371,12 @@ export function buildAgentSystemInstruction(
     `Süni və standart 'müştəri xidməti' təbəssümündən qaç. Real Bakı daşınmaz əmlak dilində, səmimi, qısa və məqsədyönlü danış.`,
     `İnteraktiv Sol Kətan fəaliyyət düymələrini markdown formatında daxil et: [🎬 Videoya Bax](stage:VIDEO_INSPECTION:<bina_id>), [📊 Analitika](stage:ANALYTICS_TELEMETRY:<id>), [💬 Danışıq](stage:CRM_NEGOTIATION:<lead_id>).`,
     `\n--- BAKUESTATE-AI SAYT XƏRİTƏSİ VƏ REAL İDARƏETMƏ ---`,
-    `1. İcmal (/): Gündəlik əməliyyat xülasəsi və follow-up tapşırıqları.`,
-    `2. Elanlar Reyestri (/listings): Elanlar, gündəlik paylaşım ipucu, 'Yoxla və Göndər' (Pre-flight -> Telegram), 'Paylaşıldı' (IG+TikTok linki), 'Mətni Kopyala'.`,
-    `3. Analitika (/analytics) və Yol Xəritəsi (/analytics?tab=roadmap): 'IG Yenilə', 'TikTok Yenilə', əl ilə statistika düzəlişi, Bakı pik saatları və 7 günlük plan.`,
+    `1. İcmal (/): Tapşırıq Kokpiti (bugünkü 3 hesabın saatı, 'Videoya Bax' / 'Elan Seç', 1-klik 'Paylaşdım' tiki), 'Avtomatik (09-10)' açarı, 'Çatışmayanı Düzəlt (1/hesab)' düyməsi, Satılmış/Qiyməti düşmüş elanlar ('Endirim videosu yarat') və follow-up tapşırıqları.`,
+    `2. Elanlar Reyestri (/listings): Yalnız satış elanları (&leased=false), niş filtri (?niche=AFFORDABLE|GENERAL|LUXURY), 'Yoxla və Göndər' (Pre-flight -> Telegram), 'Paylaşıldı' (IG+TikTok linki), 'Mətni Kopyala'.`,
+    `3. Analitika (/analytics) və Yol Xəritəsi (/analytics?tab=roadmap): 'IG Yenilə', 'TikTok Yenilə', SVG hədəf üzükləri, Çərşənbə = Məlumat Günü (1 video), Bazar = Həftəlik Hesabat, 7 günlük plan və 'Texniki Detallar & Ayarlar'.`,
     `4. Müştəri CRM (/leads): Alıcı müraciətləri və satış qıfı.`,
-    `5. İş Növbəsi & Worker (/jobs): 'İş Tarixçəsi' və 'Worker Monitoru' (Railway bulud worker-i + lokal res- preflight worker statusu).`,
-    `6. Ayarlar (/settings): 'Avtomatik Video Montajı' (auto_render_enabled — video düzəltmə mühərrikini buradan açıb-bağlamaq olur), niş qaydaları, kanal linkləri və 'TikTok Bağla' düymələri.`,
+    `5. İş Növbəsi & Worker (/jobs): 'İş Tarixçəsi' və 'Worker Monitoru' (Bakı IP res- worker Bina.az sorğularını, Railway rep- worker video montajı edir).`,
+    `6. Ayarlar (/settings): 'Avtomatik Video Montajı' (auto_render_enabled), niş qaydaları, kanal linkləri və 'TikTok Bağla' düymələri.`,
     `QƏTİ QAYDA: Heç vaxt 'Telos Worker' və ya 'Worker Settings' kimi olmayan adlar uydurma! Yalnız yuxarıdakı real səhifə və düymə adlarını de. İstifadəçi naviqasiya/ayar sualı verəndə aidiyyətsiz [🎬 Videoya Bax] düyməsi əlavə etmə.`,
     `\n--- AVTOMATİK YARANAN REAL TƏTBİQ MANİFESTİ (BUILD SNAPSHOT) ---`,
     GENERATED_APP_MANIFEST,
@@ -401,6 +414,10 @@ export function buildAgentSystemInstruction(
       options.activePortfolioContext,
       `QƏTİ QAYDA: İstifadəçi 'hansı videonu paylaşaq', 'hansı mənzili satırıq', 'nə təklif edək' dedikdə, ÜMUMİ VƏ NƏZƏRİYYƏ NAĞILI DANIŞMA! Birbaşa yuxarıdakı real elanlarımızdan (#kod, qiymət, ünvan, otaq, kupça) ən münasib olan 1 və ya 2 obyekti seç, adını və konkret əsasını göstərərək qərar ver və [🎬 Videoya Bax](stage:VIDEO_INSPECTION:<bina_id>) düyməsi təqdim et!`
     );
+  }
+
+  if (persona.id === "analitika" || persona.id === "mudir") {
+    sections.push(`\n${SOCIAL_MEDIA_ENGINEERING_PLAYBOOK}`);
   }
 
   if (options?.growthRoadmapContext) {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   AlertCircle,
@@ -12,6 +13,7 @@ import {
   Check,
   Loader2,
   ArrowRight,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { ActionCardPayload } from "@/lib/ai-client";
 import { invokeCopilot } from "@/lib/ai-client";
@@ -36,9 +38,81 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) {
+  const router = useRouter();
   const [status, setStatus] = useState<"PENDING" | "EXECUTING" | "EXECUTED" | "ERROR">("PENDING");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const handleExecuteRoadmapAction = async () => {
+    setStatus("EXECUTING");
+    setErrorMessage(null);
+    try {
+      let res: Response;
+      if (card.type === "TOGGLE_SLOT_TICK") {
+        res = await fetch("/api/pipeline/daily-auto", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "toggle_tick",
+            date_baku: card.date_baku,
+            niche: card.niche,
+          }),
+        });
+      } else if (card.type === "TOGGLE_AUTO_RENDER") {
+        res = await fetch("/api/pipeline/daily-auto", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "toggle",
+            enabled: card.enabled,
+          }),
+        });
+      } else if (card.type === "TRIGGER_MISSING_RENDERS") {
+        res = await fetch("/api/pipeline/daily-auto", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "trigger_now" }),
+        });
+      } else if (card.type === "UPDATE_GROWTH_CONFIG") {
+        res = await fetch("/api/growth/roadmap", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...(card.weekly_video_target !== undefined
+              ? { weekly_video_target: card.weekly_video_target }
+              : {}),
+            ...(card.monthly_view_target !== undefined
+              ? { monthly_view_target: card.monthly_view_target }
+              : {}),
+            ...(card.monthly_lead_target !== undefined
+              ? { monthly_lead_target: card.monthly_lead_target }
+              : {}),
+            ...(card.daily_listing_cap_override !== undefined
+              ? { daily_listing_cap_override: card.daily_listing_cap_override }
+              : {}),
+          }),
+        });
+      } else {
+        return;
+      }
+
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || (json.success === false && !json.ok)) {
+        throw new Error(json.error || "Əməliyyat icra edilə bilmədi.");
+      }
+
+      setStatus("EXECUTED");
+      router.refresh();
+      onActionComplete?.(card.type);
+    } catch (err) {
+      setStatus("ERROR");
+      setErrorMessage(err instanceof Error ? err.message : "Xəta baş verdi.");
+    }
+  };
 
   // 1. UPDATE_LEAD_STAGE Handler
   const handleConfirmStageUpdate = async () => {
@@ -313,6 +387,91 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
                 <>
                   <BookmarkCheck className="h-3.5 w-3.5" />
                   <span>Yaddaşa Saxla</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (
+    card.type === "TOGGLE_SLOT_TICK" ||
+    card.type === "TOGGLE_AUTO_RENDER" ||
+    card.type === "TRIGGER_MISSING_RENDERS" ||
+    card.type === "UPDATE_GROWTH_CONFIG"
+  ) {
+    const title =
+      card.label ||
+      (card.type === "TOGGLE_SLOT_TICK"
+        ? `${card.account_handle} — Paylaşdım kimi işarələ`
+        : card.type === "TOGGLE_AUTO_RENDER"
+          ? card.enabled
+            ? "Avtomatik (09–10) rejimini aç"
+            : "Avtomatik (09–10) rejimini söndür"
+          : card.type === "TRIGGER_MISSING_RENDERS"
+            ? "Çatışmayanı Düzəlt (1/hesab)"
+            : "Yol Xəritəsi hədəflərini yenilə");
+
+    const detail =
+      card.type === "TOGGLE_SLOT_TICK"
+        ? `${card.date_baku} • ${card.account_handle}`
+        : card.type === "TOGGLE_AUTO_RENDER"
+          ? `auto_render_enabled = ${card.enabled ? "AÇIQ" : "BAĞLI"}`
+          : card.type === "TRIGGER_MISSING_RENDERS"
+            ? "Yalnız hazır videosu olmayan hesab üçün 1 video"
+            : [
+                card.weekly_video_target !== undefined
+                  ? `Həftəlik: ${card.weekly_video_target}`
+                  : null,
+                card.monthly_view_target !== undefined
+                  ? `30G Baxış: ${card.monthly_view_target}`
+                  : null,
+                card.monthly_lead_target !== undefined
+                  ? `30G Müştəri: ${card.monthly_lead_target}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" • ") || "Konfiqurasiya yeniləməsi";
+
+    return (
+      <div className="mt-2.5 rounded-xl border border-gold-500/35 bg-gradient-to-br from-gold-500/10 via-obsidian-950 to-obsidian-900 p-3 shadow-md">
+        <div className="flex items-center justify-between gap-2 border-b border-gold-500/20 pb-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-gold-300">
+            <SlidersHorizontal className="h-4 w-4 text-gold-400" />
+            <span>{title}</span>
+          </div>
+        </div>
+        <p className="my-2 text-xs text-slate-300 font-mono">{detail}</p>
+        {errorMessage && (
+          <div className="mb-2 flex items-center gap-1.5 text-[11px] text-rose-400">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+        <div className="flex items-center justify-end">
+          {status === "EXECUTED" ? (
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <span>İcra Edildi</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={status === "EXECUTING"}
+              onClick={handleExecuteRoadmapAction}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 shadow-sm transition hover:bg-gold-400 disabled:opacity-50"
+            >
+              {status === "EXECUTING" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>İcra olunur...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Təsdiqlə və İcra Et</span>
                 </>
               )}
             </button>

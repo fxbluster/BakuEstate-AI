@@ -326,6 +326,12 @@ describe("Agent Hub Routing & Context Management", () => {
             handledTypes.push(card.type);
             expect(card.targetEntityId).toBe("5616503");
             break;
+          case "TOGGLE_SLOT_TICK":
+          case "TOGGLE_AUTO_RENDER":
+          case "TRIGGER_MISSING_RENDERS":
+          case "UPDATE_GROWTH_CONFIG":
+            handledTypes.push(card.type);
+            break;
           default: {
             const exhaustiveCheck: never = card;
             throw new Error(`Unhandled action card variant: ${exhaustiveCheck}`);
