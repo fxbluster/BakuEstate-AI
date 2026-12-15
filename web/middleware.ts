@@ -2,9 +2,10 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv, isSupabaseConfigured } from "@/lib/supabase/env";
 
-const PUBLIC_EXACT_PATHS = new Set(["/login", "/favicon.ico"]);
+const PUBLIC_EXACT_PATHS = new Set(["/login", "/favicon.ico", "/privacy"]);
 const PUBLIC_PREFIX_PATHS = [
   "/login/",
+  "/privacy/",
   "/_next/",
   "/api/social/webhooks/",
   "/api/social/oauth/",
