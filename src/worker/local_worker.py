@@ -543,6 +543,8 @@ class BakuLocalWorker:
         """Triggers IG/TikTok account & metrics sync every 3 hours from the cloud worker."""
         if str(self.worker_id or "").startswith("res-"):
             return
+        if os.getenv("RAILWAY_REPLICA_ID", "0") not in ("0", ""):
+            return
         cron_secret = os.getenv("CRON_SECRET", "").strip()
         if not cron_secret:
             return
@@ -570,8 +572,6 @@ class BakuLocalWorker:
         """
         if not self.enable_periodic_scheduler or not self.repo.is_configured():
             return []
-
-        self._maybe_sync_social_accounts()
 
         baku_now = _baku_now(now)
         utc_now = baku_now.astimezone(timezone.utc)
@@ -2824,6 +2824,7 @@ class BakuLocalWorker:
             )
             return None
 
+        self._maybe_sync_social_accounts()
         self.maybe_enqueue_scheduled_jobs()
 
         job = self.repo.claim_next_pipeline_job(
