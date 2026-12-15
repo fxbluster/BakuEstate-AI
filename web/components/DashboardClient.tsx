@@ -451,20 +451,20 @@ export function DashboardClient({
         lastLivenessAt ?? "",
         publishedRemovedAlerts.length,
         publishedPriceDrops.length,
-        kpi.activeListings,
+        publishedListingIds.length,
       ].join("|"),
     [
       livenessMeta.checkedToday,
       lastLivenessAt,
       publishedRemovedAlerts.length,
       publishedPriceDrops.length,
-      kpi.activeListings,
+      publishedListingIds.length,
     ]
   );
 
   const fetchLivenessAi = useCallback(
     async (force = false) => {
-      const cacheKey = "bakuestate_ai_liveness_v1";
+      const cacheKey = "bakuestate_ai_liveness_v2";
       if (!force && typeof window !== "undefined") {
         try {
           const raw = window.sessionStorage.getItem(cacheKey);
@@ -496,6 +496,7 @@ export function DashboardClient({
             scope: "liveness",
             livenessCheckedToday: livenessMeta.checkedToday,
             lastLivenessAtBaku: livenessMeta.timeBaku,
+            publishedListingsCount: publishedListingIds.length,
             kpi: { activeListings: kpi.activeListings },
             removedAlerts: publishedRemovedAlerts.map((e) => ({
               bina_id: e.listings?.bina_id ?? null,
@@ -565,7 +566,7 @@ export function DashboardClient({
       livenessFingerprint,
       livenessMeta.checkedToday,
       livenessMeta.timeBaku,
-      kpi.activeListings,
+      publishedListingIds.length,
       publishedRemovedAlerts,
       publishedPriceDrops,
     ]

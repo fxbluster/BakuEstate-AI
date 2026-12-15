@@ -22,6 +22,7 @@ export interface DailyBriefRequestBody {
   workerOnline?: boolean;
   livenessCheckedToday?: boolean;
   lastLivenessAtBaku?: string | null;
+  publishedListingsCount?: number;
   renderReport?: {
     readyCount: number;
     totalAccounts: number;
@@ -262,7 +263,7 @@ CARİ YOXLAMA FAKTLARI:
 - Bakı vaxtı: ${bakuTimeStr}
 - Bu gün yoxlanılıbmı: ${body.livenessCheckedToday ? "Bəli" : "Xeyr"}
 - Son yoxlama vaxtı: ${body.lastLivenessAtBaku || "Məlum deyil"}
-- Paylaşılmış aktiv elan sayı: ${body.kpi?.activeListings ?? 0}
+- Paylaşılmış unikal elan sayı: ${body.publishedListingsCount ?? body.kpi?.activeListings ?? 0}
 - Satılmış / silinmiş paylaşılan elanlar: ${JSON.stringify(body.removedAlerts ?? [])}
 - Qiyməti düşmüş paylaşılan elanlar: ${JSON.stringify(body.priceDropAlerts ?? [])}
 
