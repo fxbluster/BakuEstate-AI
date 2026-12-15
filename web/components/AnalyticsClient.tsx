@@ -1018,6 +1018,7 @@ export function AnalyticsClient({
       prevWeekCount,
       prevWeekViews,
       recentComments.length,
+      JSON.stringify(roadmap?.social_sync_health ?? null),
     ].join("|");
 
     return {

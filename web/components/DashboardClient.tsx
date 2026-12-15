@@ -791,6 +791,7 @@ export function DashboardClient({
       workerOnline,
       livenessMeta.checkedToday,
       livenessMeta.timeBaku ?? "",
+      JSON.stringify(initialRoadmap?.social_sync_health ?? null),
     ].join("|");
   }, [
     todaySlots,
@@ -802,6 +803,7 @@ export function DashboardClient({
     workerOnline,
     livenessMeta.checkedToday,
     livenessMeta.timeBaku,
+    initialRoadmap?.social_sync_health,
   ]);
 
   const dailyBriefPayload = useMemo(
