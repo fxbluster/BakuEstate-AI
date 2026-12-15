@@ -823,7 +823,7 @@ export function AnalyticsClient({
   }, [leaderboard, platformFilter, metricOverrides]);
 
   const abHookMetrics = useMemo(() => {
-    if (summary?.by_hook_type) {
+    if (summary?.by_hook_type && selectedNiche === "ALL" && platformFilter === "ALL") {
       const pf = summary.by_hook_type.PRICE_FIRST;
       const lf = summary.by_hook_type.LOCATION_FIRST;
       return {
@@ -878,10 +878,10 @@ export function AnalyticsClient({
       priceFirst: calcMetrics(priceFirstPubs),
       locationFirst: calcMetrics(locationFirstPubs),
     };
-  }, [summary, rankedPublications]);
+  }, [summary, rankedPublications, selectedNiche, platformFilter]);
 
   const abDurationMetrics = useMemo(() => {
-    if (summary?.by_duration_bucket) {
+    if (summary?.by_duration_bucket && selectedNiche === "ALL" && platformFilter === "ALL") {
       const sh = summary.by_duration_bucket.SHORT_25_30;
       const lg = summary.by_duration_bucket.LONG_40_50;
       return {
@@ -936,7 +936,7 @@ export function AnalyticsClient({
       short: calcMetrics(shortPubs),
       long: calcMetrics(longPubs),
     };
-  }, [summary, rankedPublications]);
+  }, [summary, rankedPublications, selectedNiche, platformFilter]);
 
   const filteredComments = useMemo(() => {
     return nicheComments.filter((c) => {

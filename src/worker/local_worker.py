@@ -559,7 +559,7 @@ class BakuLocalWorker:
         for endpoint in ("/api/analytics/sync-instagram", "/api/analytics/sync-tiktok"):
             try:
                 resp = requests.post(f"{base_url}{endpoint}", headers=headers, timeout=30)
-                logger.info("Periodic social sync %s -> HTTP %s", endpoint, resp.status_code)
+                logger.info("Periodic social sync %s -> HTTP %s: %s", endpoint, resp.status_code, resp.text[:300])
             except Exception as exc:
                 logger.warning("Periodic social sync %s failed: %s", endpoint, exc)
 
