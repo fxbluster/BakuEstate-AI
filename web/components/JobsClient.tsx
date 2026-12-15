@@ -834,7 +834,7 @@ export function JobsClient({
               })}
             </div>
           )}
-          {paginationFooter}
+          {statusFilter === "ALL" && paginationFooter}
         </div>
       )}
     </div>

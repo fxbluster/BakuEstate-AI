@@ -325,16 +325,23 @@ export function GrowthRoadmapPanel({
                             <span className="text-xs font-semibold text-slate-200">
                               {slot.window_label || `${slot.time_baku} Bakı`}
                             </span>
-                            {isCurrent && (
+                            {slot.platforms_remaining.length === 0 ? (
+                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                Paylaşıldı ✓
+                              </span>
+                            ) : slot.platforms_completed.length > 0 ? (
+                              <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                                1/2 Paylaşılıb
+                              </span>
+                            ) : isCurrent ? (
                               <span className="rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300">
                                 Növbəti
                               </span>
-                            )}
-                            {slot.is_past_window && !isCurrent && (
+                            ) : slot.is_past_window ? (
                               <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">
                                 Pəncərə keçib
                               </span>
-                            )}
+                            ) : null}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-300">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AiBriefCards } from "@/components/AiBriefCards";
 import { usePathname, useRouter } from "next/navigation";
@@ -259,6 +259,9 @@ export function AnalyticsClient({
     memberRole === "ADMIN" || memberRole === "SMM" || memberRole === "BROKER";
 
   const [selectedNiche, setSelectedNiche] = useState<NicheFilter>(initialNiche);
+  useEffect(() => {
+    setSelectedNiche(initialNiche);
+  }, [initialNiche]);
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("ALL");
   const [windowDays, setWindowDays] = useState<number>(initialDays);
   const [commentFilter, setCommentFilter] = useState<
@@ -489,24 +492,27 @@ export function AnalyticsClient({
   }, [filteredPublications, commentsByPub, perNicheMedians, pubNicheMap]);
 
   const activeSummaryBucket =
-    selectedNiche !== "ALL" && summary?.by_niche?.[selectedNiche]
+    platformFilter === "ALL" &&
+    selectedNiche !== "ALL" &&
+    summary?.by_niche?.[selectedNiche]
       ? summary.by_niche[selectedNiche]
       : null;
+  const useSummaryForPlatform = Boolean(summary) && platformFilter === "ALL";
 
   const erMetricCards = useMemo(() => {
     const totalViews = activeSummaryBucket
       ? activeSummaryBucket.views_count
-      : summary
+      : useSummaryForPlatform && summary
         ? summary.totals.views_count
         : rankedPublications.reduce((acc, p) => acc + (p.views_count || 0), 0);
     const totalLikes = activeSummaryBucket
       ? activeSummaryBucket.likes_count
-      : summary
+      : useSummaryForPlatform && summary
         ? summary.totals.likes_count
         : rankedPublications.reduce((acc, p) => acc + (p.likes_count || 0), 0);
     const totalComments = activeSummaryBucket
       ? activeSummaryBucket.comments_count
-      : summary
+      : useSummaryForPlatform && summary
         ? summary.totals.comments_count
         : rankedPublications.reduce(
             (acc, p) => acc + (p.comments_count || 0),
@@ -514,27 +520,27 @@ export function AnalyticsClient({
           );
     const totalShares = activeSummaryBucket
       ? activeSummaryBucket.shares_count
-      : summary
+      : useSummaryForPlatform && summary
         ? summary.totals.shares_count
         : rankedPublications.reduce((acc, p) => acc + (p.shares_count || 0), 0);
     const totalInteractions = activeSummaryBucket
       ? activeSummaryBucket.interactions_count
-      : summary
+      : useSummaryForPlatform && summary
         ? summary.totals.interactions_count
         : totalLikes + totalComments + totalShares;
     const activePubsCount = activeSummaryBucket
       ? activeSummaryBucket.publications_count
-      : summary
+      : useSummaryForPlatform && summary
         ? summary.totals.publications_count
         : rankedPublications.length;
 
     let erPercent = activeSummaryBucket
       ? activeSummaryBucket.engagement_rate_pct
-      : summary
+      : useSummaryForPlatform && summary
         ? summary.totals.engagement_rate_pct
         : 0;
 
-    if (!summary && totalViews > 0) {
+    if ((!useSummaryForPlatform || !summary) && totalViews > 0) {
       erPercent = Number(
         ((totalInteractions / Math.max(1, totalViews)) * 100).toFixed(2)
       );
@@ -592,7 +598,7 @@ export function AnalyticsClient({
       health,
       activePubsCount,
     };
-  }, [activeSummaryBucket, summary, rankedPublications]);
+  }, [activeSummaryBucket, useSummaryForPlatform, summary, rankedPublications]);
 
   const funnelBreakdown = useMemo(() => {
     const views = erMetricCards.totalViews;
@@ -650,13 +656,13 @@ export function AnalyticsClient({
           );
 
     const viewToEngRate =
-      !activeSummaryBucket && summary
+      !activeSummaryBucket && useSummaryForPlatform && summary
         ? summary.funnel.view_to_engagement_pct
         : views > 0
           ? Number(((interactions / views) * 100).toFixed(1))
           : 0;
     const engToLeadRate =
-      !activeSummaryBucket && summary
+      !activeSummaryBucket && useSummaryForPlatform && summary
         ? summary.funnel.engagement_to_lead_pct
         : interactions > 0
           ? Number(((leadsCount / interactions) * 100).toFixed(1))
@@ -1711,7 +1717,7 @@ export function AnalyticsClient({
           <span className="text-xs text-slate-400">
             {platformFilter === "ALL"
               ? `Cəmi ${groupedLeaderboard.length} video`
-              : `Cəmi ${totalCount} paylaşım`}
+              : `Cəmi ${groupedLeaderboard.length} paylaşım`}
           </span>
         </div>
 
