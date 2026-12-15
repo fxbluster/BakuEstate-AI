@@ -543,8 +543,6 @@ class BakuLocalWorker:
         """Triggers IG/TikTok account & metrics sync every 3 hours from the cloud worker."""
         if str(self.worker_id or "").startswith("res-"):
             return
-        if os.getenv("RAILWAY_REPLICA_ID", "0") not in ("0", ""):
-            return
         cron_secret = os.getenv("CRON_SECRET", "").strip()
         if not cron_secret:
             return
