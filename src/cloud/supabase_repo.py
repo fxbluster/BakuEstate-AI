@@ -1027,7 +1027,7 @@ class SupabaseRepo:
         listing_id: str,
         keep_version_num: int,
     ) -> bool:
-        """Marks all prior COMPLETED render_versions (< keep_version_num) as SUPERSEDED."""
+        """Marks all prior COMPLETED/RUNNING/QUEUED render_versions (< keep_version_num) as SUPERSEDED."""
         if not self.enabled or not listing_id:
             return False
         try:
@@ -1037,7 +1037,7 @@ class SupabaseRepo:
                 params={
                     "listing_id": f"eq.{listing_id}",
                     "version_num": f"lt.{int(keep_version_num)}",
-                    "status": "eq.COMPLETED",
+                    "status": "in.(COMPLETED,RUNNING,QUEUED)",
                 },
                 json={"status": "SUPERSEDED"},
                 timeout=self.timeout,

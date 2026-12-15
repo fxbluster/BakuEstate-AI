@@ -539,7 +539,9 @@ export function getUnifiedListingStatus(
 
   if (
     listing.pipeline_status === "RENDERING" ||
-    renders.some((r) => r.status === "RUNNING")
+    (renders.some((r) => r.status === "RUNNING") &&
+      listing.pipeline_status !== "DRAFT_READY" &&
+      listing.pipeline_status !== "DISPATCHED")
   ) {
     return { label: "Montaj Olunur", tone: "violet" };
   }
