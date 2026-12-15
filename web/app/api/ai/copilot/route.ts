@@ -1060,7 +1060,10 @@ Hər kart üçün:
               ? `Onlayn (${onlineWorker.worker_id})`
               : "Oflayn";
 
-            const telosLine = `[BAKUESTATE CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Worker=${workerSummary}, Aktiv Elan=${totalActive}, Video Hazır=${totalWithVideo}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
+            const nowBakuClock = new Date(Date.now() + 4 * 60 * 60 * 1000);
+            const bakuClockStr = `${String(nowBakuClock.getUTCHours()).padStart(2, "0")}:${String(nowBakuClock.getUTCMinutes()).padStart(2, "0")}`;
+            const bakuDateClockStr = `${nowBakuClock.getUTCFullYear()}-${String(nowBakuClock.getUTCMonth() + 1).padStart(2, "0")}-${String(nowBakuClock.getUTCDate()).padStart(2, "0")}`;
+            const telosLine = `[BAKUESTATE CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Cari Bakı Vaxtı=${bakuDateClockStr} ${bakuClockStr}, Worker=${workerSummary}, Aktiv Elan=${totalActive}, Video Hazır=${totalWithVideo}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
 
             if (activeListings.length > 0) {
               const listLines = activeListings
