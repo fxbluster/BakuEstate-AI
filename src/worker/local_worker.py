@@ -553,6 +553,7 @@ class BakuLocalWorker:
         ):
             return
         self._last_social_sync_mono = now_mono
+        import requests
         base_url = os.getenv("WEB_APP_URL", "https://bakuestate-ai.vercel.app").rstrip("/")
         headers = {"Authorization": f"Bearer {cron_secret}"}
         for endpoint in ("/api/analytics/sync-instagram", "/api/analytics/sync-tiktok"):
