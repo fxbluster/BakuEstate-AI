@@ -1294,6 +1294,8 @@ class BakuEstatePipeline:
 
             # 4. Versioned Cloud Storage Upload (Private R2 / Legacy Supabase dual-path)
             supabase_res: Optional[Dict[str, Any]] = None
+            cover_object_path: Optional[str] = None
+            cover_cdn_url: Optional[str] = None
 
             if self.use_cloud_backend:
                 logger.info(
@@ -1549,6 +1551,8 @@ class BakuEstatePipeline:
                 "storage_object_path": storage_object_path,
                 "storage_provider": upload_storage_provider,
                 "video_cdn_url": video_cdn_url,
+                "cover_object_path": cover_object_path,
+                "cover_cdn_url": cover_cdn_url,
                 "supabase": supabase_res,
                 "notion": notion_res,
                 "tts_engine_used": engine_used,

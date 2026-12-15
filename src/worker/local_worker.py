@@ -1109,6 +1109,10 @@ class BakuLocalWorker:
             ab_metadata["fallback_engine"] = res.get("fallback_engine")
         if res.get("visual_profile"):
             ab_metadata["visual_profile"] = res.get("visual_profile")
+        if res.get("cover_object_path"):
+            ab_metadata["cover_object_path"] = res.get("cover_object_path")
+        if res.get("cover_cdn_url"):
+            ab_metadata["cover_cdn_url"] = res.get("cover_cdn_url")
 
         if render_version_id and self.repo.is_configured():
             try:

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import {
   X,
   RotateCcw,
@@ -45,6 +46,9 @@ const PERSONA_TABS: {
 
 export function AgentHubDrawer() {
   const { isOpen, closeCopilot, activePersona, setActivePersona } = useCopilot();
+  const pathname = usePathname();
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const prevPathnameRef = useRef(pathname);
   const [resetConfirm, setResetConfirm] = useState(false);
   const [threadKeys, setThreadKeys] = useState<Record<string, number>>({
     mudir: 0,
@@ -65,6 +69,30 @@ export function AgentHubDrawer() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, closeCopilot]);
+
+  // Close when clicking outside the drawer (e.g. left sidebar or content)
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (drawerRef.current && drawerRef.current.contains(target)) return;
+      if (target.closest('[aria-label="AI Qərargahını Aç"]')) return;
+      closeCopilot();
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    return () => document.removeEventListener("mousedown", handleMouseDown);
+  }, [isOpen, closeCopilot]);
+
+  // Close on route navigation
+  useEffect(() => {
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      if (isOpen) {
+        closeCopilot();
+      }
+    }
+  }, [pathname, isOpen, closeCopilot]);
 
   // Reset thread handler
   const handleResetThread = async () => {
@@ -103,6 +131,7 @@ export function AgentHubDrawer() {
     >
       {/* Slide-over Drawer Container on Right */}
       <div
+        ref={drawerRef}
         className={`pointer-events-auto w-full sm:w-[540px] lg:w-[620px] h-full flex flex-col bg-obsidian-950 border-l border-slate-800/90 shadow-2xl transition-transform duration-300 ease-in-out ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
