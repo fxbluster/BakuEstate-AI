@@ -1185,27 +1185,27 @@ export function ListingDetailClient({
                   {(() => {
                     const coverSrc = resolveClientCoverSrc(selectedRender);
                     return (
-                      <div className="rounded-xl border border-gold-500/30 bg-obsidian-950/80 p-3 flex items-center justify-between gap-3">
+                      <div className="rounded-xl border border-gold-500/30 bg-obsidian-950/80 p-3.5 space-y-3">
                         <div className="flex items-center gap-3 min-w-0">
                           {coverSrc && (
                             <img
                               src={coverSrc}
                               alt="Instagram Qapaq"
-                              className="h-20 w-12 shrink-0 rounded-lg object-cover border border-slate-700"
+                              className="h-16 w-10 shrink-0 rounded-lg object-cover border border-slate-700"
                             />
                           )}
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-gold-300">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-gold-300 leading-snug">
                               {coverSrc ? "Instagram Qapaq (Cover)" : "Paylaşım Mətni (Caption)"}
                             </p>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="mt-0.5 text-[11px] text-slate-400 leading-snug">
                               {coverSrc
                                 ? "1080×1920 • Reels qridi üçün hazır"
                                 : "Bu versiya üçün ayrıca qapaq şəkli yoxdur"}
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             onClick={async () => {
@@ -1224,7 +1224,7 @@ export function ListingDetailClient({
                                 });
                               }
                             }}
-                            className="rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+                            className="flex-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition whitespace-nowrap cursor-pointer"
                           >
                             Mətni Kopyala
                           </button>
@@ -1232,7 +1232,7 @@ export function ListingDetailClient({
                             <a
                               href={`${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`}
                               download={`cover_${listing.bina_id ?? listing.id}_v${selectedRender.version_num}.png`}
-                              className="rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200 hover:bg-gold-500/25 transition"
+                              className="flex-1 text-center rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-2 text-xs font-semibold text-gold-200 hover:bg-gold-500/25 transition whitespace-nowrap"
                             >
                               Yüklə (.png)
                             </a>
