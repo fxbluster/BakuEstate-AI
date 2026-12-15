@@ -314,7 +314,7 @@ HƏFTƏLİK VƏZİYYƏT:
 
 QƏTİ QAYDALAR:
 1. Şablon cümlələr və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI", "ER") İŞLƏTMƏ. Sadə, insan dili ilə yaz.
-2. Hazırkı Bakı saatına bax (${bakuTimeStr}). Vaxtı keçmiş paylaşımı "növbəti" kimi yazma.
+2. Hazırkı Bakı saatına bax (${bakuTimeStr}). Operativ gün Bakı vaxtı ilə saat 05:00-da yenilənir (00:00–04:59 arası hələ əvvəlki günün davamı sayılır). Vaxtı keçmiş paylaşımı "növbəti" kimi yazma.
 3. İKİ SAAT QANUNU: Hesablar arasında minimum 2 saat fasilə qanunumuz var. Əgər "Son paylaşım" 2 saatdan az əvvəl edilibsə və +2 saat artıq 22:00-dan sonraya düşürsə, qalan hesabı BU GÜN PAYLAŞMAQ OLMAZ — sabaha qalır.
 4. ÇOX VACİB (BU GÜN vs ÜMUMİ):
    - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları (todayVideos) analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA! Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.

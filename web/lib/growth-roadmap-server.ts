@@ -3,7 +3,7 @@ import {
   addDaysToBakuDate,
   buildGrowthRoadmapPayload,
   buildHourlyPerfFromPublications,
-  getBakuDateParts,
+  getOperationalBakuDateParts,
   normalizeActiveNiche,
   type HourlyPerfRow,
   type RoadmapPublicationInput,
@@ -21,7 +21,7 @@ export async function loadAgencyGrowthRoadmap(
   agencyId: string,
   now: Date = new Date()
 ): Promise<GrowthRoadmapPayload> {
-  const bakuNow = getBakuDateParts(now);
+  const bakuNow = getOperationalBakuDateParts(now);
   const cutoff30dIso = `${addDaysToBakuDate(bakuNow.date_baku, -30)}T00:00:00+04:00`;
 
   const [settingsRes, initialPubsRes, draftsRes, leadsRes, rpcRes] = await Promise.all([
@@ -157,7 +157,7 @@ export async function loadAgencyGrowthRoadmap(
   const tiktokAccountInsights = nicheRules.tiktok_account_insights as
     | Record<string, TikTokAccountInsightsSummary>
     | undefined;
-  const bakuToday = getBakuDateParts(now).date_baku;
+  const bakuToday = getOperationalBakuDateParts(now).date_baku;
   const rawDailyTicks = (
     nicheRules.daily_ticks as Record<string, unknown> | undefined
   )?.[bakuToday];

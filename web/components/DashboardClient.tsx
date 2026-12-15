@@ -148,10 +148,11 @@ export function DashboardClient({
   const [justCompletedRender, setJustCompletedRender] = useState<boolean>(false);
 
   const livenessMeta = useMemo(() => {
-    const bakuNow = new Date(Date.now() + 4 * 60 * 60 * 1000);
-    const bakuToday = `${bakuNow.getUTCFullYear()}-${String(
-      bakuNow.getUTCMonth() + 1
-    ).padStart(2, "0")}-${String(bakuNow.getUTCDate()).padStart(2, "0")}`;
+    // Operational day rolls over at 05:00 Baku time (+4h - 5h = -1h from UTC)
+    const opBakuNow = new Date(Date.now() - 1 * 60 * 60 * 1000);
+    const bakuToday = `${opBakuNow.getUTCFullYear()}-${String(
+      opBakuNow.getUTCMonth() + 1
+    ).padStart(2, "0")}-${String(opBakuNow.getUTCDate()).padStart(2, "0")}`;
     if (!lastLivenessAt) {
       return { checkedToday: false, timeBaku: null as string | null };
     }
@@ -159,10 +160,11 @@ export function DashboardClient({
     if (Number.isNaN(d.getTime())) {
       return { checkedToday: false, timeBaku: null as string | null };
     }
+    const opBakuD = new Date(d.getTime() - 1 * 60 * 60 * 1000);
+    const dateStr = `${opBakuD.getUTCFullYear()}-${String(
+      opBakuD.getUTCMonth() + 1
+    ).padStart(2, "0")}-${String(opBakuD.getUTCDate()).padStart(2, "0")}`;
     const bakuD = new Date(d.getTime() + 4 * 60 * 60 * 1000);
-    const dateStr = `${bakuD.getUTCFullYear()}-${String(
-      bakuD.getUTCMonth() + 1
-    ).padStart(2, "0")}-${String(bakuD.getUTCDate()).padStart(2, "0")}`;
     const timeStr = `${String(bakuD.getUTCHours()).padStart(2, "0")}:${String(
       bakuD.getUTCMinutes()
     ).padStart(2, "0")}`;
@@ -773,8 +775,8 @@ export function DashboardClient({
   }
 
   const snapshotFingerprint = useMemo(() => {
-    const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
-    const bakuDate = `${nowBaku.getUTCFullYear()}-${nowBaku.getUTCMonth()}-${nowBaku.getUTCDate()}`;
+    const opBaku = new Date(Date.now() - 1 * 60 * 60 * 1000);
+    const bakuDate = `${opBaku.getUTCFullYear()}-${opBaku.getUTCMonth()}-${opBaku.getUTCDate()}`;
     const slotsKey = todaySlots
       .map(
         (s) =>

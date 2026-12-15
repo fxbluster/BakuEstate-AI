@@ -245,6 +245,18 @@ export function getBakuDateParts(date: Date = new Date()): BakuDateParts {
   };
 }
 
+export function getOperationalBakuDateParts(date: Date = new Date()): BakuDateParts {
+  // Operational day rolls over at 05:00 Baku time (00:00–04:59 belongs to the previous day)
+  const raw = getBakuDateParts(date);
+  if (raw.hour_baku >= 5) return raw;
+  const shifted = getBakuDateParts(new Date(date.getTime() - 5 * 60 * 60 * 1000));
+  return {
+    ...shifted,
+    hour_baku: raw.hour_baku + 24,
+    iso_baku: raw.iso_baku,
+  };
+}
+
 export function addDaysToBakuDate(dateBaku: string, days: number): string {
   const d = new Date(`${dateBaku}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -920,7 +932,7 @@ export function buildGrowthRoadmapPayload(params: {
   dailyTicks?: ActiveChannelNiche[];
 }): GrowthRoadmapPayload {
   const now = params.now ?? new Date();
-  const bakuNow = getBakuDateParts(now);
+  const bakuNow = getOperationalBakuDateParts(now);
 
   const publishedRows = params.publications.filter(
     (p) => p.status === "PUBLISHED" && Boolean(p.published_at)
