@@ -716,9 +716,9 @@ export function AnalyticsClient({
   ]);
 
   const leaderboard = useMemo(() => {
-    return [...rankedPublications].sort(
-      (a, b) => (b.views_count || 0) - (a.views_count || 0)
-    );
+    return rankedPublications
+      .filter((p) => p.status === "PUBLISHED")
+      .sort((a, b) => (b.views_count || 0) - (a.views_count || 0));
   }, [rankedPublications]);
 
   const groupedLeaderboard = useMemo(() => {
@@ -952,31 +952,49 @@ export function AnalyticsClient({
 
   const weeklyAiData = useMemo(() => {
     const nowMs = Date.now();
-    const day7Ms = nowMs - 7 * 24 * 60 * 60 * 1000;
-    const day14Ms = nowMs - 14 * 24 * 60 * 60 * 1000;
-    let thisWeekCount = 0;
+    const BAKU_OFFSET_MS = 4 * 60 * 60 * 1000;
+    const bakuNow = new Date(nowMs + BAKU_OFFSET_MS);
+    const daysSinceMonday = (bakuNow.getUTCDay() + 6) % 7;
+    const thisWeekStartMs =
+      Date.UTC(
+        bakuNow.getUTCFullYear(),
+        bakuNow.getUTCMonth(),
+        bakuNow.getUTCDate() - daysSinceMonday
+      ) - BAKU_OFFSET_MS;
+    const prevWeekStartMs = thisWeekStartMs - 7 * 24 * 60 * 60 * 1000;
+
+    const thisWeekListingIds = new Set<string>();
+    const prevWeekListingIds = new Set<string>();
+    let thisWeekPlatformPosts = 0;
     let thisWeekViews = 0;
     let thisWeekLikes = 0;
     let thisWeekComments = 0;
     let thisWeekShares = 0;
-    let prevWeekCount = 0;
+    let prevWeekPlatformPosts = 0;
     let prevWeekViews = 0;
     let prevWeekLikes = 0;
 
     for (const p of publications) {
+      if (p.status !== "PUBLISHED") continue;
       const ts = p.published_at ? new Date(p.published_at).getTime() : 0;
-      if (ts >= day7Ms) {
-        thisWeekCount += 1;
+      const lid = p.listing_id || p.id;
+      if (ts >= thisWeekStartMs) {
+        thisWeekListingIds.add(lid);
+        thisWeekPlatformPosts += 1;
         thisWeekViews += p.views_count || 0;
         thisWeekLikes += p.likes_count || 0;
         thisWeekComments += p.comments_count || 0;
         thisWeekShares += p.shares_count || 0;
-      } else if (ts >= day14Ms) {
-        prevWeekCount += 1;
+      } else if (ts >= prevWeekStartMs) {
+        prevWeekListingIds.add(lid);
+        prevWeekPlatformPosts += 1;
         prevWeekViews += p.views_count || 0;
         prevWeekLikes += p.likes_count || 0;
       }
     }
+
+    const thisWeekCount = thisWeekListingIds.size;
+    const prevWeekCount = prevWeekListingIds.size;
 
     const recentComments = comments.slice(0, 8).map((c) => ({
       author: c.author_handle ?? null,
@@ -990,6 +1008,8 @@ export function AnalyticsClient({
       thisWeekCount,
       thisWeekViews,
       thisWeekLikes,
+      prevWeekCount,
+      prevWeekViews,
       recentComments.length,
     ].join("|");
 
@@ -1016,11 +1036,13 @@ export function AnalyticsClient({
           : undefined,
         weeklySummary: {
           thisWeekCount,
+          thisWeekPlatformPosts,
           thisWeekViews,
           thisWeekLikes,
           thisWeekComments,
           thisWeekShares,
           prevWeekCount,
+          prevWeekPlatformPosts,
           prevWeekViews,
           prevWeekLikes,
           recentComments,

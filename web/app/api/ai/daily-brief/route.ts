@@ -281,7 +281,8 @@ CAVAB FORMATI (yalnız JSON):
 QƏTİ QAYDALAR:
 1. Şablon cümlələr və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI", "ER") İŞLƏTMƏ. Sadə, insan dili ilə yaz.
 2. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm, olmayan şərh və ya olmayan video yazma!
-3. Bu həftənin nəticələrini əvvəlki dövrlə müqayisə et, şərhlərdə izləyicilərin nəyə reaksiya verdiyini/nə soruşduğunu (varsa) qeyd et və konkret nəyi yaxşılaşdırmaq olar onu de.
+3. Bu həftənin nəticələrini əvvəlki həftə (prevWeekCount, prevWeekViews, prevWeekLikes) ilə müqayisə et, şərhlərdə izləyicilərin nəyə reaksiya verdiyini/nə soruşduğunu (varsa) qeyd et və konkret nəyi yaxşılaşdırmaq olar onu de.
+4. VACİB: 1 elanın həm TikTok, həm Instagram-da paylaşılması **1 unikal video** sayılır (2 ayrı video deyil!). thisWeekCount və videosThisWeek unikal video sayıdır, thisWeekPlatformPosts isə platforma paylaşım sayıdır — bunları qarışdırma!
 
 HƏFTƏLİK VƏZİYYƏT:
 - Bakı vaxtı: ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})

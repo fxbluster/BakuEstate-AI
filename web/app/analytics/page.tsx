@@ -93,6 +93,7 @@ export default async function AnalyticsPage({
   let pubsQuery = supabase
     .from("publications")
     .select("*", { count: "exact" })
+    .eq("status", "PUBLISHED")
     .order("views_count", { ascending: false })
     .order("published_at", { ascending: false });
 
