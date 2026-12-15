@@ -728,6 +728,22 @@ export interface GrowthRoadmapPayload {
   }>;
   ig_account_insights?: Record<string, IgAccountInsightsSummary>;
   tiktok_account_insights?: Record<string, TikTokAccountInsightsSummary>;
+  social_sync_health?: {
+    instagram?: {
+      ok: boolean;
+      errors: string[];
+      last_attempt_at: string;
+      last_success_at?: string | null;
+      updated_count: number;
+    };
+    tiktok?: {
+      ok: boolean;
+      errors: string[];
+      last_attempt_at: string;
+      last_success_at?: string | null;
+      updated_count: number;
+    };
+  };
   daily_ticks?: ActiveChannelNiche[];
   is_info_day_today?: boolean;
   is_weekly_review_day?: boolean;

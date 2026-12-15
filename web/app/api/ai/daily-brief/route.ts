@@ -88,6 +88,7 @@ export interface DailyBriefRequestBody {
       string,
       { follower_count?: number; likes_count?: number; video_count?: number }
     >;
+    socialSyncHealth?: unknown;
   };
   weeklySummary?: {
     thisWeekCount?: number;

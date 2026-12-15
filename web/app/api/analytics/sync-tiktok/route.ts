@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
+import { saveSocialSyncHealth } from "@/lib/social-sync-health";
 
 import type { TikTokAccountInsightsSummary } from "@/lib/types";
 
@@ -410,6 +411,11 @@ export async function POST(request: Request) {
       updatedCount += 1;
     }
   }
+
+  await saveSocialSyncHealth(supabase, agencyId, "tiktok", {
+    errors,
+    updatedCount,
+  });
 
   return NextResponse.json({
     ok: true,

@@ -20,6 +20,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AiBriefCards } from "@/components/AiBriefCards";
+import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { useOptionalCopilot } from "@/lib/copilot-context";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -842,6 +843,7 @@ export function DashboardClient({
         ? {
             igAccounts: initialRoadmap.ig_account_insights,
             tiktokAccounts: initialRoadmap.tiktok_account_insights,
+            socialSyncHealth: initialRoadmap.social_sync_health,
           }
         : undefined,
     }),
@@ -1221,6 +1223,8 @@ export function DashboardClient({
           </p>
         </div>
       </div>
+
+      <SocialSyncAlertBanner health={initialRoadmap?.social_sync_health} />
 
       {/* AI Gündəlik Baxış — 3 Geniş Kart (Bu gün: Tapşırıqlar, Videolar, Hesablar) */}
       <AiBriefCards

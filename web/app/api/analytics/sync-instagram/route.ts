@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
+import { saveSocialSyncHealth } from "@/lib/social-sync-health";
 
 import type { IgAccountInsightsSummary } from "@/lib/types";
 
@@ -358,12 +359,13 @@ export async function POST(request: Request) {
     }
   }
 
-  if (accountInsightsUpdated) {
-    await supabase
-      .from("agency_settings")
-      .update({ niche_rules_json: { ...rules, ig_account_insights: accountInsights } })
-      .eq("agency_id", agencyId);
-  }
+  await saveSocialSyncHealth(
+    supabase,
+    agencyId,
+    "instagram",
+    { errors, updatedCount },
+    accountInsightsUpdated ? { ig_account_insights: accountInsights } : undefined
+  );
 
   return NextResponse.json({
     ok: true,

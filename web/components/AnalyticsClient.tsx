@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AiBriefCards } from "@/components/AiBriefCards";
+import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -1038,6 +1039,7 @@ export function AnalyticsClient({
               totalSaves: roadmap.engagement_health?.total_saves,
               igAccounts: roadmap.ig_account_insights,
               tiktokAccounts: roadmap.tiktok_account_insights,
+              socialSyncHealth: roadmap.social_sync_health,
             }
           : undefined,
         weeklySummary: {
@@ -1217,6 +1219,7 @@ export function AnalyticsClient({
       {/* 1. Account Filter Tabs */}
       {activeView === "analytics" && (
         <>
+      <SocialSyncAlertBanner health={roadmap?.social_sync_health} />
       <AiBriefCards
         scope="weekly"
         sectionTitle="AI Həftəlik Analiz"

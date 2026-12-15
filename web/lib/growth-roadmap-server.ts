@@ -167,7 +167,7 @@ export async function loadAgencyGrowthRoadmap(
         .filter((v, i, arr) => arr.indexOf(v) === i)
     : [];
 
-  return buildGrowthRoadmapPayload({
+  const roadmap = buildGrowthRoadmapPayload({
     now,
     growthPlanRaw,
     publications,
@@ -184,4 +184,10 @@ export async function loadAgencyGrowthRoadmap(
         : undefined,
     dailyTicks,
   });
+
+  const socialSyncHealth = nicheRules.social_sync_health;
+  if (socialSyncHealth && typeof socialSyncHealth === "object") {
+    roadmap.social_sync_health = socialSyncHealth as typeof roadmap.social_sync_health;
+  }
+  return roadmap;
 }
