@@ -153,14 +153,7 @@ interface ListingsClientProps {
   channelProfiles?: Partial<Record<ChannelNiche, SocialChannelProfile>>;
 }
 
-export function escapePostgrestSearch(input: string): string {
-  return input
-    .trim()
-    .replace(/[(),*"]/g, "")
-    .replace(/\\/g, "\\\\")
-    .replace(/%/g, "\\%")
-    .replace(/_/g, "\\_");
-}
+export { escapePostgrestSearch } from "@/lib/format";
 
 function getWhatsAppUrl(
   phoneRaw: string | null | undefined,

@@ -759,7 +759,6 @@ export function SettingsClient({
                     </select>
 
                     <div className="flex items-center gap-1.5">
-                      <Percent className="h-3.5 w-3.5 text-gold-400" />
                       <input
                         aria-label={`Komissiya Payı — ${m.display_name}`}
                         type="number"

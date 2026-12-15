@@ -362,7 +362,7 @@ export function AnalyticsClient({
 
   const filteredPublications = useMemo(() => {
     return publications.filter((p) => {
-      if (!isServerPaginated && selectedNiche !== "ALL") {
+      if (selectedNiche !== "ALL") {
         const niche = p.channel_niche || pubNicheMap.get(p.id);
         if (niche !== selectedNiche) return false;
       }

@@ -805,3 +805,12 @@ export function buildShareCaption(
     `#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate${kupcaTag}`,
   ].join("\n");
 }
+
+export function escapePostgrestSearch(input: string): string {
+  return input
+    .trim()
+    .replace(/[(),*"]/g, "")
+    .replace(/\\/g, "\\\\")
+    .replace(/%/g, "\\%")
+    .replace(/_/g, "\\_");
+}

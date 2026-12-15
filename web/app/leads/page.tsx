@@ -6,7 +6,7 @@ import {
   type LeadsFilterState,
   type ListingPickerOption,
 } from "@/components/LeadsClient";
-import { escapePostgrestSearch } from "@/components/ListingsClient";
+import { escapePostgrestSearch } from "@/lib/format";
 import type {
   AgencyMember,
   BuyerLeadWithListings,

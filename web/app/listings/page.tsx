@@ -1,8 +1,8 @@
 import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { escapePostgrestSearch } from "@/lib/format";
 import {
   ListingsClient,
-  escapePostgrestSearch,
   type ListingWithLatestRender,
   type ListingsFilterState,
 } from "@/components/ListingsClient";
