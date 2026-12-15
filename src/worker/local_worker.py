@@ -1204,6 +1204,24 @@ class BakuLocalWorker:
         cancel_check_cb = self._build_cancel_check_cb(job)
 
         listing_id = str(listing.get("id") or "").strip()
+        if listing_id and self.repo.is_configured():
+            latest = self.repo.get_latest_render_version(listing_id)
+            if (
+                isinstance(latest, dict)
+                and str(latest.get("status") or "").upper() == "COMPLETED"
+                and str(latest.get("video_cdn_url") or "").strip()
+            ):
+                logger.info(
+                    "Skipping RENDER_INITIAL for %s: COMPLETED render v%s already exists.",
+                    listing.get("bina_id"),
+                    latest.get("version_num"),
+                )
+                return {
+                    "bina_id": listing.get("bina_id"),
+                    "status": "SKIPPED_ALREADY_RENDERED",
+                    "version_num": latest.get("version_num"),
+                }
+
         render_version = None
         if listing_id and self.repo.is_configured():
             next_ver = self.repo.get_next_render_version_num(listing_id)
