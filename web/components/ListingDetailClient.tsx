@@ -1184,21 +1184,24 @@ export function ListingDetailClient({
 
                   {(() => {
                     const coverSrc = resolveClientCoverSrc(selectedRender);
-                    if (!coverSrc) return null;
                     return (
                       <div className="rounded-xl border border-gold-500/30 bg-obsidian-950/80 p-3 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <img
-                            src={coverSrc}
-                            alt="Instagram Qapaq"
-                            className="h-20 w-12 shrink-0 rounded-lg object-cover border border-slate-700"
-                          />
+                          {coverSrc && (
+                            <img
+                              src={coverSrc}
+                              alt="Instagram Qapaq"
+                              className="h-20 w-12 shrink-0 rounded-lg object-cover border border-slate-700"
+                            />
+                          )}
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-gold-300">
-                              Instagram Qapaq (Cover)
+                              {coverSrc ? "Instagram Qapaq (Cover)" : "Paylaşım Mətni (Caption)"}
                             </p>
                             <p className="text-[11px] text-slate-400">
-                              1080×1920 • Reels qridi üçün hazır
+                              {coverSrc
+                                ? "1080×1920 • Reels qridi üçün hazır"
+                                : "Bu versiya üçün ayrıca qapaq şəkli yoxdur"}
                             </p>
                           </div>
                         </div>
@@ -1225,13 +1228,15 @@ export function ListingDetailClient({
                           >
                             Mətni Kopyala
                           </button>
-                          <a
-                            href={`${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`}
-                            download={`cover_${listing.bina_id ?? listing.id}_v${selectedRender.version_num}.png`}
-                            className="rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200 hover:bg-gold-500/25 transition"
-                          >
-                            Yüklə (.png)
-                          </a>
+                          {coverSrc && (
+                            <a
+                              href={`${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`}
+                              download={`cover_${listing.bina_id ?? listing.id}_v${selectedRender.version_num}.png`}
+                              className="rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-xs font-semibold text-gold-200 hover:bg-gold-500/25 transition"
+                            >
+                              Yüklə (.png)
+                            </a>
+                          )}
                         </div>
                       </div>
                     );
