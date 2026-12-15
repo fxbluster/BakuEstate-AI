@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { saveSocialSyncHealth } from "@/lib/social-sync-health";
+import {
+  loadUnpublishedDraftCandidates,
+  tryAutoPublishMatchedVideo,
+} from "@/lib/auto-match-publication-server";
 
 import type { TikTokAccountInsightsSummary } from "@/lib/types";
 
@@ -412,6 +416,40 @@ export async function POST(request: Request) {
     }
   }
 
+  // Auto-detect newly published (e.g. scheduled) TikTok videos that match DRAFT_READY listings
+  let autoPublishedCount = 0;
+  try {
+    const { candidates, knownExternalIds, knownUrls } =
+      await loadUnpublishedDraftCandidates(supabase, agencyId, "TIKTOK");
+    if (candidates.length > 0) {
+      for (const [niche, videos] of videosByNiche.entries()) {
+        for (const v of videos) {
+          if (!v.id || !v.create_time) continue;
+          const ok = await tryAutoPublishMatchedVideo({
+            supabase,
+            agencyId,
+            channel: "TIKTOK",
+            niche,
+            externalPostId: v.id,
+            postUrl: v.share_url || null,
+            caption: v.title,
+            publishedAtIso: new Date(Number(v.create_time) * 1000).toISOString(),
+            viewsCount: Number(v.view_count || 0),
+            likesCount: Number(v.like_count || 0),
+            commentsCount: Number(v.comment_count || 0),
+            sharesCount: Number(v.share_count || 0),
+            candidates,
+            knownExternalIds,
+            knownUrls,
+          });
+          if (ok) autoPublishedCount += 1;
+        }
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+
   await saveSocialSyncHealth(supabase, agencyId, "tiktok", {
     errors,
     updatedCount,
@@ -420,6 +458,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     updated_count: updatedCount,
+    auto_published_count: autoPublishedCount,
     connected_accounts: Object.keys(tiktokSync).length,
     account_insights: tiktokInsightsDirty ? tiktokAccountInsights : undefined,
     errors,

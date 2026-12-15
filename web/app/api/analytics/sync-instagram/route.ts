@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { saveSocialSyncHealth } from "@/lib/social-sync-health";
+import {
+  loadUnpublishedDraftCandidates,
+  tryAutoPublishMatchedVideo,
+} from "@/lib/auto-match-publication-server";
 
 import type { IgAccountInsightsSummary } from "@/lib/types";
 
@@ -213,6 +217,8 @@ export async function POST(request: Request) {
     Array<{
       id: string;
       permalink?: string;
+      caption?: string;
+      timestamp?: string;
       like_count?: number;
       comments_count?: number;
     }>
@@ -224,7 +230,7 @@ export async function POST(request: Request) {
       const res = await fetch(
         `https://graph.facebook.com/v21.0/${encodeURIComponent(
           cred.ig_user_id
-        )}/media?fields=id,permalink,like_count,comments_count&limit=25&access_token=${encodeURIComponent(
+        )}/media?fields=id,permalink,caption,timestamp,like_count,comments_count&limit=25&access_token=${encodeURIComponent(
           cred.access_token
         )}`,
         { cache: "no-store" }
@@ -346,6 +352,40 @@ export async function POST(request: Request) {
     }
   }
 
+  // Auto-detect newly published (e.g. scheduled) IG Reels that match DRAFT_READY listings
+  let autoPublishedCount = 0;
+  try {
+    const { candidates, knownExternalIds, knownUrls } =
+      await loadUnpublishedDraftCandidates(supabase, agencyId, "INSTAGRAM_REELS");
+    if (candidates.length > 0) {
+      for (const [niche, mediaList] of mediaByNiche.entries()) {
+        for (const m of mediaList) {
+          if (!m.id || !m.timestamp) continue;
+          const ok = await tryAutoPublishMatchedVideo({
+            supabase,
+            agencyId,
+            channel: "INSTAGRAM_REELS",
+            niche,
+            externalPostId: m.id,
+            postUrl: m.permalink || null,
+            caption: m.caption,
+            publishedAtIso: new Date(m.timestamp).toISOString(),
+            viewsCount: 0,
+            likesCount: Number(m.like_count || 0),
+            commentsCount: Number(m.comments_count || 0),
+            sharesCount: 0,
+            candidates,
+            knownExternalIds,
+            knownUrls,
+          });
+          if (ok) autoPublishedCount += 1;
+        }
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+
   const accountInsights: Record<string, IgAccountInsightsSummary> = {
     ...((rules.ig_account_insights as Record<string, IgAccountInsightsSummary>) || {}),
   };
@@ -370,6 +410,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     updated_count: updatedCount,
+    auto_published_count: autoPublishedCount,
     account_insights: accountInsightsUpdated ? accountInsights : undefined,
     errors,
   });

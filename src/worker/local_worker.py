@@ -540,7 +540,7 @@ class BakuLocalWorker:
     # ------------------------------------------------------------------
 
     def _maybe_sync_social_accounts(self) -> None:
-        """Triggers IG/TikTok account & metrics sync every 3 hours from the cloud worker."""
+        """Triggers IG/TikTok account & metrics sync every 30 minutes from the cloud worker."""
         if str(self.worker_id or "").startswith("res-"):
             return
         cron_secret = os.getenv("CRON_SECRET", "").strip()
@@ -549,7 +549,7 @@ class BakuLocalWorker:
         now_mono = time.monotonic()
         if (
             self._last_social_sync_mono is not None
-            and (now_mono - self._last_social_sync_mono) < 3 * 3600
+            and (now_mono - self._last_social_sync_mono) < 1800
         ):
             return
         self._last_social_sync_mono = now_mono
