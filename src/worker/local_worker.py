@@ -481,6 +481,7 @@ class BakuLocalWorker:
         self._stop_event = threading.Event()
         self._sigterm_received = threading.Event()
         self._last_idle_heartbeat_mono = 0.0
+        self._last_social_sync_mono: Optional[float] = None
         self._enqueued_schedule_keys: set[str] = set()
         self._consecutive_social_rate_limits: int = 0
         self.jobs_processed = 0
@@ -538,6 +539,29 @@ class BakuLocalWorker:
     # Periodic Job Scheduling (Idempotent SCRAPE_NEW & LIVENESS_CHECK)
     # ------------------------------------------------------------------
 
+    def _maybe_sync_social_accounts(self) -> None:
+        """Triggers IG/TikTok account & metrics sync every 3 hours from the cloud worker."""
+        if str(self.worker_id or "").startswith("res-"):
+            return
+        cron_secret = os.getenv("CRON_SECRET", "").strip()
+        if not cron_secret:
+            return
+        now_mono = time.monotonic()
+        if (
+            self._last_social_sync_mono is not None
+            and (now_mono - self._last_social_sync_mono) < 3 * 3600
+        ):
+            return
+        self._last_social_sync_mono = now_mono
+        base_url = os.getenv("WEB_APP_URL", "https://bakuestate-ai.vercel.app").rstrip("/")
+        headers = {"Authorization": f"Bearer {cron_secret}"}
+        for endpoint in ("/api/analytics/sync-instagram", "/api/analytics/sync-tiktok"):
+            try:
+                resp = requests.post(f"{base_url}{endpoint}", headers=headers, timeout=30)
+                logger.info("Periodic social sync %s -> HTTP %s", endpoint, resp.status_code)
+            except Exception as exc:
+                logger.warning("Periodic social sync %s failed: %s", endpoint, exc)
+
     def maybe_enqueue_scheduled_jobs(self, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
         """
         Enqueues periodic `SCRAPE_NEW` (at configured Baku HH:MM times) and
@@ -546,6 +570,8 @@ class BakuLocalWorker:
         """
         if not self.enable_periodic_scheduler or not self.repo.is_configured():
             return []
+
+        self._maybe_sync_social_accounts()
 
         baku_now = _baku_now(now)
         utc_now = baku_now.astimezone(timezone.utc)

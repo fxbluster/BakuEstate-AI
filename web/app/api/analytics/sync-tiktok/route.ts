@@ -135,11 +135,36 @@ async function resolveShortTikTokUrl(url: string): Promise<string | null> {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireOperator(request);
-  if (!auth.ok) return auth.response;
+  const cronSecret = process.env.CRON_SECRET;
+  const authHeader = request.headers.get("Authorization") || "";
+  const isCronAuthorized =
+    Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`;
 
-  const { agencyId } = auth.operator;
   const supabase = createAdminClient();
+  let agencyId = "";
+
+  if (isCronAuthorized) {
+    const reqUrl = new URL(request.url);
+    agencyId = reqUrl.searchParams.get("agency_id")?.trim() || "";
+    if (!agencyId) {
+      const { data: firstAgency } = await supabase
+        .from("agency_settings")
+        .select("agency_id")
+        .limit(1)
+        .maybeSingle();
+      agencyId = String(firstAgency?.agency_id || "").trim();
+    }
+    if (!agencyId) {
+      return NextResponse.json(
+        { ok: false, error: "Agency tapılmadı." },
+        { status: 404 }
+      );
+    }
+  } else {
+    const auth = await requireOperator(request);
+    if (!auth.ok) return auth.response;
+    agencyId = auth.operator.agencyId;
+  }
 
   const { data: settings } = await supabase
     .from("agency_settings")
