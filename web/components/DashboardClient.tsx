@@ -1294,6 +1294,10 @@ export function DashboardClient({
                           <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                             Paylaşıldı ✓
                           </span>
+                        ) : slot.platforms_completed.length > 0 && slot.platforms_remaining.length > 0 ? (
+                          <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                            1/2 Paylaşılıb ({slot.platforms_remaining[0] === "TIKTOK" ? "TT qalır" : "IG qalır"})
+                          </span>
                         ) : isCurrent ? (
                           <span className="rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300">
                             Növbəti

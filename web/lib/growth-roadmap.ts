@@ -1108,22 +1108,25 @@ export function buildGrowthRoadmapPayload(params: {
       });
     } else if (isToday && !isInfoDay && dailyCap <= 3) {
       for (const n of ACTIVE_CHANNEL_NICHES) {
-        if (completedPlatformsTodayByNiche[n].size >= 2) {
+        if (completedPlatformsTodayByNiche[n].size >= 1) {
           usedNichesForDay.add(n);
           const completedToday = Array.from(completedPlatformsTodayByNiche[n]);
+          const remainingForNiche = (["INSTAGRAM_REELS", "TIKTOK"] as const).filter(
+            (ch) => !completedToday.includes(ch)
+          );
           const staggered = pickStaggeredPlatformTimes({
             dayType,
             niche: n,
             slotIndex: NICHE_TIE_ORDER[n],
             isToday: true,
             bakuNowHour: bakuNow.hour_baku,
-            remainingPlatforms: [],
+            remainingPlatforms: remainingForNiche,
           });
           daySlots.push({
             date_baku: dateBaku,
             day_type: dayType,
             window_label: staggered.windowLabel,
-            is_past_window: false,
+            is_past_window: staggered.isPastWindow,
             time_baku: staggered.primaryTime,
             hour_baku: staggered.primaryHour,
             platform_times: {
@@ -1132,20 +1135,28 @@ export function buildGrowthRoadmapPayload(params: {
             },
             niche: n,
             account_handle: handles[n],
-            platforms_remaining: [],
+            platforms_remaining: remainingForNiche,
             platforms_completed: completedToday,
             ready_drafts_count: params.readyDraftsByNiche[n] || 0,
-            needs_draft: false,
+            needs_draft: remainingForNiche.length > 0 && (params.readyDraftsByNiche[n] || 0) === 0,
             suggested_draft: params.readyDraftItemsByNiche?.[n] ?? null,
             is_info_day: false,
             is_today: true,
-            reason: `${staggered.windowLabel} • Paylaşıldı`,
+            reason:
+              remainingForNiche.length === 0
+                ? `${staggered.windowLabel} • Paylaşıldı`
+                : `${staggered.windowLabel} • 1/2 paylaşılıb (${remainingForNiche.join("+")} qalır)`,
           });
         }
       }
     }
 
-    for (let s = 0; s < slotsForDay; s++) {
+    const effectiveSlotsForDay =
+      isToday && !isInfoDay && dailyCap <= 3
+        ? Math.max(0, dailyCap - daySlots.length)
+        : slotsForDay;
+
+    for (let s = 0; s < effectiveSlotsForDay; s++) {
       const candidatePool =
         dailyCap <= 3
           ? ACTIVE_CHANNEL_NICHES.filter((n) => !usedNichesForDay.has(n))
