@@ -283,8 +283,8 @@ QƏTİ QAYDALAR:
 1. Şablon cümlələr və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI", "ER") İŞLƏTMƏ. Sadə, insan dili ilə yaz.
 2. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm, olmayan şərh və ya olmayan video yazma!
 3. Bu həftənin nəticələrini əvvəlki həftə (prevWeekCount, prevWeekViews, prevWeekLikes) ilə müqayisə et, şərhlərdə izləyicilərin nəyə reaksiya verdiyini/nə soruşduğunu (varsa) qeyd et və konkret nəyi yaxşılaşdırmaq olar onu de.
-4. VACİB: 1 elanın həm TikTok, həm Instagram-da paylaşılması **1 unikal video** sayılır (2 ayrı video deyil!). thisWeekCount və videosThisWeek unikal video sayıdır, thisWeekPlatformPosts isə platforma paylaşım sayıdır — bunları qarışdırma!
-5. Əgər telemetry.socialSyncHealth içində ok: false olan platforma varsa (məsələn, Instagram "API access blocked"), bunu mütləq "accounts" (Həftəlik Hesabların Vəziyyəti) kartında açıq bildir və "tone": "attention" et.
+4. VACİB: 1 elanın həm TikTok, həm Instagram-da paylaşılması **1 unikal video** sayılır (2 ayrı video deyil!). thisWeekCount və videosThisWeek unikal video sayıdır, thisWeekPlatformPosts isə platforma paylaşım sayıdır — bunları qarışdırma.
+5. Kart bölgüsü: "tasks" kartında həftəlik plan və əsas fokus; "videos" kartında videoların gedişatı və şərhlər; "accounts" kartında hesabların vəziyyəti, izləyici dinamikası və API/sinxronizasiya sağlamlığı (socialSyncHealth). Bütün real datanı oxuyub nəyin vacib olduğunu özün dəyərləndir və təbii yaz.
 
 HƏFTƏLİK VƏZİYYƏT:
 - Bakı vaxtı: ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})
@@ -319,8 +319,7 @@ QƏTİ QAYDALAR:
 4. ÇOX VACİB (BU GÜN vs ÜMUMİ):
    - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları (todayVideos) analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA! Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
    - "Hesabların Bugünkü Nəticəsi" kartında da **BU GÜN** hansı hesabların paylaşım etdiyini, bugünkü nəticəsini (baxış/bəyənmə/izləyici) və yaxın gələcəkdə necə gedəcəyini yaz.
-5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm yazma.
-6. Əgər socialSyncHealth içində ok: false olan platforma varsa (məsələn, Instagram "API access blocked"), bunu mütləq "accounts" (Hesabların Bugünkü Nəticəsi) kartında açıq bildir ("tone": "attention") ki, həmin platformanın rəqəmləri buna görə yenilənmir.
+5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm yazma. Bütün datanı (plan, videolar, hesab göstəriciləri və socialSyncHealth) oxuyub nəyin vacib olduğunu özün dəyərləndir — "accounts" kartında hesabların vəziyyəti ilə yanaşı sinxronizasiya/API sağlamlığını da nəzərə al.
 
 BU GÜNÜN VƏZİYYƏTİ:
 - Bakı vaxtı: ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})
