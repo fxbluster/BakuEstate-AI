@@ -130,6 +130,18 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
             listing_id: card.listing_id,
             target_account: card.target_account || "@bakuestate.official",
             job_type: card.job_type || "RENDER_INITIAL",
+            ...(card.custom_script_text ? { custom_script_text: card.custom_script_text } : {}),
+            ...(card.voice_preset ? { voice_preset: card.voice_preset } : {}),
+          }),
+        });
+      } else if (card.type === "DISPATCH_VIDEO_TELEGRAM") {
+        res = await fetch("/api/telegram/dispatch-video", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            listing_id: card.listing_id,
+            target_account: card.target_account || "@bakuestate.official",
+            ...(card.render_version_id ? { render_version_id: card.render_version_id } : {}),
           }),
         });
       } else if (card.type === "SITE_ACTION") {
@@ -455,6 +467,7 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
     card.type === "RUN_LIVENESS_CHECK" ||
     card.type === "SYNC_SOCIAL_METRICS" ||
     card.type === "QUEUE_LISTING_RENDER" ||
+    card.type === "DISPATCH_VIDEO_TELEGRAM" ||
     card.type === "SITE_ACTION"
   ) {
     const title =
@@ -477,9 +490,11 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
                   ? "Sosial media rəqəmlərini yenilə"
                   : card.type === "QUEUE_LISTING_RENDER"
                     ? `#${card.bina_id} üçün video hazırla`
-                    : card.type === "SITE_ACTION"
-                      ? "Sayt əməliyyatını icra et"
-                      : "Yol Xəritəsi hədəflərini yenilə");
+                    : card.type === "DISPATCH_VIDEO_TELEGRAM"
+                      ? `#${card.bina_id} videosunu Telegram-a göndər`
+                      : card.type === "SITE_ACTION"
+                        ? "Sayt əməliyyatını icra et"
+                        : "Yol Xəritəsi hədəflərini yenilə");
 
     const detail =
       card.type === "TOGGLE_SLOT_TICK"
@@ -496,7 +511,9 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
                   ? `Platforma: ${card.platform === "ALL" ? "Instagram + TikTok" : card.platform}`
                   : card.type === "QUEUE_LISTING_RENDER"
                     ? `Elan #${card.bina_id} • ${card.target_account || "@bakuestate.official"}`
-                    : card.type === "SITE_ACTION"
+                    : card.type === "DISPATCH_VIDEO_TELEGRAM"
+                      ? `Elan #${card.bina_id} • ${card.target_account || "@bakuestate.official"}`
+                      : card.type === "SITE_ACTION"
                       ? card.detail ||
                         (card.steps?.map((s) => s.op).join(" → ") || card.op || "Sistem yeniləməsi")
                       : [

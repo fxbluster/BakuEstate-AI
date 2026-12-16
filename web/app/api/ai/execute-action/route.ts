@@ -18,7 +18,9 @@ export interface SiteActionStep {
     | "UPDATE_GROWTH_CONFIG"
     | "SCRAPE_NEW"
     | "RETRY_FAILED_JOB"
-    | "UPDATE_FOLLOWUP_TASK";
+    | "UPDATE_FOLLOWUP_TASK"
+    | "UPDATE_LISTING_DETAILS"
+    | "UPDATE_BUYER_LEAD";
   params: Record<string, unknown>;
 }
 
@@ -530,6 +532,155 @@ async function runSingleStep(
     return actionStatus === "COMPLETED"
       ? "Tapşırıq tamamlandı kimi bağlandı"
       : "Tapşırıq yeniləndi";
+  }
+
+  if (step.op === "UPDATE_LISTING_DETAILS") {
+    const binaId = String(p.bina_id || "")
+      .replace(/[^0-9]/g, "")
+      .trim();
+    if (!binaId) throw new Error("bina_id tələb olunur.");
+
+    const patch: Record<string, unknown> = {};
+    if (typeof p.title === "string" && p.title.trim()) {
+      patch.title = p.title.trim().slice(0, 200);
+    }
+    if (typeof p.price_azn === "number" && Number.isFinite(p.price_azn) && p.price_azn > 0) {
+      patch.price = Math.round(p.price_azn);
+      patch.price_azn_normalized = Math.round(p.price_azn);
+      patch.currency = "AZN";
+    }
+    if (typeof p.rooms === "number" && Number.isFinite(p.rooms) && p.rooms > 0) {
+      patch.rooms = Math.round(p.rooms);
+    }
+    if (typeof p.area === "number" && Number.isFinite(p.area) && p.area > 0) {
+      patch.area = Number(p.area);
+    }
+    if (typeof p.floor === "number" && Number.isFinite(p.floor) && p.floor >= 0) {
+      patch.floor = Math.round(p.floor);
+    }
+    if (typeof p.floors === "number" && Number.isFinite(p.floors) && p.floors > 0) {
+      patch.floors = Math.round(p.floors);
+    }
+    if (typeof p.location === "string" && p.location.trim()) {
+      patch.location = p.location.trim().slice(0, 200);
+    }
+    if (typeof p.address === "string" && p.address.trim()) {
+      patch.address = p.address.trim().slice(0, 250);
+    }
+    if (typeof p.has_bill_of_sale === "boolean") {
+      patch.has_bill_of_sale = p.has_bill_of_sale;
+    }
+    if (typeof p.description === "string" && p.description.trim()) {
+      patch.description = p.description.trim().slice(0, 4000);
+    }
+    if (typeof p.owner_phone_raw === "string" && p.owner_phone_raw.trim()) {
+      patch.owner_phone_raw = p.owner_phone_raw.trim().slice(0, 40);
+      patch.owner_phone_normalized = normalizePhoneInput(p.owner_phone_raw.trim()) || p.owner_phone_raw.trim();
+    }
+    if (typeof p.owner_outreach_status === "string" && p.owner_outreach_status.trim()) {
+      patch.owner_outreach_status = p.owner_outreach_status.trim().toUpperCase();
+    }
+    if (typeof p.commission_type === "string" && p.commission_type.trim()) {
+      patch.commission_type = p.commission_type.trim().toUpperCase();
+    }
+    if (typeof p.commission_value === "number" && Number.isFinite(p.commission_value) && p.commission_value >= 0) {
+      patch.commission_value = Number(p.commission_value);
+    }
+    if (typeof p.owner_min_price_azn === "number" && Number.isFinite(p.owner_min_price_azn) && p.owner_min_price_azn > 0) {
+      patch.owner_min_price_azn = Math.round(p.owner_min_price_azn);
+    }
+    if (typeof p.owner_notes === "string") {
+      patch.owner_notes = p.owner_notes.trim().slice(0, 1000);
+    }
+    if (
+      typeof p.canonical_niche === "string" &&
+      ["AFFORDABLE", "GENERAL", "LUXURY"].includes(p.canonical_niche.toUpperCase().trim())
+    ) {
+      patch.canonical_niche = p.canonical_niche.toUpperCase().trim();
+    }
+    if (Object.keys(patch).length === 0) {
+      throw new Error("Elan üçün yenilənəcək sahə göstərilməyib.");
+    }
+    patch.updated_at = new Date().toISOString();
+
+    const { data: updated, error } = await supabase
+      .from("listings")
+      .update(patch)
+      .eq("agency_id", agencyId)
+      .eq("bina_id", binaId)
+      .select("id, bina_id")
+      .maybeSingle();
+    if (error || !updated) {
+      throw new Error(error?.message || `#${binaId} elanı tapılmadı.`);
+    }
+    return `#${binaId} elan məlumatları yeniləndi`;
+  }
+
+  if (step.op === "UPDATE_BUYER_LEAD") {
+    const leadId = typeof p.lead_id === "string" ? p.lead_id.trim() : "";
+    const clientNameQuery = typeof p.client_name_query === "string" ? p.client_name_query.trim() : "";
+    let targetId = leadId;
+    if (!targetId) {
+      let q = supabase
+        .from("buyer_leads")
+        .select("id")
+        .eq("agency_id", agencyId);
+      if (clientNameQuery) {
+        q = q.ilike("client_name", `%${clientNameQuery}%`);
+      }
+      const { data: foundLead } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!foundLead?.id) {
+        throw new Error("Müştəri tapılmadı.");
+      }
+      targetId = foundLead.id;
+    }
+
+    const patch: Record<string, unknown> = {};
+    if (typeof p.client_name === "string" && p.client_name.trim()) {
+      patch.client_name = p.client_name.trim().slice(0, 120);
+    }
+    if (typeof p.phone === "string" && p.phone.trim()) {
+      patch.phone_normalized = normalizePhoneInput(p.phone.trim()) || p.phone.trim();
+    }
+    if (typeof p.budget_max_azn === "number" && Number.isFinite(p.budget_max_azn) && p.budget_max_azn > 0) {
+      patch.budget_max_azn = Math.round(p.budget_max_azn);
+    }
+    if (Array.isArray(p.preferred_districts)) {
+      patch.preferred_districts = p.preferred_districts.filter((d): d is string => typeof d === "string" && d.trim().length > 0);
+    }
+    if (typeof p.min_rooms === "number" && Number.isFinite(p.min_rooms) && p.min_rooms > 0) {
+      patch.min_rooms = Math.round(p.min_rooms);
+    }
+    if (typeof p.requires_kupca === "boolean") {
+      patch.requires_kupca = p.requires_kupca;
+    }
+    if (typeof p.expected_commission_azn === "number" && Number.isFinite(p.expected_commission_azn) && p.expected_commission_azn >= 0) {
+      patch.expected_commission_azn = Math.round(p.expected_commission_azn);
+    }
+    if (typeof p.actual_commission_azn === "number" && Number.isFinite(p.actual_commission_azn) && p.actual_commission_azn >= 0) {
+      patch.actual_commission_azn = Math.round(p.actual_commission_azn);
+    }
+    if (typeof p.lost_reason === "string" && p.lost_reason.trim()) {
+      patch.lost_reason = p.lost_reason.trim().slice(0, 300);
+    }
+    if (typeof p.notes === "string") {
+      patch.notes = p.notes.trim().slice(0, 1000);
+    }
+    if (typeof p.stage === "string" && p.stage.trim()) {
+      patch.stage = p.stage.trim().toUpperCase();
+    }
+    if (Object.keys(patch).length === 0) {
+      throw new Error("Müştəri üçün yenilənəcək sahə göstərilməyib.");
+    }
+    patch.updated_at = new Date().toISOString();
+
+    const { error } = await supabase
+      .from("buyer_leads")
+      .update(patch)
+      .eq("id", targetId)
+      .eq("agency_id", agencyId);
+    if (error) throw new Error(error.message || "Müştəri yenilənmədi.");
+    return "Müştəri məlumatları yeniləndi";
   }
 
   throw new Error(`Dəstəklənməyən əməliyyat: ${String(step.op)}`);

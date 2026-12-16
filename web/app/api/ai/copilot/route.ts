@@ -1305,12 +1305,18 @@ Tələb olunan çıxış JSON formatı:
     "type": "QUEUE_LISTING_RENDER",
     "bina_id": "6688946",
     "job_type": "RENDER_INITIAL | RERENDER",
+    "custom_script_text": "istəyə bağlı yeni ssenari mətni",
+    "voice_preset": "istəyə bağlı: leyla | babek",
     "label": "Bu elana video hazırla / yenidən yığ"
   } VƏ YA {
+    "type": "DISPATCH_VIDEO_TELEGRAM",
+    "bina_id": "6688946",
+    "label": "Videonu Telegram-a göndər"
+  } VƏ YA {
     "type": "SITE_ACTION",
-    "op": "UPDATE_AGENCY_SETTINGS | UPDATE_LISTING_STATUS | UPDATE_PUBLICATION | CREATE_BUYER_LEAD | CREATE_FOLLOWUP_TASK | UPDATE_FOLLOWUP_TASK | CLEANUP_STUCK_JOBS | SCRAPE_NEW | RETRY_FAILED_JOB | TOGGLE_INFO_DAY_SKIP | TOGGLE_AUTO_RENDER | UPDATE_GROWTH_CONFIG",
+    "op": "UPDATE_AGENCY_SETTINGS | UPDATE_LISTING_STATUS | UPDATE_LISTING_DETAILS | UPDATE_PUBLICATION | CREATE_BUYER_LEAD | UPDATE_BUYER_LEAD | CREATE_FOLLOWUP_TASK | UPDATE_FOLLOWUP_TASK | CLEANUP_STUCK_JOBS | SCRAPE_NEW | RETRY_FAILED_JOB | TOGGLE_INFO_DAY_SKIP | TOGGLE_AUTO_RENDER | UPDATE_GROWTH_CONFIG",
     "params": {
-      "QEYD": "Yalnız seçilmiş op-a uyğun sahələri yaz: UPDATE_AGENCY_SETTINGS (affordable_max_azn, luxury_min_azn, viral_drop_pct, public_phone, telegram_chat_id, watermark_text, watermark_position, monthly_ai_budget_usd, ai_rate_limit_rpm, channels); UPDATE_LISTING_STATUS (bina_id, editorial_status: ACTIVE|SOLD|ARCHIVED, owner_notes); UPDATE_PUBLICATION (bina_id, channel: TIKTOK|INSTAGRAM_REELS, post_url, status, views_count, likes_count, comments_count, shares_count, saves_count); CREATE_BUYER_LEAD (client_name, phone, budget_max_azn, preferred_districts, min_rooms, requires_kupca, notes); CREATE_FOLLOWUP_TASK (title, due_at, priority: LOW|MEDIUM|HIGH, bina_id); UPDATE_FOLLOWUP_TASK (task_id, title_query, status: COMPLETED|CANCELLED|OPEN, outcome_note, due_at); CLEANUP_STUCK_JOBS (mode: fail_stuck|cancel_queued); SCRAPE_NEW (limit, bina_id, enqueue_render_jobs); RETRY_FAILED_JOB (job_id); TOGGLE_INFO_DAY_SKIP (date_baku, skip); TOGGLE_AUTO_RENDER (enabled); UPDATE_GROWTH_CONFIG (weekly_video_target, monthly_view_target, monthly_lead_target, daily_listing_cap_override, telegram_reminders_enabled). Birdən çox dəyişiklik üçün 'steps': [{op, params}, ...] göndərə bilərsən."
+      "QEYD": "Yalnız seçilmiş op-a uyğun sahələri yaz: UPDATE_AGENCY_SETTINGS (affordable_max_azn, luxury_min_azn, viral_drop_pct, public_phone, telegram_chat_id, watermark_text, watermark_position, monthly_ai_budget_usd, ai_rate_limit_rpm, channels); UPDATE_LISTING_STATUS (bina_id, editorial_status: ACTIVE|SOLD|ARCHIVED, owner_notes); UPDATE_LISTING_DETAILS (bina_id, title, price_azn, rooms, area, floor, floors, location, address, has_bill_of_sale, description, owner_phone_raw, owner_outreach_status, commission_type, commission_value, owner_min_price_azn, owner_notes, canonical_niche: AFFORDABLE|GENERAL|LUXURY); UPDATE_PUBLICATION (bina_id, channel: TIKTOK|INSTAGRAM_REELS, post_url, status, views_count, likes_count, comments_count, shares_count, saves_count); CREATE_BUYER_LEAD (client_name, phone, budget_max_azn, preferred_districts, min_rooms, requires_kupca, notes); UPDATE_BUYER_LEAD (lead_id, client_name_query, client_name, phone, budget_max_azn, preferred_districts, min_rooms, requires_kupca, expected_commission_azn, actual_commission_azn, lost_reason, notes, stage); CREATE_FOLLOWUP_TASK (title, due_at, priority: LOW|MEDIUM|HIGH, bina_id); UPDATE_FOLLOWUP_TASK (task_id, title_query, status: COMPLETED|CANCELLED|OPEN, outcome_note, due_at); CLEANUP_STUCK_JOBS (mode: fail_stuck|cancel_queued); SCRAPE_NEW (limit, bina_id, enqueue_render_jobs); RETRY_FAILED_JOB (job_id); TOGGLE_INFO_DAY_SKIP (date_baku, skip); TOGGLE_AUTO_RENDER (enabled); UPDATE_GROWTH_CONFIG (weekly_video_target, monthly_view_target, monthly_lead_target, daily_listing_cap_override, telegram_reminders_enabled). Birdən çox dəyişiklik üçün 'steps': [{op, params}, ...] göndərə bilərsən."
     },
     "label": "Qısa düymə adı",
     "detail": "Nə dəyişəcəyinin 1 sətirlik izahı"
@@ -1335,11 +1341,14 @@ Tələb olunan çıxış JSON formatı:
             | "RUN_LIVENESS_CHECK"
             | "SYNC_SOCIAL_METRICS"
             | "QUEUE_LISTING_RENDER"
+            | "DISPATCH_VIDEO_TELEGRAM"
             | "SITE_ACTION";
           op?: string;
           params?: Record<string, unknown>;
           steps?: Array<{ op: string; params: Record<string, unknown> }>;
           detail?: string;
+          custom_script_text?: string;
+          voice_preset?: string;
           date_baku?: string;
           niche?: string;
           account_handle?: string;
@@ -1590,7 +1599,45 @@ Tələb olunan çıxış JSON formatı:
                   String(parsed.action_payload.job_type || "").toUpperCase() === "RERENDER"
                     ? "RERENDER"
                     : "RENDER_INITIAL",
+                ...(typeof parsed.action_payload.custom_script_text === "string" &&
+                parsed.action_payload.custom_script_text.trim()
+                  ? { custom_script_text: parsed.action_payload.custom_script_text.trim().slice(0, 1000) }
+                  : {}),
+                ...(typeof parsed.action_payload.voice_preset === "string" &&
+                parsed.action_payload.voice_preset.trim()
+                  ? { voice_preset: parsed.action_payload.voice_preset.trim() }
+                  : {}),
                 label: parsed.action_payload.label || `#${rawCode} üçün video hazırla`,
+              };
+            }
+          }
+        } else if (parsed.action_payload.type === "DISPATCH_VIDEO_TELEGRAM") {
+          const rawCode = String(
+            parsed.action_payload.bina_id || parsed.action_payload.listing_code || ""
+          )
+            .replace(/[^0-9]/g, "")
+            .trim();
+          if (rawCode) {
+            const { data: foundListing } = await supabaseAdmin
+              .from("listings")
+              .select("id, bina_id, canonical_niche")
+              .eq("agency_id", operator.agencyId)
+              .eq("bina_id", rawCode)
+              .maybeSingle();
+            if (foundListing?.id) {
+              const niche = String(foundListing.canonical_niche || "GENERAL").toUpperCase();
+              const targetAccount =
+                niche === "AFFORDABLE"
+                  ? "@baku.serfeli.evler"
+                  : niche === "LUXURY"
+                    ? "@bakuestate.premium"
+                    : "@bakuestate.official";
+              resolvedActionPayload = {
+                type: "DISPATCH_VIDEO_TELEGRAM",
+                listing_id: foundListing.id,
+                bina_id: String(foundListing.bina_id || rawCode),
+                target_account: targetAccount,
+                label: parsed.action_payload.label || `#${rawCode} videosunu Telegram-a göndər`,
               };
             }
           }
@@ -1598,8 +1645,10 @@ Tələb olunan çıxış JSON formatı:
           const allowedOps = new Set([
             "UPDATE_AGENCY_SETTINGS",
             "UPDATE_LISTING_STATUS",
+            "UPDATE_LISTING_DETAILS",
             "UPDATE_PUBLICATION",
             "CREATE_BUYER_LEAD",
+            "UPDATE_BUYER_LEAD",
             "CREATE_FOLLOWUP_TASK",
             "CLEANUP_STUCK_JOBS",
             "TOGGLE_INFO_DAY_SKIP",
@@ -1628,8 +1677,10 @@ Tələb olunan çıxış JSON formatı:
                       op:
                         | "UPDATE_AGENCY_SETTINGS"
                         | "UPDATE_LISTING_STATUS"
+                        | "UPDATE_LISTING_DETAILS"
                         | "UPDATE_PUBLICATION"
                         | "CREATE_BUYER_LEAD"
+                        | "UPDATE_BUYER_LEAD"
                         | "CREATE_FOLLOWUP_TASK"
                         | "CLEANUP_STUCK_JOBS"
                         | "TOGGLE_INFO_DAY_SKIP"
@@ -1645,8 +1696,10 @@ Tələb olunan çıxış JSON formatı:
                     op: singleOp as
                       | "UPDATE_AGENCY_SETTINGS"
                       | "UPDATE_LISTING_STATUS"
+                      | "UPDATE_LISTING_DETAILS"
                       | "UPDATE_PUBLICATION"
                       | "CREATE_BUYER_LEAD"
+                      | "UPDATE_BUYER_LEAD"
                       | "CREATE_FOLLOWUP_TASK"
                       | "CLEANUP_STUCK_JOBS"
                       | "TOGGLE_INFO_DAY_SKIP"

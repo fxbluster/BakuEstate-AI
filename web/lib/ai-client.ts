@@ -82,6 +82,16 @@ export type ActionCardPayload =
       bina_id: string;
       target_account?: string;
       job_type?: "RENDER_INITIAL" | "RERENDER";
+      custom_script_text?: string;
+      voice_preset?: string;
+      label?: string;
+    }
+  | {
+      type: "DISPATCH_VIDEO_TELEGRAM";
+      listing_id: string;
+      bina_id: string;
+      render_version_id?: string;
+      target_account?: string;
       label?: string;
     }
   | {
@@ -98,7 +108,9 @@ export type ActionCardPayload =
         | "UPDATE_GROWTH_CONFIG"
         | "SCRAPE_NEW"
         | "RETRY_FAILED_JOB"
-        | "UPDATE_FOLLOWUP_TASK";
+        | "UPDATE_FOLLOWUP_TASK"
+        | "UPDATE_LISTING_DETAILS"
+        | "UPDATE_BUYER_LEAD";
       params?: Record<string, unknown>;
       steps?: Array<{
         op:
@@ -113,7 +125,9 @@ export type ActionCardPayload =
           | "UPDATE_GROWTH_CONFIG"
           | "SCRAPE_NEW"
           | "RETRY_FAILED_JOB"
-          | "UPDATE_FOLLOWUP_TASK";
+          | "UPDATE_FOLLOWUP_TASK"
+          | "UPDATE_LISTING_DETAILS"
+          | "UPDATE_BUYER_LEAD";
         params: Record<string, unknown>;
       }>;
       label?: string;
