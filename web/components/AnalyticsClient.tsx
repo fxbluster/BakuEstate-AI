@@ -7,6 +7,7 @@ import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   DollarSign,
@@ -259,6 +260,7 @@ export function AnalyticsClient({
   const [syncTtMsg, setSyncTtMsg] = useState<string | null>(null);
   const [importingSs, setImportingSs] = useState(false);
   const [ssMsg, setSsMsg] = useState<string | null>(null);
+  const [expandedVideoKey, setExpandedVideoKey] = useState<string | null>(null);
   const ssInputRef = useRef<HTMLInputElement>(null);
   const canEditMetrics =
     memberRole === "ADMIN" || memberRole === "SMM" || memberRole === "BROKER";
@@ -1841,11 +1843,32 @@ export function AnalyticsClient({
               const listingSlug =
                 item.listing?.bina_id || item.listing?.id || item.listing_id;
 
+              const isExpanded = expandedVideoKey === group.key;
+
               return (
-                <div
-                  key={group.key}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 hover:bg-obsidian-850/40 px-2 rounded-xl transition"
-                >
+                <div key={group.key} className="py-1">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() =>
+                      setExpandedVideoKey((prev) =>
+                        prev === group.key ? null : group.key,
+                      )
+                    }
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setExpandedVideoKey((prev) =>
+                          prev === group.key ? null : group.key,
+                        );
+                      }
+                    }}
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5 px-2 rounded-xl transition cursor-pointer ${
+                      isExpanded
+                        ? "bg-obsidian-850/70 ring-1 ring-gold-500/30"
+                        : "hover:bg-obsidian-850/40"
+                    }`}
+                  >
                   <div className="flex items-center gap-3">
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-bold ${medalColor}`}
@@ -1872,6 +1895,7 @@ export function AnalyticsClient({
                         {listingSlug && (
                           <Link
                             href={`/listings/${listingSlug}`}
+                            onClick={(e) => e.stopPropagation()}
                             className="font-mono text-xs font-bold text-gold-300 hover:underline"
                           >
                             {item.listing?.bina_id
@@ -1928,6 +1952,7 @@ export function AnalyticsClient({
                                   href={p.post_url}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
                                   className="underline hover:text-white ml-0.5"
                                 >
                                   Aç
@@ -1937,7 +1962,8 @@ export function AnalyticsClient({
                                 <button
                                   type="button"
                                   title={`${isTt ? "TikTok" : "IG"} statistikasını yenilə`}
-                                  onClick={() => {
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     setEditingPub(p);
                                     setEditViews(String(ov ? ov.views_count : p.views_count || 0));
                                     setEditLikes(String(ov ? ov.likes_count : p.likes_count || 0));
@@ -2007,13 +2033,178 @@ export function AnalyticsClient({
                         href={item.post_url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
                         className="exec-btn-secondary text-xs px-2.5 py-1.5 shrink-0"
                       >
                         <span>Aç</span>
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     )}
+                    <ChevronDown
+                      className={`h-4 w-4 text-slate-400 shrink-0 transition-transform ${
+                        isExpanded ? "rotate-180 text-gold-300" : ""
+                      }`}
+                    />
                   </div>
+                </div>
+
+                {isExpanded && (
+                  <div className="mt-1.5 mb-2 mx-2 rounded-xl border border-slate-800/90 bg-obsidian-950/75 p-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {group.platforms.map((p) => {
+                        const ov = metricOverrides[p.id];
+                        const pViews = ov ? ov.views_count : p.views_count || 0;
+                        const pLikes = ov ? ov.likes_count : p.likes_count || 0;
+                        const pComments = ov ? ov.comments_count : p.comments_count || 0;
+                        const pShares = ov ? ov.shares_count : p.shares_count || 0;
+                        const raw = p as unknown as {
+                          reach_count?: number | null;
+                          avg_watch_sec?: number | null;
+                          saves_count?: number | null;
+                          last_scraped_at?: string | null;
+                        };
+                        const pReach = Number(raw.reach_count || 0);
+                        const pSaves = Number(raw.saves_count || 0);
+                        const pWatch =
+                          typeof raw.avg_watch_sec === "number" && raw.avg_watch_sec > 0
+                            ? raw.avg_watch_sec
+                            : null;
+                        const pEr =
+                          pViews > 0
+                            ? (((pLikes + pComments + pShares + pSaves) / pViews) * 100).toFixed(2)
+                            : "0.00";
+                        const isTt = (p.channel || "").toUpperCase() === "TIKTOK";
+
+                        return (
+                          <div
+                            key={p.id}
+                            className={`rounded-xl border p-3 space-y-2.5 ${
+                              isTt
+                                ? "border-sky-500/25 bg-sky-500/[0.04]"
+                                : "border-pink-500/25 bg-pink-500/[0.04]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className={`rounded-md px-2 py-0.5 text-[11px] font-bold border ${
+                                    isTt
+                                      ? "bg-sky-500/15 text-sky-300 border-sky-500/35"
+                                      : "bg-pink-500/15 text-pink-300 border-pink-500/35"
+                                  }`}
+                                >
+                                  {isTt ? "TikTok" : "Instagram Reels"}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-300 truncate">
+                                  {p.target_account_handle || itemNiche}
+                                </span>
+                                {p.published_at && (
+                                  <span className="text-[10px] text-slate-500 shrink-0">
+                                    • {formatRelativeAz(p.published_at)}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {p.post_url && (
+                                  <a
+                                    href={p.post_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-obsidian-900 px-2 py-1 text-[10px] font-semibold text-slate-200 hover:text-white hover:border-slate-500"
+                                  >
+                                    <span>Videonu Aç</span>
+                                    <ExternalLink className="h-2.5 w-2.5" />
+                                  </a>
+                                )}
+                                {canEditMetrics && (
+                                  <button
+                                    type="button"
+                                    title="Statistikanı redaktə et"
+                                    onClick={() => {
+                                      setEditingPub(p);
+                                      setEditViews(String(pViews));
+                                      setEditLikes(String(pLikes));
+                                      setEditComments(String(pComments));
+                                      setEditShares(String(pShares));
+                                      setMetricsError(null);
+                                    }}
+                                    className="rounded-lg border border-slate-700/80 bg-obsidian-900 p-1 text-slate-300 hover:text-white hover:border-slate-500"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-4 gap-2 text-center">
+                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
+                                <p className="text-[10px] text-slate-400">Baxış</p>
+                                <p className="text-xs font-bold text-slate-100">
+                                  {formatCompactNumber(pViews)}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
+                                <p className="text-[10px] text-slate-400">Reach</p>
+                                <p className="text-xs font-bold text-slate-100">
+                                  {pReach > 0 ? formatCompactNumber(pReach) : "—"}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
+                                <p className="text-[10px] text-slate-400">Orta Baxış</p>
+                                <p className="text-xs font-bold text-emerald-300">
+                                  {pWatch !== null ? `${pWatch}s` : "—"}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
+                                <p className="text-[10px] text-slate-400">ER%</p>
+                                <p className="text-xs font-bold text-gold-300">
+                                  {pEr}%
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
+                                <p className="text-[10px] text-slate-400">Bəyənmə</p>
+                                <p className="text-xs font-bold text-rose-300">
+                                  {formatCompactNumber(pLikes)}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
+                                <p className="text-[10px] text-slate-400">Şərh</p>
+                                <p className="text-xs font-bold text-slate-200">
+                                  {formatCompactNumber(pComments)}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
+                                <p className="text-[10px] text-slate-400">Paylaşım</p>
+                                <p className="text-xs font-bold text-slate-200">
+                                  {formatCompactNumber(pShares)}
+                                </p>
+                              </div>
+                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
+                                <p className="text-[10px] text-slate-400">Saxlama</p>
+                                <p className="text-xs font-bold text-emerald-300">
+                                  {formatCompactNumber(pSaves)}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+                              <span>
+                                Son yenilənmə:{" "}
+                                {raw.last_scraped_at
+                                  ? formatRelativeAz(raw.last_scraped_at)
+                                  : "Hələ yoxdur"}
+                              </span>
+                              <span>
+                                NER: <strong className="text-gold-300">{p.ner_score ?? "—"}</strong> • Lead:{" "}
+                                <strong className="text-slate-200">{p.leads_count || 0}</strong>
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 </div>
               );
             })}
