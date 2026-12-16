@@ -349,6 +349,15 @@ export function normalizeGrowthPlanConfig(
       typeof raw?.last_social_digest_date === "string"
         ? raw.last_social_digest_date
         : null,
+    skip_info_day_dates: Array.isArray(raw?.skip_info_day_dates)
+      ? Array.from(
+          new Set(
+            raw.skip_info_day_dates.filter(
+              (d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
+            )
+          )
+        ).slice(-14)
+      : [],
   };
 }
 
@@ -1085,12 +1094,13 @@ export function buildGrowthRoadmapPayload(params: {
 
   // Rolling 7-day deterministic slot planner
   const simWeekCounts: Record<ActiveChannelNiche, number> = { ...postsThisWeekByNiche };
+  const skipInfoDayDates = new Set(config.skip_info_day_dates ?? []);
   const rolling7dSlots: RecommendedSlot[] = [];
 
   for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
     const dateBaku = addDaysToBakuDate(bakuNow.date_baku, dayOffset);
     const dayType = getBakuDayType(dateBaku);
-    const isInfoDay = getBakuWeekdayUtc(dateBaku) === 3; // Çərşənbə = Məlumat Videosu Günü (3 hesab × 2 platforma)
+    const isInfoDay = getBakuWeekdayUtc(dateBaku) === 3 && !skipInfoDayDates.has(dateBaku); // Çərşənbə = Məlumat Videosu Günü (3 hesab × 2 platforma)
     const isToday = dayOffset === 0;
     const slotsForDay = isToday ? remainingTodayListings : dailyCap;
 
@@ -1373,7 +1383,8 @@ export function buildGrowthRoadmapPayload(params: {
     ...(params.igAccountInsights ? { ig_account_insights: params.igAccountInsights } : {}),
     ...(params.tiktokAccountInsights ? { tiktok_account_insights: params.tiktokAccountInsights } : {}),
     daily_ticks: params.dailyTicks ?? [],
-    is_info_day_today: getBakuWeekdayUtc(bakuNow.date_baku) === 3,
+    is_info_day_today:
+      getBakuWeekdayUtc(bakuNow.date_baku) === 3 && !skipInfoDayDates.has(bakuNow.date_baku),
     is_weekly_review_day: getBakuWeekdayUtc(bakuNow.date_baku) === 0,
   };
 }

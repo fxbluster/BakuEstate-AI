@@ -586,6 +586,7 @@ export interface GrowthPlanConfig {
   monthly_lead_target: number;
   telegram_reminders_enabled: boolean;
   last_social_digest_date?: string | null;
+  skip_info_day_dates?: string[];
 }
 
 export interface BayesianHourScore {

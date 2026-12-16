@@ -51,6 +51,32 @@ export async function PUT(request: Request) {
   const existingRules = (settings?.niche_rules_json || {}) as Record<string, unknown>;
   const existingPlan = (existingRules.growth_plan || {}) as Record<string, unknown>;
 
+  const existingSkipDates = Array.isArray(existingPlan.skip_info_day_dates)
+    ? existingPlan.skip_info_day_dates.filter(
+        (d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
+      )
+    : [];
+
+  let nextSkipDates = existingSkipDates;
+  if (Array.isArray(body.skip_info_day_dates)) {
+    nextSkipDates = body.skip_info_day_dates.filter(
+      (d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
+    );
+  } else if (
+    typeof body.skip_info_day_date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(body.skip_info_day_date) &&
+    typeof body.skip_info_day === "boolean"
+  ) {
+    const targetDate = body.skip_info_day_date;
+    const set = new Set(existingSkipDates);
+    if (body.skip_info_day) {
+      set.add(targetDate);
+    } else {
+      set.delete(targetDate);
+    }
+    nextSkipDates = Array.from(set);
+  }
+
   const mergedRaw: Record<string, unknown> = {
     ...existingPlan,
     ...(body.daily_listing_cap_override !== undefined
@@ -73,6 +99,7 @@ export async function PUT(request: Request) {
     ...(typeof body.telegram_reminders_enabled === "boolean"
       ? { telegram_reminders_enabled: body.telegram_reminders_enabled }
       : {}),
+    skip_info_day_dates: nextSkipDates,
   };
 
   const normalized = normalizeGrowthPlanConfig(mergedRaw);

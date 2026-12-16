@@ -758,7 +758,7 @@ class BakuLocalWorker:
         elif not auto_render_enabled:
             logger.info("Auto-render is disabled in agency_settings; SCRAPE_NEW will only collect listings without queueing renders.")
             enqueue_renders = False
-        elif not specific_id and _baku_now().weekday() == 2:
+        elif not specific_id and _baku_now().weekday() == 2 and not self._is_info_day_skipped(job.get("agency_id")):
             logger.info("Məlumat Videosu Günü (Çərşənbə Bakı): avtomatik elan videosu renderi dayandırıldı.")
             enqueue_renders = False
         elif not specific_id:
@@ -963,6 +963,29 @@ class BakuLocalWorker:
         if not isinstance(settings, dict) or "auto_render_enabled" not in settings:
             return True
         return bool(settings.get("auto_render_enabled"))
+
+    def _is_info_day_skipped(self, agency_id: Optional[str]) -> bool:
+        """Returns True if today's Baku date is in niche_rules_json.growth_plan.skip_info_day_dates."""
+        aid = str(agency_id or "").strip()
+        if not aid:
+            return False
+        getter = getattr(self.repo, "get_agency_settings", None)
+        if not callable(getter):
+            return False
+        settings = getter(aid)
+        if not isinstance(settings, dict):
+            return False
+        rules = settings.get("niche_rules_json")
+        if not isinstance(rules, dict):
+            return False
+        plan = rules.get("growth_plan")
+        if not isinstance(plan, dict):
+            return False
+        skip_dates = plan.get("skip_info_day_dates")
+        if not isinstance(skip_dates, list):
+            return False
+        today_baku = _baku_now().strftime("%Y-%m-%d")
+        return today_baku in skip_dates
 
     def _check_auto_render_guardrails(
         self,

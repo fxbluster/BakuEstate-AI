@@ -368,6 +368,19 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
       leads30d: 0,
     });
     expect(nextWedPayload.content_tip?.id).not.toBe(wedPayload.content_tip?.id);
+
+    const skippedWedPayload = buildGrowthRoadmapPayload({
+      now: new Date("2026-12-16T06:00:00Z"),
+      growthPlanRaw: {
+        started_at: "2026-12-14T00:00:00+04:00",
+        skip_info_day_dates: ["2026-12-16"],
+      },
+      publications: [],
+      readyDraftsByNiche: { AFFORDABLE: 1, GENERAL: 1, LUXURY: 1 },
+      leads30d: 0,
+    });
+    expect(skippedWedPayload.is_info_day_today).toBe(false);
+    expect(skippedWedPayload.rolling_7d_slots.filter((s) => s.is_today).every((s) => !s.is_info_day)).toBe(true);
   });
 
   it("normalizes A/B winners and platform-gap diagnostics by niche median and platform", () => {

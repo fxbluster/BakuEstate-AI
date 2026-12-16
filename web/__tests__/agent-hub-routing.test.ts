@@ -330,6 +330,10 @@ describe("Agent Hub Routing & Context Management", () => {
           case "TOGGLE_AUTO_RENDER":
           case "TRIGGER_MISSING_RENDERS":
           case "UPDATE_GROWTH_CONFIG":
+          case "TOGGLE_INFO_DAY_SKIP":
+          case "RUN_LIVENESS_CHECK":
+          case "SYNC_SOCIAL_METRICS":
+          case "QUEUE_LISTING_RENDER":
             handledTypes.push(card.type);
             break;
           default: {

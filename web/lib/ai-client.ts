@@ -58,6 +58,29 @@ export type ActionCardPayload =
       monthly_view_target?: number;
       monthly_lead_target?: number;
       daily_listing_cap_override?: number | null;
+      telegram_reminders_enabled?: boolean;
+      label?: string;
+    }
+  | {
+      type: "TOGGLE_INFO_DAY_SKIP";
+      date_baku: string;
+      skip: boolean;
+      label?: string;
+    }
+  | {
+      type: "RUN_LIVENESS_CHECK";
+      label?: string;
+    }
+  | {
+      type: "SYNC_SOCIAL_METRICS";
+      platform: "ALL" | "INSTAGRAM" | "TIKTOK";
+      label?: string;
+    }
+  | {
+      type: "QUEUE_LISTING_RENDER";
+      listing_id: string;
+      bina_id: string;
+      target_account?: string;
       label?: string;
     };
 

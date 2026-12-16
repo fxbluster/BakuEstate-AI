@@ -90,6 +90,46 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
             ...(card.daily_listing_cap_override !== undefined
               ? { daily_listing_cap_override: card.daily_listing_cap_override }
               : {}),
+            ...(typeof card.telegram_reminders_enabled === "boolean"
+              ? { telegram_reminders_enabled: card.telegram_reminders_enabled }
+              : {}),
+          }),
+        });
+      } else if (card.type === "TOGGLE_INFO_DAY_SKIP") {
+        res = await fetch("/api/growth/roadmap", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            skip_info_day_date: card.date_baku,
+            skip_info_day: card.skip,
+          }),
+        });
+      } else if (card.type === "RUN_LIVENESS_CHECK") {
+        res = await fetch("/api/pipeline/liveness-now", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+      } else if (card.type === "SYNC_SOCIAL_METRICS") {
+        if (card.platform === "INSTAGRAM") {
+          res = await fetch("/api/analytics/sync-instagram", { method: "POST" });
+        } else if (card.platform === "TIKTOK") {
+          res = await fetch("/api/analytics/sync-tiktok", { method: "POST" });
+        } else {
+          const [igRes, ttRes] = await Promise.all([
+            fetch("/api/analytics/sync-instagram", { method: "POST" }),
+            fetch("/api/analytics/sync-tiktok", { method: "POST" }),
+          ]);
+          res = igRes.ok ? ttRes : igRes;
+        }
+      } else if (card.type === "QUEUE_LISTING_RENDER") {
+        res = await fetch("/api/pipeline/queue-render", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            listing_id: card.listing_id,
+            target_account: card.target_account || "@bakuestate.official",
+            job_type: "RENDER_INITIAL",
           }),
         });
       } else {
@@ -400,7 +440,11 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
     card.type === "TOGGLE_SLOT_TICK" ||
     card.type === "TOGGLE_AUTO_RENDER" ||
     card.type === "TRIGGER_MISSING_RENDERS" ||
-    card.type === "UPDATE_GROWTH_CONFIG"
+    card.type === "UPDATE_GROWTH_CONFIG" ||
+    card.type === "TOGGLE_INFO_DAY_SKIP" ||
+    card.type === "RUN_LIVENESS_CHECK" ||
+    card.type === "SYNC_SOCIAL_METRICS" ||
+    card.type === "QUEUE_LISTING_RENDER"
   ) {
     const title =
       card.label ||
@@ -412,7 +456,17 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
             : "Avtomatik (09–10) rejimini söndür"
           : card.type === "TRIGGER_MISSING_RENDERS"
             ? "Çatışmayanı Düzəlt (1/hesab)"
-            : "Yol Xəritəsi hədəflərini yenilə");
+            : card.type === "TOGGLE_INFO_DAY_SKIP"
+              ? card.skip
+                ? "Məlumat Gününü keç (normal elan günü)"
+                : "Məlumat Gününü bərpa et"
+              : card.type === "RUN_LIVENESS_CHECK"
+                ? "Paylaşılan elanları indi yoxla"
+                : card.type === "SYNC_SOCIAL_METRICS"
+                  ? "Sosial media rəqəmlərini yenilə"
+                  : card.type === "QUEUE_LISTING_RENDER"
+                    ? `#${card.bina_id} üçün video hazırla`
+                    : "Yol Xəritəsi hədəflərini yenilə");
 
     const detail =
       card.type === "TOGGLE_SLOT_TICK"
@@ -421,19 +475,30 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
           ? `auto_render_enabled = ${card.enabled ? "AÇIQ" : "BAĞLI"}`
           : card.type === "TRIGGER_MISSING_RENDERS"
             ? "Yalnız hazır videosu olmayan hesab üçün 1 video"
-            : [
-                card.weekly_video_target !== undefined
-                  ? `Həftəlik: ${card.weekly_video_target}`
-                  : null,
-                card.monthly_view_target !== undefined
-                  ? `30G Baxış: ${card.monthly_view_target}`
-                  : null,
-                card.monthly_lead_target !== undefined
-                  ? `30G Müştəri: ${card.monthly_lead_target}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" • ") || "Konfiqurasiya yeniləməsi";
+            : card.type === "TOGGLE_INFO_DAY_SKIP"
+              ? `${card.date_baku} • ${card.skip ? "Normal elan rejimi aktiv ediləcək" : "Çərşənbə Məlumat Günü bərpa ediləcək"}`
+              : card.type === "RUN_LIVENESS_CHECK"
+                ? "bina.az üzərindən satış və qiymət düşməsini canlı yoxlayır"
+                : card.type === "SYNC_SOCIAL_METRICS"
+                  ? `Platforma: ${card.platform === "ALL" ? "Instagram + TikTok" : card.platform}`
+                  : card.type === "QUEUE_LISTING_RENDER"
+                    ? `Elan #${card.bina_id} • ${card.target_account || "@bakuestate.official"}`
+                    : [
+                        card.weekly_video_target !== undefined
+                          ? `Həftəlik: ${card.weekly_video_target}`
+                          : null,
+                        card.monthly_view_target !== undefined
+                          ? `30G Baxış: ${card.monthly_view_target}`
+                          : null,
+                        card.monthly_lead_target !== undefined
+                          ? `30G Müştəri: ${card.monthly_lead_target}`
+                          : null,
+                        typeof card.telegram_reminders_enabled === "boolean"
+                          ? `Telegram: ${card.telegram_reminders_enabled ? "Açıq" : "Bağlı"}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" • ") || "Konfiqurasiya yeniləməsi";
 
     return (
       <div className="mt-2.5 rounded-xl border border-gold-500/35 bg-gradient-to-br from-gold-500/10 via-obsidian-950 to-obsidian-900 p-3 shadow-md">

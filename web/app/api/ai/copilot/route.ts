@@ -1260,7 +1260,24 @@ Tələb olunan çıxış JSON formatı:
     "monthly_view_target": 10000,
     "monthly_lead_target": 5,
     "daily_listing_cap_override": 3,
+    "telegram_reminders_enabled": true,
     "label": "Yol xəritəsi hədəflərini yenilə"
+  } VƏ YA {
+    "type": "TOGGLE_INFO_DAY_SKIP",
+    "date_baku": "${roadmapTodayDate || "YYYY-MM-DD"}",
+    "skip": true,
+    "label": "Bugünkü Məlumat Gününü keç (normal elan gününə çevir)"
+  } VƏ YA {
+    "type": "RUN_LIVENESS_CHECK",
+    "label": "Paylaşılan elanları indi yoxla (satış/qiymət)"
+  } VƏ YA {
+    "type": "SYNC_SOCIAL_METRICS",
+    "platform": "ALL | INSTAGRAM | TIKTOK",
+    "label": "Sosial media statistikalarını indi yenilə"
+  } VƏ YA {
+    "type": "QUEUE_LISTING_RENDER",
+    "bina_id": "6688946",
+    "label": "Bu elana video hazırla"
   }
 }
 `;
@@ -1277,16 +1294,24 @@ Tələb olunan çıxış JSON formatı:
             | "TOGGLE_SLOT_TICK"
             | "TOGGLE_AUTO_RENDER"
             | "TRIGGER_MISSING_RENDERS"
-            | "UPDATE_GROWTH_CONFIG";
+            | "UPDATE_GROWTH_CONFIG"
+            | "TOGGLE_INFO_DAY_SKIP"
+            | "RUN_LIVENESS_CHECK"
+            | "SYNC_SOCIAL_METRICS"
+            | "QUEUE_LISTING_RENDER";
           date_baku?: string;
           niche?: string;
           account_handle?: string;
           enabled?: boolean;
+          skip?: boolean;
+          platform?: string;
+          bina_id?: string;
           label?: string;
           weekly_video_target?: number;
           monthly_view_target?: number;
           monthly_lead_target?: number;
           daily_listing_cap_override?: number | null;
+          telegram_reminders_enabled?: boolean;
           cardType?:
             | "VIDEO_INSPECTION"
             | "ANALYTICS_TELEMETRY"
@@ -1451,8 +1476,78 @@ Tələb olunan çıxış JSON formatı:
             ...(parsed.action_payload.daily_listing_cap_override !== undefined
               ? { daily_listing_cap_override: parsed.action_payload.daily_listing_cap_override }
               : {}),
+            ...(typeof parsed.action_payload.telegram_reminders_enabled === "boolean"
+              ? { telegram_reminders_enabled: parsed.action_payload.telegram_reminders_enabled }
+              : {}),
             label: parsed.action_payload.label || "Yol xəritəsi hədəflərini yenilə",
           };
+        } else if (
+          parsed.action_payload.type === "TOGGLE_INFO_DAY_SKIP" &&
+          typeof parsed.action_payload.skip === "boolean"
+        ) {
+          const dateBaku = String(parsed.action_payload.date_baku || roadmapTodayDate || "").trim();
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dateBaku)) {
+            resolvedActionPayload = {
+              type: "TOGGLE_INFO_DAY_SKIP",
+              date_baku: dateBaku,
+              skip: parsed.action_payload.skip,
+              label:
+                parsed.action_payload.label ||
+                (parsed.action_payload.skip
+                  ? "Məlumat Gününü keç (normal elan gününə çevir)"
+                  : "Məlumat Gününü bərpa et"),
+            };
+          }
+        } else if (parsed.action_payload.type === "RUN_LIVENESS_CHECK") {
+          resolvedActionPayload = {
+            type: "RUN_LIVENESS_CHECK",
+            label: parsed.action_payload.label || "Paylaşılan elanları indi yoxla",
+          };
+        } else if (parsed.action_payload.type === "SYNC_SOCIAL_METRICS") {
+          const rawPlat = String(parsed.action_payload.platform || "ALL").toUpperCase();
+          const platform =
+            rawPlat === "INSTAGRAM" || rawPlat === "TIKTOK" ? rawPlat : "ALL";
+          resolvedActionPayload = {
+            type: "SYNC_SOCIAL_METRICS",
+            platform,
+            label:
+              parsed.action_payload.label ||
+              (platform === "INSTAGRAM"
+                ? "Instagram rəqəmlərini yenilə"
+                : platform === "TIKTOK"
+                  ? "TikTok rəqəmlərini yenilə"
+                  : "IG & TikTok rəqəmlərini yenilə"),
+          };
+        } else if (parsed.action_payload.type === "QUEUE_LISTING_RENDER") {
+          const rawCode = String(
+            parsed.action_payload.bina_id || parsed.action_payload.listing_code || ""
+          )
+            .replace(/[^0-9]/g, "")
+            .trim();
+          if (rawCode) {
+            const { data: foundListing } = await supabaseAdmin
+              .from("listings")
+              .select("id, bina_id, canonical_niche")
+              .eq("agency_id", operator.agencyId)
+              .eq("bina_id", rawCode)
+              .maybeSingle();
+            if (foundListing?.id) {
+              const niche = String(foundListing.canonical_niche || "GENERAL").toUpperCase();
+              const targetAccount =
+                niche === "AFFORDABLE"
+                  ? "@baku.serfeli.evler"
+                  : niche === "LUXURY"
+                    ? "@bakuestate.premium"
+                    : "@bakuestate.official";
+              resolvedActionPayload = {
+                type: "QUEUE_LISTING_RENDER",
+                listing_id: foundListing.id,
+                bina_id: String(foundListing.bina_id || rawCode),
+                target_account: targetAccount,
+                label: parsed.action_payload.label || `#${rawCode} üçün video hazırla`,
+              };
+            }
+          }
         }
       }
 
