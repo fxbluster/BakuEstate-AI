@@ -1205,46 +1205,71 @@ export function AnalyticsClient({
             ref={ssInputRef}
             type="file"
             accept="image/png,image/jpeg,image/webp"
+            multiple
             className="hidden"
             onChange={async (e) => {
-              const file = e.target.files?.[0];
+              const files = Array.from(e.target.files ?? []);
               e.target.value = "";
-              if (!file) return;
+              if (files.length === 0) return;
               setImportingSs(true);
-              setSsMsg(null);
+              setSsMsg(files.length > 1 ? `0/${files.length} oxunur...` : null);
+              let okCount = 0;
+              const tags: string[] = [];
+              const errors: string[] = [];
+              let singleSuccessMsg: string | null = null;
               try {
-                const fd = new FormData();
-                fd.append("image", file);
-                const res = await fetch("/api/analytics/import-screenshot", {
-                  method: "POST",
-                  body: fd,
-                });
-                const json = (await res.json().catch(() => null)) as {
-                  ok?: boolean;
-                  error?: string;
-                  bina_id?: string | null;
-                  extracted?: {
-                    views_count?: number | null;
-                    avg_watch_sec?: number | null;
-                    saves_count?: number | null;
-                  };
-                } | null;
-                if (res.ok && json?.ok) {
-                  const tag = json.bina_id ? `#${json.bina_id}` : "Video";
-                  const parts: string[] = [];
-                  if (json.extracted?.views_count != null)
-                    parts.push(`${json.extracted.views_count} baxış`);
-                  if (json.extracted?.avg_watch_sec != null)
-                    parts.push(`${json.extracted.avg_watch_sec}s`);
-                  if (json.extracted?.saves_count != null)
-                    parts.push(`${json.extracted.saves_count} save`);
-                  setSsMsg(`${tag} yeniləndi (${parts.join(", ") || "OK"})`);
-                  router.refresh();
-                } else {
-                  setSsMsg(json?.error || "SS oxuna bilmədi");
+                for (let i = 0; i < files.length; i++) {
+                  if (files.length > 1) {
+                    setSsMsg(`${i + 1}/${files.length} oxunur...`);
+                  }
+                  const fd = new FormData();
+                  fd.append("image", files[i]);
+                  try {
+                    const res = await fetch("/api/analytics/import-screenshot", {
+                      method: "POST",
+                      body: fd,
+                    });
+                    const json = (await res.json().catch(() => null)) as {
+                      ok?: boolean;
+                      error?: string;
+                      bina_id?: string | null;
+                      extracted?: {
+                        views_count?: number | null;
+                        avg_watch_sec?: number | null;
+                        saves_count?: number | null;
+                      };
+                    } | null;
+                    if (res.ok && json?.ok) {
+                      okCount++;
+                      const tag = json.bina_id ? `#${json.bina_id}` : "Video";
+                      if (!tags.includes(tag)) tags.push(tag);
+                      if (files.length === 1) {
+                        const parts: string[] = [];
+                        if (json.extracted?.views_count != null)
+                          parts.push(`${json.extracted.views_count} baxış`);
+                        if (json.extracted?.avg_watch_sec != null)
+                          parts.push(`${json.extracted.avg_watch_sec}s`);
+                        if (json.extracted?.saves_count != null)
+                          parts.push(`${json.extracted.saves_count} save`);
+                        singleSuccessMsg = `${tag} yeniləndi (${parts.join(", ") || "OK"})`;
+                      }
+                    } else {
+                      errors.push(json?.error || "SS oxuna bilmədi");
+                    }
+                  } catch {
+                    errors.push("Şəbəkə xətası");
+                  }
                 }
-              } catch {
-                setSsMsg("Şəbəkə xətası");
+                if (okCount > 0) {
+                  router.refresh();
+                }
+                if (files.length === 1) {
+                  setSsMsg(singleSuccessMsg || errors[0] || "SS oxuna bilmədi");
+                } else if (errors.length === 0) {
+                  setSsMsg(`${okCount}/${files.length} SS yeniləndi (${tags.join(", ")})`);
+                } else {
+                  setSsMsg(`${okCount}/${files.length} SS yeniləndi • ${errors.length} xəta: ${errors[0]}`);
+                }
               } finally {
                 setImportingSs(false);
               }
