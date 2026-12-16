@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AiBriefCards } from "@/components/AiBriefCards";
 import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
@@ -25,6 +25,7 @@ import {
   Sparkles,
   TrendingUp,
   Trophy,
+  Upload,
   Users,
   Video,
   X,
@@ -256,6 +257,9 @@ export function AnalyticsClient({
   const [syncIgMsg, setSyncIgMsg] = useState<string | null>(null);
   const [syncingTt, setSyncingTt] = useState(false);
   const [syncTtMsg, setSyncTtMsg] = useState<string | null>(null);
+  const [importingSs, setImportingSs] = useState(false);
+  const [ssMsg, setSsMsg] = useState<string | null>(null);
+  const ssInputRef = useRef<HTMLInputElement>(null);
   const canEditMetrics =
     memberRole === "ADMIN" || memberRole === "SMM" || memberRole === "BROKER";
 
@@ -1196,6 +1200,68 @@ export function AnalyticsClient({
           </button>
           {syncTtMsg && (
             <span className="text-[11px] text-sky-300">{syncTtMsg}</span>
+          )}
+          <input
+            ref={ssInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              setImportingSs(true);
+              setSsMsg(null);
+              try {
+                const fd = new FormData();
+                fd.append("image", file);
+                const res = await fetch("/api/analytics/import-screenshot", {
+                  method: "POST",
+                  body: fd,
+                });
+                const json = (await res.json().catch(() => null)) as {
+                  ok?: boolean;
+                  error?: string;
+                  bina_id?: string | null;
+                  extracted?: {
+                    views_count?: number | null;
+                    avg_watch_sec?: number | null;
+                    saves_count?: number | null;
+                  };
+                } | null;
+                if (res.ok && json?.ok) {
+                  const tag = json.bina_id ? `#${json.bina_id}` : "Video";
+                  const parts: string[] = [];
+                  if (json.extracted?.views_count != null)
+                    parts.push(`${json.extracted.views_count} baxış`);
+                  if (json.extracted?.avg_watch_sec != null)
+                    parts.push(`${json.extracted.avg_watch_sec}s`);
+                  if (json.extracted?.saves_count != null)
+                    parts.push(`${json.extracted.saves_count} save`);
+                  setSsMsg(`${tag} yeniləndi (${parts.join(", ") || "OK"})`);
+                  router.refresh();
+                } else {
+                  setSsMsg(json?.error || "SS oxuna bilmədi");
+                }
+              } catch {
+                setSsMsg("Şəbəkə xətası");
+              } finally {
+                setImportingSs(false);
+              }
+            }}
+          />
+          <button
+            type="button"
+            disabled={importingSs}
+            onClick={() => ssInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition disabled:opacity-50"
+            title="TikTok Studio və ya Instagram ekran görüntüsündən baxış, save və orta baxış müddətini avtomatik oxuyur"
+          >
+            <Upload className={`h-3 w-3 ${importingSs ? "animate-pulse" : ""}`} />
+            <span>{importingSs ? "SS Oxunur..." : "SS-dən Oxu (AI)"}</span>
+          </button>
+          {ssMsg && (
+            <span className="text-[11px] text-gold-300">{ssMsg}</span>
           )}
           <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
           <span>
