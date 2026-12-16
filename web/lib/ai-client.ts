@@ -82,6 +82,29 @@ export type ActionCardPayload =
       bina_id: string;
       target_account?: string;
       label?: string;
+    }
+  | {
+      type: "SITE_ACTION";
+      op?:
+        | "UPDATE_AGENCY_SETTINGS"
+        | "UPDATE_LISTING_STATUS"
+        | "UPDATE_PUBLICATION"
+        | "CREATE_BUYER_LEAD"
+        | "CREATE_FOLLOWUP_TASK"
+        | "CLEANUP_STUCK_JOBS";
+      params?: Record<string, unknown>;
+      steps?: Array<{
+        op:
+          | "UPDATE_AGENCY_SETTINGS"
+          | "UPDATE_LISTING_STATUS"
+          | "UPDATE_PUBLICATION"
+          | "CREATE_BUYER_LEAD"
+          | "CREATE_FOLLOWUP_TASK"
+          | "CLEANUP_STUCK_JOBS";
+        params: Record<string, unknown>;
+      }>;
+      label?: string;
+      detail?: string;
     };
 
 export interface AgentChatMessage {

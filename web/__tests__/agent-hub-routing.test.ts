@@ -334,6 +334,7 @@ describe("Agent Hub Routing & Context Management", () => {
           case "RUN_LIVENESS_CHECK":
           case "SYNC_SOCIAL_METRICS":
           case "QUEUE_LISTING_RENDER":
+          case "SITE_ACTION":
             handledTypes.push(card.type);
             break;
           default: {

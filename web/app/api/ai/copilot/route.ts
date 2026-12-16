@@ -1278,6 +1278,14 @@ Tələb olunan çıxış JSON formatı:
     "type": "QUEUE_LISTING_RENDER",
     "bina_id": "6688946",
     "label": "Bu elana video hazırla"
+  } VƏ YA {
+    "type": "SITE_ACTION",
+    "op": "UPDATE_AGENCY_SETTINGS | UPDATE_LISTING_STATUS | UPDATE_PUBLICATION | CREATE_BUYER_LEAD | CREATE_FOLLOWUP_TASK | CLEANUP_STUCK_JOBS",
+    "params": {
+      "QEYD": "Yalnız seçilmiş op-a uyğun sahələri yaz: UPDATE_AGENCY_SETTINGS (affordable_max_azn, luxury_min_azn, viral_drop_pct, public_phone, telegram_chat_id, watermark_text, watermark_position); UPDATE_LISTING_STATUS (bina_id, editorial_status: ACTIVE|SOLD|ARCHIVED, owner_notes); UPDATE_PUBLICATION (bina_id, channel: TIKTOK|INSTAGRAM_REELS, post_url, status, views_count, likes_count, comments_count, shares_count, saves_count); CREATE_BUYER_LEAD (client_name, phone, budget_max_azn, preferred_districts, min_rooms, requires_kupca, notes); CREATE_FOLLOWUP_TASK (title, due_at, priority: LOW|MEDIUM|HIGH, bina_id); CLEANUP_STUCK_JOBS (mode: fail_stuck|cancel_queued). Birdən çox dəyişiklik üçün 'steps': [{op, params}, ...] göndərə bilərsən."
+    },
+    "label": "Qısa düymə adı",
+    "detail": "Nə dəyişəcəyinin 1 sətirlik izahı"
   }
 }
 `;
@@ -1298,7 +1306,12 @@ Tələb olunan çıxış JSON formatı:
             | "TOGGLE_INFO_DAY_SKIP"
             | "RUN_LIVENESS_CHECK"
             | "SYNC_SOCIAL_METRICS"
-            | "QUEUE_LISTING_RENDER";
+            | "QUEUE_LISTING_RENDER"
+            | "SITE_ACTION";
+          op?: string;
+          params?: Record<string, unknown>;
+          steps?: Array<{ op: string; params: Record<string, unknown> }>;
+          detail?: string;
           date_baku?: string;
           niche?: string;
           account_handle?: string;
@@ -1547,6 +1560,55 @@ Tələb olunan çıxış JSON formatı:
                 label: parsed.action_payload.label || `#${rawCode} üçün video hazırla`,
               };
             }
+          }
+        } else if (parsed.action_payload.type === "SITE_ACTION") {
+          const allowedOps = new Set([
+            "UPDATE_AGENCY_SETTINGS",
+            "UPDATE_LISTING_STATUS",
+            "UPDATE_PUBLICATION",
+            "CREATE_BUYER_LEAD",
+            "CREATE_FOLLOWUP_TASK",
+            "CLEANUP_STUCK_JOBS",
+          ]);
+          const validSteps = Array.isArray(parsed.action_payload.steps)
+            ? parsed.action_payload.steps.filter(
+                (st) => st && typeof st.op === "string" && allowedOps.has(st.op)
+              )
+            : undefined;
+          const singleOp =
+            typeof parsed.action_payload.op === "string" &&
+            allowedOps.has(parsed.action_payload.op)
+              ? parsed.action_payload.op
+              : undefined;
+          if ((validSteps && validSteps.length > 0) || singleOp) {
+            resolvedActionPayload = {
+              type: "SITE_ACTION",
+              ...(validSteps && validSteps.length > 0
+                ? {
+                    steps: validSteps as Array<{
+                      op:
+                        | "UPDATE_AGENCY_SETTINGS"
+                        | "UPDATE_LISTING_STATUS"
+                        | "UPDATE_PUBLICATION"
+                        | "CREATE_BUYER_LEAD"
+                        | "CREATE_FOLLOWUP_TASK"
+                        | "CLEANUP_STUCK_JOBS";
+                      params: Record<string, unknown>;
+                    }>,
+                  }
+                : {
+                    op: singleOp as
+                      | "UPDATE_AGENCY_SETTINGS"
+                      | "UPDATE_LISTING_STATUS"
+                      | "UPDATE_PUBLICATION"
+                      | "CREATE_BUYER_LEAD"
+                      | "CREATE_FOLLOWUP_TASK"
+                      | "CLEANUP_STUCK_JOBS",
+                    params: parsed.action_payload.params || {},
+                  }),
+              label: parsed.action_payload.label || "Sayt əməliyyatını icra et",
+              detail: parsed.action_payload.detail,
+            };
           }
         }
       }

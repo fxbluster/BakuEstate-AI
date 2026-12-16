@@ -132,6 +132,16 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
             job_type: "RENDER_INITIAL",
           }),
         });
+      } else if (card.type === "SITE_ACTION") {
+        res = await fetch("/api/ai/execute-action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            card.steps && card.steps.length > 0
+              ? { steps: card.steps }
+              : { op: card.op, params: card.params || {} }
+          ),
+        });
       } else {
         return;
       }
@@ -444,7 +454,8 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
     card.type === "TOGGLE_INFO_DAY_SKIP" ||
     card.type === "RUN_LIVENESS_CHECK" ||
     card.type === "SYNC_SOCIAL_METRICS" ||
-    card.type === "QUEUE_LISTING_RENDER"
+    card.type === "QUEUE_LISTING_RENDER" ||
+    card.type === "SITE_ACTION"
   ) {
     const title =
       card.label ||
@@ -466,7 +477,9 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
                   ? "Sosial media rəqəmlərini yenilə"
                   : card.type === "QUEUE_LISTING_RENDER"
                     ? `#${card.bina_id} üçün video hazırla`
-                    : "Yol Xəritəsi hədəflərini yenilə");
+                    : card.type === "SITE_ACTION"
+                      ? "Sayt əməliyyatını icra et"
+                      : "Yol Xəritəsi hədəflərini yenilə");
 
     const detail =
       card.type === "TOGGLE_SLOT_TICK"
@@ -483,7 +496,10 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
                   ? `Platforma: ${card.platform === "ALL" ? "Instagram + TikTok" : card.platform}`
                   : card.type === "QUEUE_LISTING_RENDER"
                     ? `Elan #${card.bina_id} • ${card.target_account || "@bakuestate.official"}`
-                    : [
+                    : card.type === "SITE_ACTION"
+                      ? card.detail ||
+                        (card.steps?.map((s) => s.op).join(" → ") || card.op || "Sistem yeniləməsi")
+                      : [
                         card.weekly_video_target !== undefined
                           ? `Həftəlik: ${card.weekly_video_target}`
                           : null,
