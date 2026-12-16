@@ -327,7 +327,7 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
     expect(sundayPayload.day_type).toBe("SUNDAY");
     expect(sundayPayload.daily_listing_cap).toBe(3);
     expect(sundayPayload.content_tip).toBeDefined();
-    expect(sundayPayload.rolling_7d_slots.length).toBe(19); // 6 listing days * 3 + 1 Wednesday info day * 1
+    expect(sundayPayload.rolling_7d_slots.length).toBe(21); // 7 days * 3 accounts (including Wednesday info day)
 
     for (const slot of sundayPayload.rolling_7d_slots) {
       const ig = slot.platform_times?.INSTAGRAM_REELS;
@@ -355,7 +355,10 @@ describe("growth-roadmap Bayesian & stateless engine", () => {
       leads30d: 0,
     });
     expect(wedPayload.is_info_day_today).toBe(true);
-    expect(wedPayload.rolling_7d_slots.filter((s) => s.is_today).every((s) => s.is_info_day)).toBe(true);
+    const wedTodaySlots = wedPayload.rolling_7d_slots.filter((s) => s.is_today);
+    expect(wedTodaySlots.length).toBe(3);
+    expect(wedTodaySlots.map((s) => s.niche).sort()).toEqual(["AFFORDABLE", "GENERAL", "LUXURY"]);
+    expect(wedTodaySlots.every((s) => s.is_info_day)).toBe(true);
   });
 
   it("normalizes A/B winners and platform-gap diagnostics by niche median and platform", () => {

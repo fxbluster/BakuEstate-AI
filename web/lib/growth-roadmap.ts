@@ -1079,46 +1079,13 @@ export function buildGrowthRoadmapPayload(params: {
   for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
     const dateBaku = addDaysToBakuDate(bakuNow.date_baku, dayOffset);
     const dayType = getBakuDayType(dateBaku);
-    const isInfoDay = getBakuWeekdayUtc(dateBaku) === 3; // Çərşənbə = Məlumat Videosu Günü
+    const isInfoDay = getBakuWeekdayUtc(dateBaku) === 3; // Çərşənbə = Məlumat Videosu Günü (3 hesab × 2 platforma)
     const isToday = dayOffset === 0;
-    const slotsForDay = isInfoDay ? (isToday && remainingTodayListings === 0 ? 0 : 1) : isToday ? remainingTodayListings : dailyCap;
+    const slotsForDay = isToday ? remainingTodayListings : dailyCap;
 
     const daySlots: RecommendedSlot[] = [];
     const usedNichesForDay = new Set<ActiveChannelNiche>();
-    if (isToday && isInfoDay && slotsForDay === 0) {
-      const completedToday = Array.from(completedPlatformsTodayByNiche.GENERAL);
-      const staggered = pickStaggeredPlatformTimes({
-        dayType,
-        niche: "GENERAL",
-        slotIndex: 0,
-        isToday: true,
-        bakuNowHour: bakuNow.hour_baku,
-        remainingPlatforms: [],
-      });
-      daySlots.push({
-        date_baku: dateBaku,
-        day_type: dayType,
-        window_label: staggered.windowLabel,
-        is_past_window: false,
-        time_baku: staggered.primaryTime,
-        hour_baku: staggered.primaryHour,
-        platform_times: {
-          INSTAGRAM_REELS: staggered.igTime,
-          TIKTOK: staggered.ttTime,
-        },
-        niche: "GENERAL",
-        account_handle: handles.GENERAL,
-        platforms_remaining: [],
-        platforms_completed: completedToday,
-        ready_drafts_count: 0,
-        needs_draft: false,
-        suggested_draft: null,
-        is_info_day: true,
-        info_topic: INFO_DAY_TOPICS_BY_NICHE.GENERAL,
-        is_today: true,
-        reason: `${staggered.windowLabel} • Məlumat Videosu Günü (Paylaşıldı)`,
-      });
-    } else if (isToday && !isInfoDay && dailyCap <= 3) {
+    if (isToday && dailyCap <= 3) {
       for (const n of ACTIVE_CHANNEL_NICHES) {
         if (completedPlatformsTodayByNiche[n].size >= 1) {
           usedNichesForDay.add(n);
@@ -1149,14 +1116,18 @@ export function buildGrowthRoadmapPayload(params: {
             account_handle: handles[n],
             platforms_remaining: remainingForNiche,
             platforms_completed: completedToday,
-            ready_drafts_count: params.readyDraftsByNiche[n] || 0,
-            needs_draft: remainingForNiche.length > 0 && (params.readyDraftsByNiche[n] || 0) === 0,
-            suggested_draft: params.readyDraftItemsByNiche?.[n] ?? null,
-            is_info_day: false,
+            ready_drafts_count: isInfoDay ? 0 : params.readyDraftsByNiche[n] || 0,
+            needs_draft:
+              !isInfoDay &&
+              remainingForNiche.length > 0 &&
+              (params.readyDraftsByNiche[n] || 0) === 0,
+            suggested_draft: isInfoDay ? null : (params.readyDraftItemsByNiche?.[n] ?? null),
+            is_info_day: isInfoDay,
+            info_topic: isInfoDay ? INFO_DAY_TOPICS_BY_NICHE[n] : undefined,
             is_today: true,
             reason:
               remainingForNiche.length === 0
-                ? `${staggered.windowLabel} • Paylaşıldı`
+                ? `${staggered.windowLabel} • ${isInfoDay ? "Məlumat Videosu Günü (Paylaşıldı)" : "Paylaşıldı"}`
                 : `${staggered.windowLabel} • 1/2 paylaşılıb (${remainingForNiche.join("+")} qalır)`,
           });
         }
@@ -1164,7 +1135,7 @@ export function buildGrowthRoadmapPayload(params: {
     }
 
     const effectiveSlotsForDay =
-      isToday && !isInfoDay && dailyCap <= 3
+      isToday && dailyCap <= 3
         ? Math.max(0, dailyCap - daySlots.length)
         : slotsForDay;
 
@@ -1175,15 +1146,15 @@ export function buildGrowthRoadmapPayload(params: {
           : [...ACTIVE_CHANNEL_NICHES];
       const pool = candidatePool.length > 0 ? candidatePool : [...ACTIVE_CHANNEL_NICHES];
 
-      const chosenNiche: ActiveChannelNiche = isInfoDay
-        ? "GENERAL"
-        : pool.sort((a, b) => {
-            const aHasDraft = (params.readyDraftsByNiche[a] || 0) > 0 ? 0 : 1;
-            const bHasDraft = (params.readyDraftsByNiche[b] || 0) > 0 ? 0 : 1;
-            if (aHasDraft !== bHasDraft) return aHasDraft - bHasDraft;
-            if (simWeekCounts[a] !== simWeekCounts[b]) return simWeekCounts[a] - simWeekCounts[b];
-            return NICHE_TIE_ORDER[a] - NICHE_TIE_ORDER[b];
-          })[0];
+      const chosenNiche: ActiveChannelNiche = pool.sort((a, b) => {
+        if (!isInfoDay) {
+          const aHasDraft = (params.readyDraftsByNiche[a] || 0) > 0 ? 0 : 1;
+          const bHasDraft = (params.readyDraftsByNiche[b] || 0) > 0 ? 0 : 1;
+          if (aHasDraft !== bHasDraft) return aHasDraft - bHasDraft;
+          if (simWeekCounts[a] !== simWeekCounts[b]) return simWeekCounts[a] - simWeekCounts[b];
+        }
+        return NICHE_TIE_ORDER[a] - NICHE_TIE_ORDER[b];
+      })[0];
 
       usedNichesForDay.add(chosenNiche);
       simWeekCounts[chosenNiche] += 2; // 2 platforms per listing
