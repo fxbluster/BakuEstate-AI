@@ -81,6 +81,7 @@ export type ActionCardPayload =
       listing_id: string;
       bina_id: string;
       target_account?: string;
+      job_type?: "RENDER_INITIAL" | "RERENDER";
       label?: string;
     }
   | {
@@ -91,7 +92,10 @@ export type ActionCardPayload =
         | "UPDATE_PUBLICATION"
         | "CREATE_BUYER_LEAD"
         | "CREATE_FOLLOWUP_TASK"
-        | "CLEANUP_STUCK_JOBS";
+        | "CLEANUP_STUCK_JOBS"
+        | "TOGGLE_INFO_DAY_SKIP"
+        | "TOGGLE_AUTO_RENDER"
+        | "UPDATE_GROWTH_CONFIG";
       params?: Record<string, unknown>;
       steps?: Array<{
         op:
@@ -100,7 +104,10 @@ export type ActionCardPayload =
           | "UPDATE_PUBLICATION"
           | "CREATE_BUYER_LEAD"
           | "CREATE_FOLLOWUP_TASK"
-          | "CLEANUP_STUCK_JOBS";
+          | "CLEANUP_STUCK_JOBS"
+          | "TOGGLE_INFO_DAY_SKIP"
+          | "TOGGLE_AUTO_RENDER"
+          | "UPDATE_GROWTH_CONFIG";
         params: Record<string, unknown>;
       }>;
       label?: string;

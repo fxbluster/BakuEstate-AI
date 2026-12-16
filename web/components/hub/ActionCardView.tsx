@@ -129,7 +129,7 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
           body: JSON.stringify({
             listing_id: card.listing_id,
             target_account: card.target_account || "@bakuestate.official",
-            job_type: "RENDER_INITIAL",
+            job_type: card.job_type || "RENDER_INITIAL",
           }),
         });
       } else if (card.type === "SITE_ACTION") {

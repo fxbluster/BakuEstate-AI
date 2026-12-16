@@ -1103,11 +1103,11 @@ Hər kart üçün:
                   import("@/lib/growth-roadmap-server"),
                   import("@/lib/growth-roadmap"),
                 ]);
-              const [roadmapPayload, settingsRow, eventsRes, pubIdsRes] = await Promise.all([
+              const [roadmapPayload, settingsRow, eventsRes, pubIdsRes, jobsRes, tasksRes, leadsRes] = await Promise.all([
                 loadAgencyGrowthRoadmap(supabaseAdmin, operator.agencyId),
                 supabaseAdmin
                   .from("agency_settings")
-                  .select("auto_render_enabled")
+                  .select("auto_render_enabled, public_phone, telegram_chat_id, niche_rules_json, watermark_preset_json")
                   .eq("agency_id", operator.agencyId)
                   .maybeSingle(),
                 supabaseAdmin
@@ -1122,6 +1122,25 @@ Hər kart üçün:
                   .select("listing_id")
                   .eq("agency_id", operator.agencyId)
                   .eq("status", "PUBLISHED"),
+                supabaseAdmin
+                  .from("pipeline_jobs")
+                  .select("id, job_type, status, error_message, created_at")
+                  .eq("agency_id", operator.agencyId)
+                  .order("created_at", { ascending: false })
+                  .limit(8),
+                supabaseAdmin
+                  .from("follow_up_tasks")
+                  .select("id, title, due_at, priority, status")
+                  .eq("agency_id", operator.agencyId)
+                  .eq("status", "OPEN")
+                  .order("due_at", { ascending: true })
+                  .limit(8),
+                supabaseAdmin
+                  .from("buyer_leads")
+                  .select("id, client_name, phone_normalized, stage, budget_max_azn")
+                  .eq("agency_id", operator.agencyId)
+                  .order("created_at", { ascending: false })
+                  .limit(8),
               ]);
               roadmapTodayDate = roadmapPayload.baku_today;
               const pubSet = new Set(
@@ -1161,11 +1180,19 @@ Hər kart üçün:
                     delta_pct: e.price_delta_pct ?? null,
                   };
                 });
-              growthRoadmapContext = formatGrowthContextForAdvisor(roadmapPayload, {
+              const rulesObj = ((settingsRow.data?.niche_rules_json as Record<string, unknown>) || {}) as Record<string, unknown>;
+              const wmObj = ((settingsRow.data?.watermark_preset_json as Record<string, unknown>) || {}) as Record<string, unknown>;
+              const liveOpsSnapshot = [
+                `CARİ SAYT AYARLARI: affordable_max_azn=${rulesObj.affordable_max_azn ?? 120000}, luxury_min_azn=${rulesObj.luxury_min_azn ?? 250000}, viral_drop_pct=${rulesObj.viral_drop_pct ?? 10}, public_phone=${settingsRow.data?.public_phone ?? ""}, telegram_chat_id=${settingsRow.data?.telegram_chat_id ?? ""}, watermark=${wmObj.text ?? "BakuEstate"}(${wmObj.position ?? "top-left"}).`,
+                `SON İŞ NÖVBƏSİ (pipeline_jobs): ${JSON.stringify(jobsRes.data ?? [])}`,
+                `AÇIQ TAPŞIRIQLAR (follow_up_tasks): ${JSON.stringify(tasksRes.data ?? [])}`,
+                `SON MÜŞTƏRİLƏR (buyer_leads): ${JSON.stringify(leadsRes.data ?? [])}`,
+              ].join("\n");
+              growthRoadmapContext = `${formatGrowthContextForAdvisor(roadmapPayload, {
                 autoRenderEnabled: Boolean(settingsRow.data?.auto_render_enabled),
                 removedAlerts,
                 priceDropAlerts,
-              });
+              })}\n\n${liveOpsSnapshot}`;
             } catch (e) {
               console.warn("[COPILOT AGENT CHAT] Error loading growth roadmap:", e);
             }
@@ -1277,12 +1304,13 @@ Tələb olunan çıxış JSON formatı:
   } VƏ YA {
     "type": "QUEUE_LISTING_RENDER",
     "bina_id": "6688946",
-    "label": "Bu elana video hazırla"
+    "job_type": "RENDER_INITIAL | RERENDER",
+    "label": "Bu elana video hazırla / yenidən yığ"
   } VƏ YA {
     "type": "SITE_ACTION",
-    "op": "UPDATE_AGENCY_SETTINGS | UPDATE_LISTING_STATUS | UPDATE_PUBLICATION | CREATE_BUYER_LEAD | CREATE_FOLLOWUP_TASK | CLEANUP_STUCK_JOBS",
+    "op": "UPDATE_AGENCY_SETTINGS | UPDATE_LISTING_STATUS | UPDATE_PUBLICATION | CREATE_BUYER_LEAD | CREATE_FOLLOWUP_TASK | CLEANUP_STUCK_JOBS | TOGGLE_INFO_DAY_SKIP | TOGGLE_AUTO_RENDER | UPDATE_GROWTH_CONFIG",
     "params": {
-      "QEYD": "Yalnız seçilmiş op-a uyğun sahələri yaz: UPDATE_AGENCY_SETTINGS (affordable_max_azn, luxury_min_azn, viral_drop_pct, public_phone, telegram_chat_id, watermark_text, watermark_position); UPDATE_LISTING_STATUS (bina_id, editorial_status: ACTIVE|SOLD|ARCHIVED, owner_notes); UPDATE_PUBLICATION (bina_id, channel: TIKTOK|INSTAGRAM_REELS, post_url, status, views_count, likes_count, comments_count, shares_count, saves_count); CREATE_BUYER_LEAD (client_name, phone, budget_max_azn, preferred_districts, min_rooms, requires_kupca, notes); CREATE_FOLLOWUP_TASK (title, due_at, priority: LOW|MEDIUM|HIGH, bina_id); CLEANUP_STUCK_JOBS (mode: fail_stuck|cancel_queued). Birdən çox dəyişiklik üçün 'steps': [{op, params}, ...] göndərə bilərsən."
+      "QEYD": "Yalnız seçilmiş op-a uyğun sahələri yaz: UPDATE_AGENCY_SETTINGS (affordable_max_azn, luxury_min_azn, viral_drop_pct, public_phone, telegram_chat_id, watermark_text, watermark_position); UPDATE_LISTING_STATUS (bina_id, editorial_status: ACTIVE|SOLD|ARCHIVED, owner_notes); UPDATE_PUBLICATION (bina_id, channel: TIKTOK|INSTAGRAM_REELS, post_url, status, views_count, likes_count, comments_count, shares_count, saves_count); CREATE_BUYER_LEAD (client_name, phone, budget_max_azn, preferred_districts, min_rooms, requires_kupca, notes); CREATE_FOLLOWUP_TASK (title, due_at, priority: LOW|MEDIUM|HIGH, bina_id); CLEANUP_STUCK_JOBS (mode: fail_stuck|cancel_queued); TOGGLE_INFO_DAY_SKIP (date_baku, skip); TOGGLE_AUTO_RENDER (enabled); UPDATE_GROWTH_CONFIG (weekly_video_target, monthly_view_target, monthly_lead_target, daily_listing_cap_override, telegram_reminders_enabled). Birdən çox dəyişiklik üçün 'steps': [{op, params}, ...] göndərə bilərsən."
     },
     "label": "Qısa düymə adı",
     "detail": "Nə dəyişəcəyinin 1 sətirlik izahı"
@@ -1319,6 +1347,7 @@ Tələb olunan çıxış JSON formatı:
           skip?: boolean;
           platform?: string;
           bina_id?: string;
+          job_type?: string;
           label?: string;
           weekly_video_target?: number;
           monthly_view_target?: number;
@@ -1557,6 +1586,10 @@ Tələb olunan çıxış JSON formatı:
                 listing_id: foundListing.id,
                 bina_id: String(foundListing.bina_id || rawCode),
                 target_account: targetAccount,
+                job_type:
+                  String(parsed.action_payload.job_type || "").toUpperCase() === "RERENDER"
+                    ? "RERENDER"
+                    : "RENDER_INITIAL",
                 label: parsed.action_payload.label || `#${rawCode} üçün video hazırla`,
               };
             }
@@ -1569,6 +1602,9 @@ Tələb olunan çıxış JSON formatı:
             "CREATE_BUYER_LEAD",
             "CREATE_FOLLOWUP_TASK",
             "CLEANUP_STUCK_JOBS",
+            "TOGGLE_INFO_DAY_SKIP",
+            "TOGGLE_AUTO_RENDER",
+            "UPDATE_GROWTH_CONFIG",
           ]);
           const validSteps = Array.isArray(parsed.action_payload.steps)
             ? parsed.action_payload.steps.filter(

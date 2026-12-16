@@ -12,7 +12,10 @@ export interface SiteActionStep {
     | "UPDATE_PUBLICATION"
     | "CREATE_BUYER_LEAD"
     | "CREATE_FOLLOWUP_TASK"
-    | "CLEANUP_STUCK_JOBS";
+    | "CLEANUP_STUCK_JOBS"
+    | "TOGGLE_INFO_DAY_SKIP"
+    | "TOGGLE_AUTO_RENDER"
+    | "UPDATE_GROWTH_CONFIG";
   params: Record<string, unknown>;
 }
 
@@ -302,6 +305,82 @@ async function runSingleStep(
       .lt("started_at", cutoff);
     if (error) throw new Error(error.message);
     return "İlişmiş işlər təmizləndi";
+  }
+
+  if (step.op === "TOGGLE_INFO_DAY_SKIP") {
+    if (role !== "ADMIN" && role !== "SMM") {
+      throw new Error("Yalnız ADMIN və ya SMM Məlumat Gününü dəyişə bilər.");
+    }
+    const dateBaku = typeof p.date_baku === "string" ? p.date_baku.trim() : "";
+    const skip = Boolean(p.skip);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateBaku)) {
+      throw new Error("Etibarlı tarix (YYYY-MM-DD) tələb olunur.");
+    }
+    const { data: current } = await supabase
+      .from("agency_settings")
+      .select("niche_rules_json")
+      .eq("agency_id", agencyId)
+      .maybeSingle();
+    const rules = ((current?.niche_rules_json as Record<string, unknown>) || {}) as Record<string, unknown>;
+    const plan = ((rules.growth_plan as Record<string, unknown>) || {}) as Record<string, unknown>;
+    const existing = Array.isArray(plan.skip_info_day_dates)
+      ? plan.skip_info_day_dates.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d))
+      : [];
+    const set = new Set(existing);
+    if (skip) set.add(dateBaku);
+    else set.delete(dateBaku);
+    const nextRules = {
+      ...rules,
+      growth_plan: { ...plan, skip_info_day_dates: Array.from(set).slice(-14) },
+    };
+    const { error } = await supabase
+      .from("agency_settings")
+      .update({ niche_rules_json: nextRules })
+      .eq("agency_id", agencyId);
+    if (error) throw new Error(error.message);
+    return skip ? `${dateBaku} Məlumat Günü keçildi` : `${dateBaku} Məlumat Günü bərpa edildi`;
+  }
+
+  if (step.op === "TOGGLE_AUTO_RENDER") {
+    if (role !== "ADMIN" && role !== "SMM") {
+      throw new Error("Yalnız ADMIN və ya SMM avtomatik rejimi dəyişə bilər.");
+    }
+    const enabled = Boolean(p.enabled);
+    const { error } = await supabase
+      .from("agency_settings")
+      .update({ auto_render_enabled: enabled })
+      .eq("agency_id", agencyId);
+    if (error) throw new Error(error.message);
+    return `Avtomatik rejim ${enabled ? "açıldı" : "bağlandı"}`;
+  }
+
+  if (step.op === "UPDATE_GROWTH_CONFIG") {
+    if (role !== "ADMIN" && role !== "SMM") {
+      throw new Error("Yalnız ADMIN və ya SMM yol xəritəsi hədəflərini dəyişə bilər.");
+    }
+    const { data: current } = await supabase
+      .from("agency_settings")
+      .select("niche_rules_json")
+      .eq("agency_id", agencyId)
+      .maybeSingle();
+    const rules = ((current?.niche_rules_json as Record<string, unknown>) || {}) as Record<string, unknown>;
+    const plan = ((rules.growth_plan as Record<string, unknown>) || {}) as Record<string, unknown>;
+    const nextPlan = {
+      ...plan,
+      ...(typeof p.weekly_video_target === "number" ? { weekly_video_target: Math.round(p.weekly_video_target) } : {}),
+      ...(typeof p.monthly_view_target === "number" ? { monthly_view_target: Math.round(p.monthly_view_target) } : {}),
+      ...(typeof p.monthly_lead_target === "number" ? { monthly_lead_target: Math.round(p.monthly_lead_target) } : {}),
+      ...(p.daily_listing_cap_override !== undefined
+        ? { daily_listing_cap_override: p.daily_listing_cap_override === null ? null : Math.round(Number(p.daily_listing_cap_override)) }
+        : {}),
+      ...(typeof p.telegram_reminders_enabled === "boolean" ? { telegram_reminders_enabled: p.telegram_reminders_enabled } : {}),
+    };
+    const { error } = await supabase
+      .from("agency_settings")
+      .update({ niche_rules_json: { ...rules, growth_plan: nextPlan } })
+      .eq("agency_id", agencyId);
+    if (error) throw new Error(error.message);
+    return "Yol xəritəsi hədəfləri yeniləndi";
   }
 
   throw new Error(`Dəstəklənməyən əməliyyat: ${String(step.op)}`);
