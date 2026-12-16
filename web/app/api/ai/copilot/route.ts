@@ -986,6 +986,7 @@ Hər kart üçün:
               leadsCountRes,
               workersRes,
               failedJobsRes,
+              publishedPubsRes,
             ] = await Promise.all([
               supabaseAdmin
                 .from("listings")
@@ -1031,11 +1032,28 @@ Hər kart üçün:
                 .select("id", { count: "exact", head: true })
                 .eq("agency_id", operator.agencyId)
                 .eq("status", "FAILED"),
+              supabaseAdmin
+                .from("publications")
+                .select("listing_id, channel, views_count, published_at")
+                .eq("agency_id", operator.agencyId)
+                .eq("status", "PUBLISHED"),
             ]);
 
             const videoReadyIds = new Set<string>(
               (completedRendersRes.data ?? []).map((r) => String(r.listing_id))
             );
+            const publishedByListing = new Map<string, string[]>();
+            for (const pub of (publishedPubsRes.data ?? []) as Array<{
+              listing_id?: string | null;
+              channel?: string | null;
+              views_count?: number | null;
+            }>) {
+              if (!pub.listing_id) continue;
+              const arr = publishedByListing.get(pub.listing_id) ?? [];
+              const ch = pub.channel === "TIKTOK" ? "TikTok" : "IG";
+              arr.push(`${ch}: ${pub.views_count ?? 0} baxış`);
+              publishedByListing.set(pub.listing_id, arr);
+            }
 
             const mergedMap = new Map<string, NonNullable<typeof recentRes.data>[number]>();
             for (const l of mentionedRes.data ?? []) {
@@ -1069,20 +1087,24 @@ Hər kart üçün:
 
             if (activeListings.length > 0) {
               const listLines = activeListings
-                .map(
-                  (l) =>
-                    `- #${l.bina_id || l.id} (id:${l.id}): ${sanitizeUntrustedListingText(l.title) || "Mənzil"}, ${Number(
-                      l.price_azn_normalized || 0
-                    ).toLocaleString("az-AZ")} AZN (${
-                      sanitizeUntrustedListingText(l.district_normalized || l.location) || "Bakı"
-                    }), Sahə: ${l.area || "-"} m², Otaq: ${
-                      l.rooms || "-"
-                    }, Kupça: ${l.has_bill_of_sale ? "Var" : "Yoxdur"}, Video: ${
-                      videoReadyIds.has(l.id) ? "Hazır" : "Yoxdur"
-                    }, Status: ${l.editorial_status || l.pipeline_status}`
-                )
+                .map((l) => {
+                  const pubInfo = publishedByListing.get(l.id);
+                  const pubText =
+                    pubInfo && pubInfo.length > 0
+                      ? `ARTIQ PAYLAŞILIB (${pubInfo.join(", ")})`
+                      : "HƏLƏ PAYLAŞILMAYIB";
+                  return `- #${l.bina_id || l.id} (id:${l.id}): ${sanitizeUntrustedListingText(l.title) || "Mənzil"}, ${Number(
+                    l.price_azn_normalized || 0
+                  ).toLocaleString("az-AZ")} AZN (${
+                    sanitizeUntrustedListingText(l.district_normalized || l.location) || "Bakı"
+                  }), Sahə: ${l.area || "-"} m², Otaq: ${
+                    l.rooms || "-"
+                  }, Kupça: ${l.has_bill_of_sale ? "Var" : "Yoxdur"}, Video: ${
+                    videoReadyIds.has(l.id) ? "Hazır" : "Yoxdur"
+                  }, Paylaşım: ${pubText}, Status: ${l.editorial_status || l.pipeline_status}`;
+                })
                 .join("\n");
-              activePortfolioSummary = `${telosLine}\n${listLines}`;
+              activePortfolioSummary = `${telosLine}\nQAYDA: "Paylaşım: ARTIQ PAYLAŞILIB" yazılan elanlar artıq TikTok/IG-də yayımlanıb — onları YENİ / SABAHKI paylaşım planına TÖVSİYƏ ETMƏ! Yalnız "HƏLƏ PAYLAŞILMAYIB" olanları və ya yeni elanları planla.\n${listLines}`;
             } else {
               activePortfolioSummary = telosLine;
             }
