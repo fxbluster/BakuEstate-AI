@@ -96,9 +96,9 @@ export const BAKU_SCHEDULE_PRIORS: Record<
 };
 
 const INFO_DAY_TOPICS_BY_NICHE: Record<ActiveChannelNiche, string> = {
-  AFFORDABLE: "Yeni Tikili vs Köhnə Tikili: Gizli Xərclər",
-  GENERAL: "Kupça & İpoteka: Beh verməzdən əvvəl 3 sənəd",
-  LUXURY: "Ağ Şəhər & Sea Breeze: 5 illik İcarə Gəliri",
+  AFFORDABLE: "Eyni pula Bakıda 1 otaq, yoxsa Xırdalanda 3 otaq?",
+  GENERAL: "Kupçasız ev alanda alıcıların düşdüyü 3 tələ",
+  LUXURY: "Yeni tikili vs Köhnə tikili — 5 ildə gizli xərclər",
 };
 
 function getBakuWeekdayUtc(dateBaku: string): number {
@@ -114,52 +114,59 @@ export const PLATFORM_VIEW_MULTIPLIER: Record<"INSTAGRAM_REELS" | "TIKTOK", numb
 export const DAILY_CONTENT_TIPS: DailyContentTip[] = [
   {
     id: "rayon-m2-arbitrage",
-    title: "Rayon & m² Arbitrajı",
-    category: "Bazar Analitikası",
-    hook_idea: "Eyni büdcəyə Nəsimidə 2 otaq yoxsa Xətaidə 3 otaq? Canlı m² fərqini göstər.",
-    target_account: "@bakuestate.official",
+    title: "Eyni Pula Bakıda 1 Otaq, Yoxsa Xırdalanda 3 Otaq?",
+    category: "Şərh & Mübahisə",
+    hook_idea:
+      "Hook (0–3s): '115 min manata Bakıda 1 otaq, yoxsa Xırdalanda 3 otaq?'. Kadr: 2 real ev şəkli yan-yana + qiymət/m². Sonluq: 'Sən hansını seçərdin? Şərhdə yaz.'",
+    target_account: "3 Hesab • TikTok + IG",
   },
   {
     id: "kupca-ipoteka-guide",
-    title: "Alıcı Bələdçisi: Kupça & İpoteka",
-    category: "Hüquqi Maarifləndirmə",
-    hook_idea: "Kupçasız evə niyə bank ipotekası düşmür? Beh verməzdən əvvəl yoxlanacaq 3 sənəd.",
-    target_account: "@bakuestate.official",
+    title: "Kupçasız Ev Alanda Alıcıların Düşdüyü 3 Tələ",
+    category: "Save & Paylaşım",
+    hook_idea:
+      "Hook (0–3s): 'Müqavilə ilə ev alırsansa bu 3 şeyi yoxlamadan beh vermə!'. Kadr: 3 qısa yazı kartı (MTK borcu, ikili satış, kupça vaxtı). Sonluq: 'Lazım olacaq, yadda saxla (Save).'",
+    target_account: "3 Hesab • TikTok + IG",
   },
   {
     id: "kredit-vs-ipoteka",
-    title: "Daxili Kredit vs Bank İpotekası",
-    category: "Maliyyə Müqayisəsi",
-    hook_idea: "İlkin ödəniş 20% olarsa aylıq nə qədər fərq yaranır? Real rəqəmlərlə 30 saniyədə hesab.",
-    target_account: "@baku.serfeli.evler",
+    title: "100 Min AZN-lə Bakıda Haradan Ev Tapmaq Olar?",
+    category: "Kütləvi Maraq",
+    hook_idea:
+      "Hook (0–3s): 'Əlində 100 min AZN var — Bakının bu 3 yerində hələ də normal ev tapılır'. Kadr: 3 ərazi (Əhmədli, Masazır, Xırdalan) + real orta qiymət. Sonluq: 'Hansı ərazini çəkək?'.",
+    target_account: "3 Hesab • TikTok + IG",
   },
   {
     id: "yeni-vs-kohne-tikili",
-    title: "Yeni Tikili vs Köhnə Tikili: Gizli Xərclər",
-    category: "Alıcı Bələdçisi",
-    hook_idea: "Komendant pulu, lift, istilik və təmir — 5 ildə hansının saxlanma xərci daha ucuzdur?",
-    target_account: "@baku.serfeli.evler",
-  },
-  {
-    id: "premium-yield-baku",
-    title: "Ağ Şəhər & Sea Breeze İcarə Gəliri",
-    category: "İnvestisiya",
-    hook_idea: "Premium seqmentdə illik 7–9% valyuta/AZN kirayə gəliri verən layihələri necə seçməli?",
-    target_account: "@bakuestate.premium",
+    title: "Yeni Tikili vs Köhnə Tikili: Hansını Almaq Daha Sərfəlidir?",
+    category: "Şərh & Mübahisə",
+    hook_idea:
+      "Hook (0–3s): 'Eyni qiymətə təzə bina, yoxsa köhnə Leninqrad?'. Kadr: komendant pulu, lift, qaz/kupça, kirayə gəliri müqayisəsi. Sonluq: 'Səncə hansı daha yaxşıdır?'.",
+    target_account: "3 Hesab • TikTok + IG",
   },
   {
     id: "notariat-beh-rules",
-    title: "Beh Verərkən Notariatda 3 Qızıl Qayda",
-    category: "Hüquqi Təhlükəsizlik",
-    hook_idea: "Girov, yüklülük və qeydiyyatda olan şəxsləri yoxlamadan pul vermə — 30 saniyədə yoxlama siyahısı.",
-    target_account: "@bakuestate.official",
+    title: "Ev Alanda Notariatda Beh Verərkən 3 Qızıl Qayda",
+    category: "Save & Etibar",
+    hook_idea:
+      "Hook (0–3s): 'Evə beh verirsənsə bu 3 sənədi görmədən pul çıxarma!'. Kadr: çıxarış, Forma-1 (qeydiyyatda olanlar), bank yüklülüyü. Sonluq: 'Ev almaq istəyən dostuna göndər.'",
+    target_account: "3 Hesab • TikTok + IG",
   },
   {
-    id: "baku-price-pulse",
-    title: "Bazar Nəbzi: Bu Həftə Ən Çox Tələb Görən Metro Ətrafı",
-    category: "Bazar İcmalı",
-    hook_idea: "Elmlər, Gənclik və Nərimanovda 150–200 min AZN aralığında alıcıların ən çox axtardığı 2+1 planlar.",
-    target_account: "@bakuestate.official",
+    id: "baku-metro-budget-map",
+    title: "Metro Ətrafında Evlərin Real Başlanğıc Qiymətləri",
+    category: "Save & Kəşfət",
+    hook_idea:
+      "Hook (0–3s): 'Bakıda metronun yanında ev almaq üçün minimum neçə min lazımdır?'. Kadr: 4 metro (20 Yanvar, Əhmədli, Nərimanov, Elmlər) + real 2 otaqlı başlanğıc qiymətləri.",
+    target_account: "3 Hesab • TikTok + IG",
+  },
+  {
+    id: "rent-vs-buy-baku",
+    title: "Kirayə Qalmaq, Yoxsa İpoteka ilə Ev Almaq? (Real Hesab)",
+    category: "Şərh & Paylaşım",
+    hook_idea:
+      "Hook (0–3s): 'Ayda 600 manat kirayə verirsənsə, bu hesabı mütləq gör'. Kadr: 5 ildə kirayəyə gedən pul vs ilkin ödənişli ipoteka müqayisəsi. Sonluq: 'Səncə indiki faizlərlə dəyərmi?'.",
+    target_account: "3 Hesab • TikTok + IG",
   },
 ];
 
@@ -179,7 +186,11 @@ export function getDailyContentTip(dateBaku: string): DailyContentTip {
   const dayEpoch = Math.floor(
     Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000
   );
-  const idx = ((dayEpoch % DAILY_CONTENT_TIPS.length) + DAILY_CONTENT_TIPS.length) % DAILY_CONTENT_TIPS.length;
+  // Rotate by week + day so consecutive Wednesdays never repeat the same topic
+  const weekEpoch = Math.floor(dayEpoch / 7);
+  const idx =
+    ((weekEpoch + (dayEpoch % 7)) % DAILY_CONTENT_TIPS.length + DAILY_CONTENT_TIPS.length) %
+    DAILY_CONTENT_TIPS.length;
   return DAILY_CONTENT_TIPS[idx];
 }
 
