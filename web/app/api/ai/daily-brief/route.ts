@@ -17,6 +17,7 @@ export interface DailyBriefRequestBody {
   bakuTimeStr?: string;
   daysSinceStart?: number;
   isInfoDayToday?: boolean;
+  infoTopic?: { title: string; hook_idea: string } | null;
   isWeeklyReviewDayToday?: boolean;
   autoRenderEnabled?: boolean;
   workerOnline?: boolean;
@@ -28,6 +29,8 @@ export interface DailyBriefRequestBody {
     totalAccounts: number;
     missingHandles: string[];
     readyHandles: string[];
+    isInfoDayToday?: boolean;
+    infoTopicTitle?: string | null;
     lastError?: string | null;
     justCompleted?: boolean;
   } | null;
@@ -233,10 +236,12 @@ export async function POST(request: Request) {
 QAYDALAR:
 - Şablon və texniki sözlər ("SCRAPE_NEW", "RENDER_INITIAL", "pipeline", "draft", "niche") İŞLƏTMƏ.
 - Əgər bütün hesablar hazırdırsa (\`missingHandles\` boşdursa): de ki, bütün hesablar üçün hazır video tamdır (3/3) və əlavə işə ehtiyac yoxdur.
-- Əgər hansısa hesab əksikdirsə (\`missingHandles\` boş deyilsə): konkret hansı hesabın (məsələn @baku.serfeli.evler) əksik olduğunu yaz, əgər \`lastError\` varsa səbəbini sadə dildə de, və yuxarıdakı "Çatışmayanı Düzəlt" düyməsi ilə və ya Kokpitdən "Elan Seç"lə düzəldə biləcəyimizi qeyd et.
+- Əgər **Çərşənbə (Məlumat Günü): Bəli** isə və \`missingHandles\` boş deyilsə: de ki, bu gün Çərşənbə — **Məlumat / Böyümə Videosu Günüdür**, ona görə avtomatik elan videosu yoxdur (${body.renderReport?.readyCount ?? 0}/${body.renderReport?.totalAccounts ?? 3}); hazırlanacaq məlumat videosu hələ bu hesablarda paylaşılmayıb (${JSON.stringify(body.renderReport?.missingHandles ?? [])}), və bugünkü mövzunu qısaca xatırlat.
+- Əgər adi elan günündə hansısa hesab əksikdirsə (\`missingHandles\` boş deyilsə): konkret hansı hesabın (məsələn @baku.serfeli.evler) əksik olduğunu yaz, əgər \`lastError\` varsa səbəbini sadə dildə de, və yuxarıdakı "Çatışmayanı Düzəlt" düyməsi ilə və ya Kokpitdən "Elan Seç"lə düzəldə biləcəyimizi qeyd et.
 
 CARİ HAZIRLIQ FAKTLARI:
 - Bakı vaxtı: ${bakuTimeStr}
+- Çərşənbə (Məlumat Günü): ${body.renderReport?.isInfoDayToday ? "Bəli" : "Xeyr"}${body.renderReport?.infoTopicTitle ? ` (Mövzu: ${body.renderReport.infoTopicTitle})` : ""}
 - Hazır video sayı: ${body.renderReport?.readyCount ?? 0} / ${body.renderReport?.totalAccounts ?? 3}
 - Hazır olan hesablar: ${JSON.stringify(body.renderReport?.readyHandles ?? [])}
 - Videosu əksik qalan hesablar: ${JSON.stringify(body.renderReport?.missingHandles ?? [])}
@@ -320,6 +325,7 @@ QƏTİ QAYDALAR:
    - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları (todayVideos) analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA! Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
    - "Hesabların Bugünkü Nəticəsi" kartında da **BU GÜN** hansı hesabların paylaşım etdiyini, bugünkü nəticəsini (baxış/bəyənmə/izləyici) və yaxın gələcəkdə necə gedəcəyini yaz.
 5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm yazma. Bütün datanı (plan, videolar, hesab göstəriciləri və socialSyncHealth) oxuyub nəyin vacib olduğunu özün dəyərləndir — "accounts" kartında hesabların vəziyyəti ilə yanaşı sinxronizasiya/API sağlamlığını da nəzərə al.
+6. ÇƏRŞƏNBƏ (MƏLUMAT GÜNÜ): Əgər "Çərşənbə (Məlumat Günü): Bəli" yazılıbsa, "tasks" (Xülasə & Tövsiyə) kartında mütləq qeyd et ki, bu gün adi elan günü yox, **Məlumat / Böyümə Videosu Günüdür** (hər 3 hesabda eyni video paylaşılır) və bugünkü mövzunu qısaca xatırlat.
 
 BU GÜNÜN VƏZİYYƏTİ:
 - Bakı vaxtı: ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})
@@ -329,6 +335,7 @@ BU GÜNÜN VƏZİYYƏTİ:
             : "Bu gün hələ qeydə alınmayıb"
         }
 - Çərşənbə (Məlumat Günü): ${body.isInfoDayToday ? "Bəli" : "Xeyr"}
+- Bugünkü Məlumat Videosu mövzusu: ${body.infoTopic ? `${body.infoTopic.title} — ${body.infoTopic.hook_idea}` : "Yoxdur"}
 - Avtomatik rejim (09:00–10:00): ${body.autoRenderEnabled ? "Açıq" : "Bağlı"}
 - Worker: ${body.workerOnline ? "Onlayn" : "Oflayn"}
 - Paylaşılan elanların bugünkü yoxlaması: ${body.livenessCheckedToday ? "Bu gün yoxlanılıb" : "Bu gün hələ yoxlanılmayıb (xatırlat)"}

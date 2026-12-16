@@ -406,7 +406,7 @@ export function DashboardClient({
     };
 
     const missingHandles = todaySlots
-      .filter((s) => !s.is_info_day && !s.suggested_draft && !dailyTicks.includes(s.niche))
+      .filter((s) => !s.suggested_draft && !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0)
       .map((s) => s.account_handle);
     const remainingSlots = todaySlots.filter(
       (s) => !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0
@@ -587,7 +587,7 @@ export function DashboardClient({
       .filter((s) => Boolean(s.suggested_draft) || dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0)
       .map((s) => s.account_handle);
     const missingHandles = todaySlots
-      .filter((s) => !s.is_info_day && !s.suggested_draft && !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0)
+      .filter((s) => !s.suggested_draft && !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0)
       .map((s) => s.account_handle);
     return {
       readyCount: readyHandles.length,
@@ -597,21 +597,26 @@ export function DashboardClient({
     };
   }, [todaySlots, dailyTicks]);
 
+  const isInfoDayToday = initialRoadmap?.is_info_day_today ?? false;
+  const infoTopicTitle = initialRoadmap?.content_tip?.title ?? null;
+
   const renderReportFingerprint = useMemo(
     () =>
       [
         renderReadiness.readyCount,
         renderReadiness.totalAccounts,
         renderReadiness.missingHandles.join(","),
+        isInfoDayToday ? "info" : "listing",
+        infoTopicTitle ?? "",
         lastRenderError ?? "",
         justCompletedRender ? "1" : "0",
       ].join("|"),
-    [renderReadiness, lastRenderError, justCompletedRender]
+    [renderReadiness, isInfoDayToday, infoTopicTitle, lastRenderError, justCompletedRender]
   );
 
   const fetchRenderReportAi = useCallback(
     async (force = false) => {
-      const cacheKey = "bakuestate_ai_render_report_v1";
+      const cacheKey = "bakuestate_ai_render_report_v2";
       if (!force && typeof window !== "undefined") {
         try {
           const raw = window.sessionStorage.getItem(cacheKey);
@@ -646,6 +651,8 @@ export function DashboardClient({
               totalAccounts: renderReadiness.totalAccounts,
               missingHandles: renderReadiness.missingHandles,
               readyHandles: renderReadiness.readyHandles,
+              isInfoDayToday,
+              infoTopicTitle,
               lastError: lastRenderError,
               justCompleted: justCompletedRender,
             },
@@ -812,6 +819,12 @@ export function DashboardClient({
     () => ({
       daysSinceStart: initialRoadmap?.days_since_start ?? 1,
       isInfoDayToday: initialRoadmap?.is_info_day_today ?? false,
+      infoTopic: initialRoadmap?.content_tip
+        ? {
+            title: initialRoadmap.content_tip.title,
+            hook_idea: initialRoadmap.content_tip.hook_idea,
+          }
+        : null,
       isWeeklyReviewDayToday: initialRoadmap?.is_weekly_review_day ?? false,
       autoRenderEnabled,
       workerOnline,
