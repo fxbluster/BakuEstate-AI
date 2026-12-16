@@ -1066,6 +1066,10 @@ Hər kart üçün:
 
             const totalActive = totalActiveRes.count ?? activeListings.length;
             const totalWithVideo = videoReadyIds.size;
+            const totalPublishedListings = publishedByListing.size;
+            const totalUnpublishedReady = Array.from(videoReadyIds).filter(
+              (id) => !publishedByListing.has(id)
+            ).length;
             const totalNoVideo = Math.max(0, totalActive - totalWithVideo);
             const totalLeads = leadsCountRes.count ?? 0;
             const failedJobsCount = failedJobsRes.count ?? 0;
@@ -1083,7 +1087,7 @@ Hər kart üçün:
             const bakuDateClockStr = `${nowBakuClock.getUTCFullYear()}-${String(nowBakuClock.getUTCMonth() + 1).padStart(2, "0")}-${String(nowBakuClock.getUTCDate()).padStart(2, "0")}`;
             const opBaku = new Date(Date.now() - 1 * 60 * 60 * 1000);
             const opDateStr = `${opBaku.getUTCFullYear()}-${String(opBaku.getUTCMonth() + 1).padStart(2, "0")}-${String(opBaku.getUTCDate()).padStart(2, "0")}`;
-            const telosLine = `[BAKUESTATE CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Cari Bakı Vaxtı=${bakuDateClockStr} ${bakuClockStr}, Operativ Gün=${opDateStr} (gün 05:00-da dəyişir), Worker=${workerSummary}, Aktiv Elan=${totalActive}, Video Hazır=${totalWithVideo}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
+            const telosLine = `[BAKUESTATE CANLI ƏMƏLİYYAT VƏZİYYƏTİ]: Cari Bakı Vaxtı=${bakuDateClockStr} ${bakuClockStr}, Operativ Gün=${opDateStr} (gün 05:00-da dəyişir), Worker=${workerSummary}, Aktiv Elan=${totalActive}, Paylaşılmış Elan=${totalPublishedListings}, Paylaşılmamış Hazır Video=${totalUnpublishedReady}, Videosuz=${totalNoVideo}, Lead=${totalLeads}, Xətalı İş=${failedJobsCount}.`;
 
             if (activeListings.length > 0) {
               const listLines = activeListings

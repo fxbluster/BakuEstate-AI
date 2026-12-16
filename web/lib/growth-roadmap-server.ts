@@ -111,6 +111,11 @@ export async function loadAgencyGrowthRoadmap(
   };
   const readyDraftItemsByNiche: Partial<Record<ActiveChannelNiche, ReadyDraftPreview>> = {};
   const seenDraftIds = new Set<string>();
+  const publishedListingIds = new Set(
+    publications
+      .filter((p) => p.status === "PUBLISHED" && Boolean(p.listing_id))
+      .map((p) => String(p.listing_id))
+  );
   for (const row of (draftsRes.data || []) as Array<{
     id: string;
     bina_id?: string | null;
@@ -122,7 +127,13 @@ export async function loadAgencyGrowthRoadmap(
     editorial_status?: string | null;
   }>) {
     if (!row?.id || seenDraftIds.has(row.id)) continue;
-    if (row.editorial_status === "PUBLISHED" || row.editorial_status === "ARCHIVED") continue;
+    if (
+      row.editorial_status === "PUBLISHED" ||
+      row.editorial_status === "ARCHIVED" ||
+      publishedListingIds.has(row.id)
+    ) {
+      continue;
+    }
     seenDraftIds.add(row.id);
     const niche = normalizeActiveNiche(row.canonical_niche);
     readyDraftsByNiche[niche] += 1;
