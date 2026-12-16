@@ -772,6 +772,8 @@ export function AnalyticsClient({
         totalReach: number;
         totalSaves: number;
         avgWatchSec: number | null;
+        watchWeightedSum: number;
+        watchWeightViews: number;
         maxNer: number | null;
         platforms: EnrichedPublication[];
       }
@@ -793,6 +795,7 @@ export function AnalyticsClient({
         typeof raw.avg_watch_sec === "number" && raw.avg_watch_sec > 0
           ? raw.avg_watch_sec
           : null;
+      const weight = watch !== null ? (views > 0 ? views : 1) : 0;
       const existing = groups.get(key);
       if (!existing) {
         groups.set(key, {
@@ -804,6 +807,8 @@ export function AnalyticsClient({
           totalReach: reach,
           totalSaves: saves,
           avgWatchSec: watch,
+          watchWeightedSum: watch !== null ? watch * weight : 0,
+          watchWeightViews: weight,
           maxNer: item.ner_score ?? null,
           platforms: [item],
         });
@@ -813,8 +818,12 @@ export function AnalyticsClient({
         existing.totalLeads += item.leads_count || 0;
         existing.totalReach += reach;
         existing.totalSaves += saves;
-        if (watch !== null && (existing.avgWatchSec === null || watch > existing.avgWatchSec)) {
-          existing.avgWatchSec = watch;
+        if (watch !== null) {
+          existing.watchWeightedSum += watch * weight;
+          existing.watchWeightViews += weight;
+          existing.avgWatchSec = Number(
+            (existing.watchWeightedSum / existing.watchWeightViews).toFixed(2),
+          );
         }
         if (
           item.ner_score != null &&
