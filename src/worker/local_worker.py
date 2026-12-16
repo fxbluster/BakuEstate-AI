@@ -758,8 +758,8 @@ class BakuLocalWorker:
         elif not auto_render_enabled:
             logger.info("Auto-render is disabled in agency_settings; SCRAPE_NEW will only collect listings without queueing renders.")
             enqueue_renders = False
-        elif not specific_id and _baku_now().weekday() == 2 and not self._is_info_day_skipped(job.get("agency_id")):
-            logger.info("Məlumat Videosu Günü (Çərşənbə Bakı): avtomatik elan videosu renderi dayandırıldı.")
+        elif not specific_id and self._is_info_day_active(job.get("agency_id")):
+            logger.info("Məlumat Videosu Günü (Bakı): avtomatik elan videosu renderi dayandırıldı.")
             enqueue_renders = False
         elif not specific_id:
             missing_niches = (
@@ -964,28 +964,30 @@ class BakuLocalWorker:
             return True
         return bool(settings.get("auto_render_enabled"))
 
-    def _is_info_day_skipped(self, agency_id: Optional[str]) -> bool:
-        """Returns True if today's Baku date is in niche_rules_json.growth_plan.skip_info_day_dates."""
+    def _is_info_day_active(self, agency_id: Optional[str]) -> bool:
+        """Returns True if today (Baku) matches configured info_day_weekday (default Wed=3 in JS/0..6, Python weekday=2) and is not skipped."""
         aid = str(agency_id or "").strip()
-        if not aid:
+        now_baku = _baku_now()
+        # JS getUTCDay(): Sun=0..Sat=6; Python weekday(): Mon=0..Sun=6
+        js_dow = (now_baku.weekday() + 1) % 7
+        target_js_dow: Optional[int] = 3
+        skip_dates: list = []
+        if aid:
+            getter = getattr(self.repo, "get_agency_settings", None)
+            settings = getter(aid) if callable(getter) else None
+            if isinstance(settings, dict):
+                rules = settings.get("niche_rules_json")
+                plan = rules.get("growth_plan") if isinstance(rules, dict) else None
+                if isinstance(plan, dict):
+                    if "info_day_weekday" in plan:
+                        raw_wd = plan.get("info_day_weekday")
+                        target_js_dow = int(raw_wd) if isinstance(raw_wd, (int, float)) else None
+                    raw_skip = plan.get("skip_info_day_dates")
+                    if isinstance(raw_skip, list):
+                        skip_dates = raw_skip
+        if target_js_dow is None or js_dow != target_js_dow:
             return False
-        getter = getattr(self.repo, "get_agency_settings", None)
-        if not callable(getter):
-            return False
-        settings = getter(aid)
-        if not isinstance(settings, dict):
-            return False
-        rules = settings.get("niche_rules_json")
-        if not isinstance(rules, dict):
-            return False
-        plan = rules.get("growth_plan")
-        if not isinstance(plan, dict):
-            return False
-        skip_dates = plan.get("skip_info_day_dates")
-        if not isinstance(skip_dates, list):
-            return False
-        today_baku = _baku_now().strftime("%Y-%m-%d")
-        return today_baku in skip_dates
+        return now_baku.strftime("%Y-%m-%d") not in skip_dates
 
     def _check_auto_render_guardrails(
         self,

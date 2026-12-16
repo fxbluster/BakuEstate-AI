@@ -418,6 +418,10 @@ async function runSingleStep(
         ? { daily_listing_cap_override: p.daily_listing_cap_override === null ? null : Math.round(Number(p.daily_listing_cap_override)) }
         : {}),
       ...(typeof p.telegram_reminders_enabled === "boolean" ? { telegram_reminders_enabled: p.telegram_reminders_enabled } : {}),
+      ...(Array.isArray(p.niche_priority_order) ? { niche_priority_order: p.niche_priority_order } : {}),
+      ...(p.info_day_weekday !== undefined
+        ? { info_day_weekday: p.info_day_weekday === null ? null : Math.round(Number(p.info_day_weekday)) }
+        : {}),
     };
     const { error } = await supabase
       .from("agency_settings")

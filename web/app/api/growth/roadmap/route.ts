@@ -99,6 +99,15 @@ export async function PUT(request: Request) {
     ...(typeof body.telegram_reminders_enabled === "boolean"
       ? { telegram_reminders_enabled: body.telegram_reminders_enabled }
       : {}),
+    ...(Array.isArray(body.niche_priority_order)
+      ? { niche_priority_order: body.niche_priority_order }
+      : {}),
+    ...(body.info_day_weekday !== undefined
+      ? {
+          info_day_weekday:
+            body.info_day_weekday === null ? null : Number(body.info_day_weekday),
+        }
+      : {}),
     skip_info_day_dates: nextSkipDates,
   };
 

@@ -358,6 +358,28 @@ export function normalizeGrowthPlanConfig(
           )
         ).slice(-14)
       : [],
+    niche_priority_order: Array.isArray(raw?.niche_priority_order)
+      ? (() => {
+          const valid = raw.niche_priority_order.filter(
+            (n): n is ActiveChannelNiche =>
+              n === "AFFORDABLE" || n === "GENERAL" || n === "LUXURY"
+          );
+          const dedup = Array.from(new Set(valid));
+          for (const fallback of ACTIVE_CHANNEL_NICHES) {
+            if (!dedup.includes(fallback)) dedup.push(fallback);
+          }
+          return dedup.slice(0, 3);
+        })()
+      : [...ACTIVE_CHANNEL_NICHES],
+    info_day_weekday:
+      raw?.info_day_weekday === null
+        ? null
+        : typeof raw?.info_day_weekday === "number" &&
+            Number.isFinite(raw.info_day_weekday) &&
+            raw.info_day_weekday >= 0 &&
+            raw.info_day_weekday <= 6
+          ? Math.round(raw.info_day_weekday)
+          : 3,
   };
 }
 
@@ -1095,12 +1117,22 @@ export function buildGrowthRoadmapPayload(params: {
   // Rolling 7-day deterministic slot planner
   const simWeekCounts: Record<ActiveChannelNiche, number> = { ...postsThisWeekByNiche };
   const skipInfoDayDates = new Set(config.skip_info_day_dates ?? []);
+  const infoDayWeekday = config.info_day_weekday === undefined ? 3 : config.info_day_weekday;
+  const nicheTieOrder: Record<ActiveChannelNiche, number> = { ...NICHE_TIE_ORDER };
+  if (Array.isArray(config.niche_priority_order)) {
+    config.niche_priority_order.forEach((n, idx) => {
+      nicheTieOrder[n] = idx;
+    });
+  }
   const rolling7dSlots: RecommendedSlot[] = [];
 
   for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
     const dateBaku = addDaysToBakuDate(bakuNow.date_baku, dayOffset);
     const dayType = getBakuDayType(dateBaku);
-    const isInfoDay = getBakuWeekdayUtc(dateBaku) === 3 && !skipInfoDayDates.has(dateBaku); // Çərşənbə = Məlumat Videosu Günü (3 hesab × 2 platforma)
+    const isInfoDay =
+      infoDayWeekday !== null &&
+      getBakuWeekdayUtc(dateBaku) === infoDayWeekday &&
+      !skipInfoDayDates.has(dateBaku);
     const isToday = dayOffset === 0;
     const slotsForDay = isToday ? remainingTodayListings : dailyCap;
 
@@ -1174,7 +1206,7 @@ export function buildGrowthRoadmapPayload(params: {
           if (aHasDraft !== bHasDraft) return aHasDraft - bHasDraft;
           if (simWeekCounts[a] !== simWeekCounts[b]) return simWeekCounts[a] - simWeekCounts[b];
         }
-        return NICHE_TIE_ORDER[a] - NICHE_TIE_ORDER[b];
+        return nicheTieOrder[a] - nicheTieOrder[b];
       })[0];
 
       usedNichesForDay.add(chosenNiche);
@@ -1384,7 +1416,9 @@ export function buildGrowthRoadmapPayload(params: {
     ...(params.tiktokAccountInsights ? { tiktok_account_insights: params.tiktokAccountInsights } : {}),
     daily_ticks: params.dailyTicks ?? [],
     is_info_day_today:
-      getBakuWeekdayUtc(bakuNow.date_baku) === 3 && !skipInfoDayDates.has(bakuNow.date_baku),
+      infoDayWeekday !== null &&
+      getBakuWeekdayUtc(bakuNow.date_baku) === infoDayWeekday &&
+      !skipInfoDayDates.has(bakuNow.date_baku),
     is_weekly_review_day: getBakuWeekdayUtc(bakuNow.date_baku) === 0,
   };
 }

@@ -587,6 +587,8 @@ export interface GrowthPlanConfig {
   telegram_reminders_enabled: boolean;
   last_social_digest_date?: string | null;
   skip_info_day_dates?: string[];
+  niche_priority_order?: ActiveChannelNiche[];
+  info_day_weekday?: number | null;
 }
 
 export interface BayesianHourScore {
