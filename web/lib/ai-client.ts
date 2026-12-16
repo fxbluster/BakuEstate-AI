@@ -95,7 +95,10 @@ export type ActionCardPayload =
         | "CLEANUP_STUCK_JOBS"
         | "TOGGLE_INFO_DAY_SKIP"
         | "TOGGLE_AUTO_RENDER"
-        | "UPDATE_GROWTH_CONFIG";
+        | "UPDATE_GROWTH_CONFIG"
+        | "SCRAPE_NEW"
+        | "RETRY_FAILED_JOB"
+        | "UPDATE_FOLLOWUP_TASK";
       params?: Record<string, unknown>;
       steps?: Array<{
         op:
@@ -107,7 +110,10 @@ export type ActionCardPayload =
           | "CLEANUP_STUCK_JOBS"
           | "TOGGLE_INFO_DAY_SKIP"
           | "TOGGLE_AUTO_RENDER"
-          | "UPDATE_GROWTH_CONFIG";
+          | "UPDATE_GROWTH_CONFIG"
+          | "SCRAPE_NEW"
+          | "RETRY_FAILED_JOB"
+          | "UPDATE_FOLLOWUP_TASK";
         params: Record<string, unknown>;
       }>;
       label?: string;

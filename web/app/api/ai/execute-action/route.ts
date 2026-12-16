@@ -15,7 +15,10 @@ export interface SiteActionStep {
     | "CLEANUP_STUCK_JOBS"
     | "TOGGLE_INFO_DAY_SKIP"
     | "TOGGLE_AUTO_RENDER"
-    | "UPDATE_GROWTH_CONFIG";
+    | "UPDATE_GROWTH_CONFIG"
+    | "SCRAPE_NEW"
+    | "RETRY_FAILED_JOB"
+    | "UPDATE_FOLLOWUP_TASK";
   params: Record<string, unknown>;
 }
 
@@ -91,6 +94,45 @@ async function runSingleStep(
       niche_rules_json: nextRules,
       watermark_preset_json: nextWatermark,
     };
+    if (
+      p.channels &&
+      typeof p.channels === "object" &&
+      !Array.isArray(p.channels)
+    ) {
+      const existingChannels = ((nextRules.channels as Record<string, unknown>) || {}) as Record<
+        string,
+        Record<string, unknown>
+      >;
+      const mergedChannels: Record<string, Record<string, unknown>> = { ...existingChannels };
+      for (const nicheKey of ["LUXURY", "GENERAL", "AFFORDABLE"]) {
+        const entry = (p.channels as Record<string, unknown>)[nicheKey];
+        if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+          const rec = entry as Record<string, unknown>;
+          mergedChannels[nicheKey] = {
+            ...(existingChannels[nicheKey] || {}),
+            ...(typeof rec.handle === "string" && rec.handle.trim() ? { handle: rec.handle.trim().slice(0, 80) } : {}),
+            ...(typeof rec.url === "string" && /^https?:\/\//i.test(rec.url.trim()) ? { url: rec.url.trim().slice(0, 300) } : {}),
+            ...(typeof rec.tiktok_url === "string" && /^https?:\/\//i.test(rec.tiktok_url.trim()) ? { tiktok_url: rec.tiktok_url.trim().slice(0, 300) } : {}),
+          };
+        }
+      }
+      nextRules.channels = mergedChannels;
+      patch.niche_rules_json = nextRules;
+    }
+    if (
+      typeof p.monthly_ai_budget_usd === "number" &&
+      Number.isFinite(p.monthly_ai_budget_usd) &&
+      p.monthly_ai_budget_usd >= 1
+    ) {
+      patch.monthly_ai_budget_usd = Number(p.monthly_ai_budget_usd.toFixed(2));
+    }
+    if (
+      typeof p.ai_rate_limit_rpm === "number" &&
+      Number.isFinite(p.ai_rate_limit_rpm) &&
+      p.ai_rate_limit_rpm >= 1
+    ) {
+      patch.ai_rate_limit_rpm = Math.round(p.ai_rate_limit_rpm);
+    }
     if (typeof p.public_phone === "string" && p.public_phone.trim()) {
       patch.public_phone = p.public_phone.trim().slice(0, 40);
     }
@@ -381,6 +423,113 @@ async function runSingleStep(
       .eq("agency_id", agencyId);
     if (error) throw new Error(error.message);
     return "Yol xəritəsi hədəfləri yeniləndi";
+  }
+
+  if (step.op === "SCRAPE_NEW") {
+    const limit =
+      typeof p.limit === "number" && Number.isFinite(p.limit) && p.limit >= 1
+        ? Math.min(30, Math.round(p.limit))
+        : 10;
+    const specificId =
+      typeof p.bina_id === "string" && p.bina_id.trim()
+        ? p.bina_id.replace(/[^0-9]/g, "").trim()
+        : undefined;
+    const { error } = await supabase.from("pipeline_jobs").insert({
+      agency_id: agencyId,
+      created_by: operatorId,
+      assigned_agent_id: operatorId,
+      idempotency_key: `ai-scrape-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      job_type: "SCRAPE_NEW",
+      trigger_source: "AI_COPILOT",
+      status: "QUEUED",
+      params_json: {
+        limit,
+        ...(specificId ? { specific_id: specificId } : {}),
+        enqueue_render_jobs: Boolean(p.enqueue_render_jobs ?? false),
+      },
+    });
+    if (error) throw new Error(error.message || "Yeni elan çəkmə işi növbəyə qoyulmadı.");
+    return specificId
+      ? `#${specificId} elanını bina.az-dan çəkmək növbəyə qoyuldu`
+      : `bina.az-dan ${limit} yeni elan çəkmək növbəyə qoyuldu`;
+  }
+
+  if (step.op === "RETRY_FAILED_JOB") {
+    const targetJobId = typeof p.job_id === "string" ? p.job_id.trim() : "";
+    let query = supabase
+      .from("pipeline_jobs")
+      .select("id, job_type")
+      .eq("agency_id", agencyId)
+      .eq("status", "FAILED");
+    if (targetJobId) {
+      query = query.eq("id", targetJobId);
+    } else {
+      query = query.order("created_at", { ascending: false }).limit(1);
+    }
+    const { data: found } = await query.maybeSingle();
+    if (!found?.id) {
+      throw new Error("Yenidən başladılacaq xətalı iş tapılmadı.");
+    }
+    const { error } = await supabase
+      .from("pipeline_jobs")
+      .update({
+        status: "QUEUED",
+        attempts: 0,
+        error_message: null,
+        locked_by: null,
+        lease_expires_at: null,
+        finished_at: null,
+      })
+      .eq("id", found.id)
+      .eq("agency_id", agencyId);
+    if (error) throw new Error(error.message);
+    return `Xətalı iş (${found.job_type}) yenidən növbəyə qoyuldu`;
+  }
+
+  if (step.op === "UPDATE_FOLLOWUP_TASK") {
+    const taskId = typeof p.task_id === "string" ? p.task_id.trim() : "";
+    const titleQuery = typeof p.title_query === "string" ? p.title_query.trim() : "";
+    let targetId = taskId;
+    if (!targetId) {
+      let q = supabase
+        .from("follow_up_tasks")
+        .select("id, title")
+        .eq("agency_id", agencyId)
+        .eq("status", "OPEN");
+      if (titleQuery) {
+        q = q.ilike("title", `%${titleQuery}%`);
+      }
+      const { data: foundTask } = await q.order("due_at", { ascending: true }).limit(1).maybeSingle();
+      if (!foundTask?.id) {
+        throw new Error("Açıq tapşırıq tapılmadı.");
+      }
+      targetId = foundTask.id;
+    }
+
+    const actionStatus =
+      typeof p.status === "string" && ["COMPLETED", "CANCELLED", "OPEN"].includes(p.status.toUpperCase())
+        ? p.status.toUpperCase()
+        : "COMPLETED";
+    const patch: Record<string, unknown> = { status: actionStatus };
+    if (actionStatus === "COMPLETED") {
+      patch.completed_at = new Date().toISOString();
+    }
+    if (typeof p.outcome_note === "string" && p.outcome_note.trim()) {
+      patch.outcome_note = p.outcome_note.trim().slice(0, 500);
+    }
+    if (typeof p.due_at === "string" && Number.isFinite(Date.parse(p.due_at))) {
+      patch.due_at = new Date(p.due_at).toISOString();
+      patch.status = "OPEN";
+    }
+    const { error } = await supabase
+      .from("follow_up_tasks")
+      .update(patch)
+      .eq("id", targetId)
+      .eq("agency_id", agencyId);
+    if (error) throw new Error(error.message);
+    return actionStatus === "COMPLETED"
+      ? "Tapşırıq tamamlandı kimi bağlandı"
+      : "Tapşırıq yeniləndi";
   }
 
   throw new Error(`Dəstəklənməyən əməliyyat: ${String(step.op)}`);

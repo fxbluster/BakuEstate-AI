@@ -1092,11 +1092,11 @@ Hər kart üçün:
           return { activePortfolioSummary, activeListings };
         })(),
 
-        // 4. Growth roadmap + alerts (for analitika & mudir)
+        // 4. Growth roadmap + alerts + live site context (available to all agent rooms)
         (async () => {
           let growthRoadmapContext: string | undefined;
           let roadmapTodayDate = "";
-          if (canonicalAgent === "analitika" || canonicalAgent === "mudir") {
+          {
             try {
               const [{ loadAgencyGrowthRoadmap }, { formatGrowthContextForAdvisor }] =
                 await Promise.all([
@@ -1308,9 +1308,9 @@ Tələb olunan çıxış JSON formatı:
     "label": "Bu elana video hazırla / yenidən yığ"
   } VƏ YA {
     "type": "SITE_ACTION",
-    "op": "UPDATE_AGENCY_SETTINGS | UPDATE_LISTING_STATUS | UPDATE_PUBLICATION | CREATE_BUYER_LEAD | CREATE_FOLLOWUP_TASK | CLEANUP_STUCK_JOBS | TOGGLE_INFO_DAY_SKIP | TOGGLE_AUTO_RENDER | UPDATE_GROWTH_CONFIG",
+    "op": "UPDATE_AGENCY_SETTINGS | UPDATE_LISTING_STATUS | UPDATE_PUBLICATION | CREATE_BUYER_LEAD | CREATE_FOLLOWUP_TASK | UPDATE_FOLLOWUP_TASK | CLEANUP_STUCK_JOBS | SCRAPE_NEW | RETRY_FAILED_JOB | TOGGLE_INFO_DAY_SKIP | TOGGLE_AUTO_RENDER | UPDATE_GROWTH_CONFIG",
     "params": {
-      "QEYD": "Yalnız seçilmiş op-a uyğun sahələri yaz: UPDATE_AGENCY_SETTINGS (affordable_max_azn, luxury_min_azn, viral_drop_pct, public_phone, telegram_chat_id, watermark_text, watermark_position); UPDATE_LISTING_STATUS (bina_id, editorial_status: ACTIVE|SOLD|ARCHIVED, owner_notes); UPDATE_PUBLICATION (bina_id, channel: TIKTOK|INSTAGRAM_REELS, post_url, status, views_count, likes_count, comments_count, shares_count, saves_count); CREATE_BUYER_LEAD (client_name, phone, budget_max_azn, preferred_districts, min_rooms, requires_kupca, notes); CREATE_FOLLOWUP_TASK (title, due_at, priority: LOW|MEDIUM|HIGH, bina_id); CLEANUP_STUCK_JOBS (mode: fail_stuck|cancel_queued); TOGGLE_INFO_DAY_SKIP (date_baku, skip); TOGGLE_AUTO_RENDER (enabled); UPDATE_GROWTH_CONFIG (weekly_video_target, monthly_view_target, monthly_lead_target, daily_listing_cap_override, telegram_reminders_enabled). Birdən çox dəyişiklik üçün 'steps': [{op, params}, ...] göndərə bilərsən."
+      "QEYD": "Yalnız seçilmiş op-a uyğun sahələri yaz: UPDATE_AGENCY_SETTINGS (affordable_max_azn, luxury_min_azn, viral_drop_pct, public_phone, telegram_chat_id, watermark_text, watermark_position, monthly_ai_budget_usd, ai_rate_limit_rpm, channels); UPDATE_LISTING_STATUS (bina_id, editorial_status: ACTIVE|SOLD|ARCHIVED, owner_notes); UPDATE_PUBLICATION (bina_id, channel: TIKTOK|INSTAGRAM_REELS, post_url, status, views_count, likes_count, comments_count, shares_count, saves_count); CREATE_BUYER_LEAD (client_name, phone, budget_max_azn, preferred_districts, min_rooms, requires_kupca, notes); CREATE_FOLLOWUP_TASK (title, due_at, priority: LOW|MEDIUM|HIGH, bina_id); UPDATE_FOLLOWUP_TASK (task_id, title_query, status: COMPLETED|CANCELLED|OPEN, outcome_note, due_at); CLEANUP_STUCK_JOBS (mode: fail_stuck|cancel_queued); SCRAPE_NEW (limit, bina_id, enqueue_render_jobs); RETRY_FAILED_JOB (job_id); TOGGLE_INFO_DAY_SKIP (date_baku, skip); TOGGLE_AUTO_RENDER (enabled); UPDATE_GROWTH_CONFIG (weekly_video_target, monthly_view_target, monthly_lead_target, daily_listing_cap_override, telegram_reminders_enabled). Birdən çox dəyişiklik üçün 'steps': [{op, params}, ...] göndərə bilərsən."
     },
     "label": "Qısa düymə adı",
     "detail": "Nə dəyişəcəyinin 1 sətirlik izahı"
@@ -1605,6 +1605,9 @@ Tələb olunan çıxış JSON formatı:
             "TOGGLE_INFO_DAY_SKIP",
             "TOGGLE_AUTO_RENDER",
             "UPDATE_GROWTH_CONFIG",
+            "SCRAPE_NEW",
+            "RETRY_FAILED_JOB",
+            "UPDATE_FOLLOWUP_TASK",
           ]);
           const validSteps = Array.isArray(parsed.action_payload.steps)
             ? parsed.action_payload.steps.filter(
@@ -1628,7 +1631,13 @@ Tələb olunan çıxış JSON formatı:
                         | "UPDATE_PUBLICATION"
                         | "CREATE_BUYER_LEAD"
                         | "CREATE_FOLLOWUP_TASK"
-                        | "CLEANUP_STUCK_JOBS";
+                        | "CLEANUP_STUCK_JOBS"
+                        | "TOGGLE_INFO_DAY_SKIP"
+                        | "TOGGLE_AUTO_RENDER"
+                        | "UPDATE_GROWTH_CONFIG"
+                        | "SCRAPE_NEW"
+                        | "RETRY_FAILED_JOB"
+                        | "UPDATE_FOLLOWUP_TASK";
                       params: Record<string, unknown>;
                     }>,
                   }
@@ -1639,7 +1648,13 @@ Tələb olunan çıxış JSON formatı:
                       | "UPDATE_PUBLICATION"
                       | "CREATE_BUYER_LEAD"
                       | "CREATE_FOLLOWUP_TASK"
-                      | "CLEANUP_STUCK_JOBS",
+                      | "CLEANUP_STUCK_JOBS"
+                      | "TOGGLE_INFO_DAY_SKIP"
+                      | "TOGGLE_AUTO_RENDER"
+                      | "UPDATE_GROWTH_CONFIG"
+                      | "SCRAPE_NEW"
+                      | "RETRY_FAILED_JOB"
+                      | "UPDATE_FOLLOWUP_TASK",
                     params: parsed.action_payload.params || {},
                   }),
               label: parsed.action_payload.label || "Sayt əməliyyatını icra et",
