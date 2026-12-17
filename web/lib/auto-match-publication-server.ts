@@ -133,7 +133,16 @@ export async function tryAutoPublishMatchedVideo(params: {
     return false;
   }
 
-  const matched = findBestDraftMatch(caption, niche, candidates);
+  let matched = findBestDraftMatch(caption, niche, candidates);
+  if (!matched && (!caption || !caption.trim()) && Date.now() - pubMs <= 24 * 3600 * 1000) {
+    const nicheUpper = String(niche || "GENERAL").toUpperCase();
+    const sameNiche = candidates.filter(
+      (c) => String(c.canonical_niche || "GENERAL").toUpperCase() === nicheUpper
+    );
+    if (sameNiche.length === 1) {
+      matched = sameNiche[0];
+    }
+  }
   if (!matched) return false;
 
   const idx = candidates.findIndex((c) => c.id === matched.id);
