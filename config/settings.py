@@ -494,7 +494,7 @@ BAKU_LANDMARK_DISTRICT_MAP = {
 }
 
 # Scheduler & Daemon Settings
-SCHEDULE_TIMES = os.getenv("SCHEDULE_TIMES", "12:30,19:30")
+SCHEDULE_TIMES = os.getenv("SCHEDULE_TIMES", "09:00,12:30,19:30")
 SCHEDULE_INTERVAL_HOURS = _safe_float(os.getenv("SCHEDULE_INTERVAL_HOURS"), 0.0)
 SCHEDULE_PAGES = _safe_int(os.getenv("SCHEDULE_PAGES"), 1)
 SCHEDULE_LIMIT = _safe_int(os.getenv("SCHEDULE_LIMIT"), 3)

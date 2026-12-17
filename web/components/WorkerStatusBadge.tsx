@@ -216,12 +216,17 @@ export function WorkerStatusBadge({
   const workers = initialWorkers ? localWorkers : (sharedCtx?.workers ?? localWorkers);
   const loaded = initialWorkers ? localLoaded : (sharedCtx?.loaded ?? localLoaded);
 
+  const isWorkerOnline = (w: WorkerStatusRow) =>
+    Boolean(w.is_online) &&
+    String(w.metadata_json?.state || "").toUpperCase() !== "STOPPED";
+  const isWorkerBusy = (w: WorkerStatusRow) =>
+    isWorkerOnline(w) &&
+    (Boolean(w.current_job_id) ||
+      String(w.metadata_json?.state || "").toUpperCase() === "PROCESSING");
+
   const primary =
-    workers.find(
-      (w) =>
-        Boolean(w.is_online) &&
-        String(w.metadata_json?.state || "").toUpperCase() !== "STOPPED"
-    ) ??
+    workers.find(isWorkerBusy) ??
+    workers.find(isWorkerOnline) ??
     workers[0] ??
     null;
   const metaState = String(primary?.metadata_json?.state || "").toUpperCase();
