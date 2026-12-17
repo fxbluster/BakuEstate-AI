@@ -64,6 +64,7 @@ interface DashboardClientProps {
   initialTasks: FollowUpTask[];
   initialPriceAlerts: ListingEvent[];
   initialRemovedAlerts?: ListingEvent[];
+  initialHandledEventIds?: string[];
   publishedListingIds?: string[];
   publishedLinksByListing?: Record<
     string,
@@ -92,6 +93,7 @@ export function DashboardClient({
   initialTasks,
   initialPriceAlerts,
   initialRemovedAlerts = EMPTY_REMOVED_ALERTS,
+  initialHandledEventIds,
   publishedListingIds = EMPTY_PUBLISHED_IDS,
   publishedLinksByListing = EMPTY_PUBLISHED_LINKS,
   initialRoadmap = null,
@@ -114,7 +116,9 @@ export function DashboardClient({
   } | null>(null);
 
   const [queuedRenderIds, setQueuedRenderIds] = useState<Record<string, boolean>>({});
-  const [dismissedEventIds, setDismissedEventIds] = useState<Record<string, boolean>>({});
+  const [dismissedEventIds, setDismissedEventIds] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries((initialHandledEventIds ?? []).map((id) => [id, true]))
+  );
   const [copiedAlertId, setCopiedAlertId] = useState<string | null>(null);
   const [autoRenderEnabled, setAutoRenderEnabled] = useState<boolean>(
     initialAutoRenderEnabled
@@ -2033,35 +2037,60 @@ export function DashboardClient({
                 );
                 const delta = ev.price_delta_pct;
                 const isDrop = delta !== null && Number(delta) < 0;
+                const isDone = Boolean(dismissedEventIds[ev.id]);
 
                 return (
-                  <div key={ev.id} className="exec-card p-4 space-y-2">
+                  <div
+                    key={ev.id}
+                    className={`exec-card p-4 space-y-2 transition-opacity ${
+                      isDone ? "opacity-60" : ""
+                    }`}
+                  >
                     <div className="flex items-center justify-between gap-2">
                       {ev.listings ? (
                         <Link
                           href={`/listings/${ev.listings.bina_id}`}
-                          className="text-xs font-semibold text-gold-300 hover:underline"
+                          className={`text-xs font-semibold text-gold-300 hover:underline ${
+                            isDone ? "line-through" : ""
+                          }`}
                         >
                           Elan #{ev.listings.bina_id}
                         </Link>
                       ) : (
-                        <span className="text-xs text-slate-400">Elan</span>
+                        <span className={`text-xs text-slate-400 ${isDone ? "line-through" : ""}`}>
+                          Elan
+                        </span>
                       )}
-                      {delta !== null && (
-                        <StatusBadge
-                          label={`${Number(delta) > 0 ? "+" : ""}${Number(delta).toFixed(1)}%`}
-                          tone={isDrop ? "emerald" : "rose"}
-                        />
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {isDone && (
+                          <span className="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                            ✓ Edildi
+                          </span>
+                        )}
+                        {delta !== null && (
+                          <StatusBadge
+                            label={`${Number(delta) > 0 ? "+" : ""}${Number(delta).toFixed(1)}%`}
+                            tone={isDrop ? "emerald" : "rose"}
+                          />
+                        )}
+                      </div>
                     </div>
 
                     {ev.listings?.title && (
-                      <p className="text-xs text-slate-200 line-clamp-1">
+                      <p
+                        className={`text-xs text-slate-200 line-clamp-1 ${
+                          isDone ? "line-through text-slate-400" : ""
+                        }`}
+                      >
                         {ev.listings.title}
                       </p>
                     )}
 
-                    <div className="flex items-center gap-2 text-sm font-semibold">
+                    <div
+                      className={`flex items-center gap-2 text-sm font-semibold ${
+                        isDone ? "line-through" : ""
+                      }`}
+                    >
                       <span className="text-slate-500 line-through text-xs">
                         {oldP > 0 ? formatAzn(oldP) : "—"}
                       </span>

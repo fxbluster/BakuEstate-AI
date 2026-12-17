@@ -206,12 +206,9 @@ export default async function DashboardPage() {
   return (
     <DashboardClient
       initialTasks={(tasksRes.data as FollowUpTask[] | null) ?? []}
-      initialPriceAlerts={((priceEventsRes.data as ListingEvent[] | null) ?? []).filter(
-        (e) => !handledEventIdSet.has(e.id)
-      )}
-      initialRemovedAlerts={((removedEventsRes.data as ListingEvent[] | null) ?? []).filter(
-        (e) => !handledEventIdSet.has(e.id)
-      )}
+      initialPriceAlerts={(priceEventsRes.data as ListingEvent[] | null) ?? []}
+      initialRemovedAlerts={(removedEventsRes.data as ListingEvent[] | null) ?? []}
+      initialHandledEventIds={Array.from(handledEventIdSet)}
       publishedListingIds={publishedListingIds}
       publishedLinksByListing={publishedLinksByListing}
       initialRoadmap={initialRoadmap}
