@@ -70,6 +70,7 @@ export interface ListingWithLatestRender extends Listing {
     completed_at?: string | null;
   } | null;
   publication?: Publication | null;
+  publications?: Publication[];
 }
 
 export interface ListingsFilterState {
@@ -1397,31 +1398,66 @@ export function ListingsClient({
                       </div>
                     )}
 
-                    {isLive && pub && (
-                      <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-950/40 px-3 py-2 text-xs">
-                        <span className="inline-flex items-center gap-1.5 text-emerald-300 font-medium">
-                          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                          <span>
-                            {formatCompactNumber(pub.views_count)} baxış
+                    {isLive && pub && (() => {
+                      const pubList = (item.publications && item.publications.length > 0
+                        ? item.publications
+                        : [pub]
+                      ).filter((p) => p.status === "PUBLISHED");
+                      const totalViews = pubList.reduce((acc, p) => acc + (p.views_count || 0), 0);
+                      const totalLikes = pubList.reduce((acc, p) => acc + (p.likes_count || 0), 0);
+                      const ttPub = pubList.find((p) => String(p.channel).toUpperCase() === "TIKTOK");
+                      const igPub = pubList.find((p) => String(p.channel).toUpperCase() === "INSTAGRAM_REELS");
+                      return (
+                        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/40 px-3 py-2 text-xs">
+                          <span className="inline-flex items-center gap-1.5 text-emerald-300 font-medium min-w-0">
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
+                            <span>{formatCompactNumber(totalViews)} baxış</span>
+                            <span className="text-slate-500">•</span>
+                            <span>{formatCompactNumber(totalLikes)} like</span>
+                            {ttPub && igPub && (
+                              <span className="hidden sm:inline text-[10px] text-slate-400 font-mono truncate">
+                                (TT {formatCompactNumber(ttPub.views_count)} / IG {formatCompactNumber(igPub.views_count)})
+                              </span>
+                            )}
                           </span>
-                          <span className="text-slate-500">•</span>
-                          <span>
-                            {formatCompactNumber(pub.likes_count)} like
+                          <span className="inline-flex items-center gap-2 shrink-0">
+                            {ttPub?.post_url && (
+                              <a
+                                href={ttPub.post_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 font-semibold text-sky-300 hover:text-sky-200"
+                              >
+                                <span>TT</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                            {igPub?.post_url && (
+                              <a
+                                href={igPub.post_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-0.5 font-semibold text-pink-300 hover:text-pink-200"
+                              >
+                                <span>IG</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                            {!ttPub?.post_url && !igPub?.post_url && pub.post_url && (
+                              <a
+                                href={pub.post_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-semibold text-gold-400 hover:text-gold-300"
+                              >
+                                <span>Link</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
                           </span>
-                        </span>
-                        {pub.post_url && (
-                          <a
-                            href={pub.post_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-semibold text-gold-400 hover:text-gold-300"
-                          >
-                            <span>Link</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
-                    )}
+                        </div>
+                      );
+                    })()}
 
                     <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
                       <span>Son görünmə: {formatBakuDate(item.last_seen_at)}</span>

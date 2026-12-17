@@ -324,6 +324,7 @@ export default async function ListingsPage({
     }
   >();
   const latestPubByListing = new Map<string, Publication>();
+  const pubsByListing = new Map<string, Publication[]>();
   const ownerContactByListing = new Map<
     string,
     {
@@ -387,6 +388,9 @@ export default async function ListingsPage({
       if (!latestPubByListing.has(p.listing_id)) {
         latestPubByListing.set(p.listing_id, p);
       }
+      const list = pubsByListing.get(p.listing_id) ?? [];
+      list.push(p);
+      pubsByListing.set(p.listing_id, list);
     }
 
     for (const c of (contactsRes.data as Array<{
@@ -416,6 +420,7 @@ export default async function ListingsPage({
         contact?.owner_phone_normalized ?? l.owner_phone_normalized,
       latestRender: latestByListing.get(l.id) ?? null,
       publication: latestPubByListing.get(l.id) ?? null,
+      publications: pubsByListing.get(l.id) ?? [],
     };
   });
 
