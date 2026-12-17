@@ -384,10 +384,8 @@ QƏTİ QAYDALAR:
 1. Şablon cümlələr və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI", "ER") İŞLƏTMƏ. Sadə, insan dili ilə yaz.
 2. Hazırkı Bakı saatına bax (${bakuTimeStr}). Operativ gün Bakı vaxtı ilə saat 05:00-da yenilənir (00:00–04:59 arası hələ əvvəlki günün davamı sayılır). Vaxtı keçmiş paylaşımı "növbəti" kimi yazma.
 3. İKİ SAAT QANUNU: Hesablar arasında minimum 2 saat fasilə qanunumuz var. Əgər "Son paylaşım" 2 saatdan az əvvəl edilibsə və +2 saat artıq 22:00-dan sonraya düşürsə, qalan hesabı BU GÜN PAYLAŞMAQ OLMAZ — sabaha qalır.
-4. ÇOX VACİB (BU GÜN vs ÜMUMİ — TİKTOK + İNSTAGRAM CƏMİ):
-   - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA!
-   - Hər video həm TikTok, həm Instagram-da paylaşılır: baxış sayını yazanda **mütləq \`total_views\` (TikTok + Instagram cəmi)** rəqəmini yaz (məsələn: \`278 baxış (TT 162 / IG 116)\`). Heç vaxt təkcə \`tiktok_views\` rəqəmini videonun ümumi baxışı kimi təqdim etmə!
-   - Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
+4. ÇOX VACİB (BU GÜN vs ÜMUMİ):
+   - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA! Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
    - "Hesabların Bugünkü Nəticəsi" kartında da **BU GÜN** hansı hesabların paylaşım etdiyini, bugünkü nəticəsini (baxış/bəyənmə/izləyici) və yaxın gələcəkdə necə gedəcəyini yaz.
 5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm yazma. Bütün datanı (plan, videolar, hesab göstəriciləri və socialSyncHealth) oxuyub nəyin vacib olduğunu özün dəyərləndir — "accounts" kartında hesabların vəziyyəti ilə yanaşı sinxronizasiya/API sağlamlığını da nəzərə al.
 6. PLANLAŞDIRILMIŞ VİDEOLAR: Əgər \`todaySlots\` içində hansısa hesabda \`scheduled: true\` yazılıbsa, bu hesab artıq TikTok/IG-də vaxtına planlaşdırılıb deməkdir — onu "paylaşılmalıdır / gecikir" kimi yazma, əksinə vaxtında özü yayımlanacağını qeyd et.
