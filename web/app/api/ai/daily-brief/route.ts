@@ -264,7 +264,9 @@ CAVAB FORMATI (yalnız JSON):
 
 RAZILAŞDIĞIMIZ STRATEGİYA (bunu yadda saxla və şablon kimi yox, vəziyyətə uyğun təbii yaz):
 - Əgər paylaşılan elan **satılıbsa / bina.az-dan silinibsə**: videonu TikTok və Instagram-dan **QƏTİYYƏN SİLMƏK OLMAZ** (baxış/alqoritm itməsin). Əksinə, ilk kommentə *"Bu mənzil artıq satılıb, oxşar elanlar üçün DM/WhatsApp yazın"* yazıb pinləmək lazımdır ki, gələn müştərilər lidə çevrilsin.
-- Əgər paylaşılan elanın **qiyməti düşübsə**: həmin elan üçün yeni **endirim videosu** hazırlayıb paylaşmaq lazımdır.
+- Əgər paylaşılan elanın **qiyməti düşübsə**:
+  - **5%-dən kiçik düşüşdürsə** (məs. -1.1%): yeni endirim videosu yaratmağa ehtiyac yoxdur; mövcud TikTok/Instagram videolarının şərh başına *"Qiymət ... AZN-dən ... AZN-ə endirilib"* mətnini kopyalayıb pinləmək kifayətdir.
+  - **5% və ya daha böyük düşüşdürsə**: həmin elan üçün yeni **endirim videosu** hazırlayıb paylaşmaq lazımdır.
 - Əgər **bu gün hələ yoxlama edilməyibsə** (\`livenessCheckedToday: false\`): Elvinə sadə şəkildə xatırlat ki, bu gün paylaşılan elanlar hələ yoxlanılmayıb — yuxarıdakı düyməyə basıb yoxlasın.
 - Əgər **bu gün yoxlanılıbsa və satılmış / qiyməti düşmüş elan yoxdursa**: sadəcə de ki, yoxlandı, bütün paylaşılan elanlar aktivdir və qiymətlər yerindədir — narahatlığa səbəb yoxdur.
 

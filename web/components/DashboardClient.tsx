@@ -100,6 +100,7 @@ export function DashboardClient({
   const [tasks, setTasks] = useState<FollowUpTask[]>(initialTasks);
   const [duplicates, setDuplicates] =
     useState<DuplicatePair[]>(initialDuplicates);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
@@ -1523,7 +1524,14 @@ export function DashboardClient({
                     ev.new_value_json?.price ??
                     0
                 );
+                const absDelta = Math.abs(Number(ev.price_delta_pct || 0));
+                const isSmallDrop = absDelta < 5;
+                const pinCommentText =
+                  oldP > 0 && newP > 0
+                    ? `📌 Yeniləmə: Qiymət ${formatAzn(oldP)}-dən ${formatAzn(newP)}-ə endirilib. Baxış və ətraflı məlumat üçün DM yazın.`
+                    : `📌 Yeniləmə: Elanın qiyməti endirilib (${newP > 0 ? formatAzn(newP) : "yeni qiymət"}). Ətraflı məlumat üçün DM yazın.`;
                 const isQueued = Boolean(ev.listing_id && queuedRenderIds[ev.listing_id]);
+                const isCopied = copiedId === `pin-${ev.id}`;
                 return (
                   <div
                     key={ev.id}
@@ -1537,25 +1545,48 @@ export function DashboardClient({
                         {oldP > 0 ? formatAzn(oldP) : "—"} → {newP > 0 ? formatAzn(newP) : "—"}
                       </span>
                     </div>
-                    {ev.listing_id && (
+                    <p className="rounded-lg border border-slate-800 bg-obsidian-950/70 px-2.5 py-1.5 text-[11px] text-slate-300 select-all">
+                      {pinCommentText}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        disabled={isQueued || busyId === `render-${ev.listing_id}`}
-                        onClick={() =>
-                          handleQueueDiscountVideo(ev.listing_id!, ev.listings?.bina_id)
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-obsidian-950 hover:bg-emerald-400 disabled:opacity-60"
+                        onClick={() => {
+                          if (typeof navigator !== "undefined" && navigator.clipboard) {
+                            void navigator.clipboard.writeText(pinCommentText);
+                            setCopiedId(`pin-${ev.id}`);
+                            setTimeout(() => setCopiedId((prev) => (prev === `pin-${ev.id}` ? null : prev)), 2500);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-[11px] font-bold text-gold-200 hover:bg-gold-500/25"
                       >
-                        <RefreshCw className="h-3 w-3" />
-                        <span>
-                          {isQueued
-                            ? "Növbəyə Göndərildi"
-                            : busyId === `render-${ev.listing_id}`
-                              ? "Göndərilir..."
-                              : "Endirim videosu yarat"}
-                        </span>
+                        <CheckCircle2 className="h-3 w-3" />
+                        <span>{isCopied ? "Şərh Kopyalandı ✓" : "Pinlənəcək Şərhi Kopyala"}</span>
                       </button>
-                    )}
+                      {ev.listing_id && (
+                        <button
+                          type="button"
+                          disabled={isQueued || busyId === `render-${ev.listing_id}`}
+                          onClick={() =>
+                            handleQueueDiscountVideo(ev.listing_id!, ev.listings?.bina_id)
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold disabled:opacity-60 ${
+                            isSmallDrop
+                              ? "border border-emerald-500/35 bg-obsidian-900/70 text-emerald-300 hover:bg-emerald-500/15"
+                              : "bg-emerald-500 text-obsidian-950 hover:bg-emerald-400"
+                          }`}
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          <span>
+                            {isQueued
+                              ? "Növbəyə Göndərildi"
+                              : busyId === `render-${ev.listing_id}`
+                                ? "Göndərilir..."
+                                : "Endirim videosu yarat"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
