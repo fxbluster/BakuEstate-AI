@@ -231,6 +231,63 @@ export async function POST(request: Request) {
   ).padStart(2, "0")}`;
   const bakuTimeStr = body.bakuTimeStr || serverBakuTime;
 
+  const groupedTodayVideos = (() => {
+    const byAccount = new Map<
+      string,
+      {
+        account_handle: string;
+        niche: string;
+        time_baku: string;
+        total_views: number;
+        tiktok_views: number;
+        ig_views: number;
+        total_likes: number;
+        total_comments: number;
+        total_shares: number;
+        total_saves: number;
+        avg_watch_sec: number | null;
+      }
+    >();
+    for (const v of body.todayVideos ?? []) {
+      const key = `${v.account_handle}__${v.niche}`;
+      const existing = byAccount.get(key) ?? {
+        account_handle: v.account_handle,
+        niche: v.niche,
+        time_baku: v.time_baku,
+        total_views: 0,
+        tiktok_views: 0,
+        ig_views: 0,
+        total_likes: 0,
+        total_comments: 0,
+        total_shares: 0,
+        total_saves: 0,
+        avg_watch_sec: null,
+      };
+      const views = Number(v.views || 0);
+      existing.total_views += views;
+      if (String(v.channel || "").toUpperCase().includes("TIKTOK")) {
+        existing.tiktok_views += views;
+      } else {
+        existing.ig_views += views;
+      }
+      existing.total_likes += Number(v.likes || 0);
+      existing.total_comments += Number(v.comments || 0);
+      existing.total_shares += Number(v.shares || 0);
+      existing.total_saves += Number(v.saves || 0);
+      if (v.avg_watch_sec != null && Number(v.avg_watch_sec) > 0) {
+        existing.avg_watch_sec =
+          existing.avg_watch_sec == null
+            ? Number(v.avg_watch_sec)
+            : Number(((existing.avg_watch_sec + Number(v.avg_watch_sec)) / 2).toFixed(2));
+      }
+      if (v.time_baku && (!existing.time_baku || v.time_baku < existing.time_baku)) {
+        existing.time_baku = v.time_baku;
+      }
+      byAccount.set(key, existing);
+    }
+    return Array.from(byAccount.values());
+  })();
+
   const prompt =
     scope === "render_report"
       ? `Sən BakuEstate-in daxili AI menecerisən. Elvinlə (layihə sahibi) səmimi, təbii və aydın Azərbaycan dilində danışırsan. İndi **Çatışmayan Videolar & Hazırlıq** qutusu üçün qısa rapor yazırsan.
@@ -327,8 +384,10 @@ QƏTİ QAYDALAR:
 1. Şablon cümlələr və texniki jarqon ("PRICE_FIRST", "LOCATION_FIRST", "slot", "draft", "hook", "pipeline", "render", "KPI", "ER") İŞLƏTMƏ. Sadə, insan dili ilə yaz.
 2. Hazırkı Bakı saatına bax (${bakuTimeStr}). Operativ gün Bakı vaxtı ilə saat 05:00-da yenilənir (00:00–04:59 arası hələ əvvəlki günün davamı sayılır). Vaxtı keçmiş paylaşımı "növbəti" kimi yazma.
 3. İKİ SAAT QANUNU: Hesablar arasında minimum 2 saat fasilə qanunumuz var. Əgər "Son paylaşım" 2 saatdan az əvvəl edilibsə və +2 saat artıq 22:00-dan sonraya düşürsə, qalan hesabı BU GÜN PAYLAŞMAQ OLMAZ — sabaha qalır.
-4. ÇOX VACİB (BU GÜN vs ÜMUMİ):
-   - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları (todayVideos) analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA! Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
+4. ÇOX VACİB (BU GÜN vs ÜMUMİ — TİKTOK + İNSTAGRAM CƏMİ):
+   - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA!
+   - Hər video həm TikTok, həm Instagram-da paylaşılır: baxış sayını yazanda **mütləq \`total_views\` (TikTok + Instagram cəmi)** rəqəmini yaz (məsələn: \`278 baxış (TT 162 / IG 116)\`). Heç vaxt təkcə \`tiktok_views\` rəqəmini videonun ümumi baxışı kimi təqdim etmə!
+   - Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
    - "Hesabların Bugünkü Nəticəsi" kartında da **BU GÜN** hansı hesabların paylaşım etdiyini, bugünkü nəticəsini (baxış/bəyənmə/izləyici) və yaxın gələcəkdə necə gedəcəyini yaz.
 5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm yazma. Bütün datanı (plan, videolar, hesab göstəriciləri və socialSyncHealth) oxuyub nəyin vacib olduğunu özün dəyərləndir — "accounts" kartında hesabların vəziyyəti ilə yanaşı sinxronizasiya/API sağlamlığını da nəzərə al.
 6. PLANLAŞDIRILMIŞ VİDEOLAR: Əgər \`todaySlots\` içində hansısa hesabda \`scheduled: true\` yazılıbsa, bu hesab artıq TikTok/IG-də vaxtına planlaşdırılıb deməkdir — onu "paylaşılmalıdır / gecikir" kimi yazma, əksinə vaxtında özü yayımlanacağını qeyd et.
@@ -347,7 +406,7 @@ BU GÜNÜN VƏZİYYƏTİ:
 - Worker: ${body.workerOnline ? "Onlayn" : "Oflayn"}
 - Paylaşılan elanların bugünkü yoxlaması: ${body.livenessCheckedToday ? "Bu gün yoxlanılıb" : "Bu gün hələ yoxlanılmayıb (xatırlat)"}
 - Bugünkü hesab planı: ${JSON.stringify(body.todaySlots ?? [])}
-- BU GÜN paylaşılan videoların canlı nəticələri: ${JSON.stringify(body.todayVideos ?? [])}
+- BU GÜN paylaşılan videoların canlı nəticələri (TikTok + Instagram birləşdirilmiş): ${JSON.stringify(groupedTodayVideos)}
 - Əvvəlki günlərin orta video göstəricisi (müqayisə üçün): ${JSON.stringify(body.previousVideosAvg ?? null)}
 - Satılmış elan xəbərdarlığı: ${JSON.stringify(body.removedAlerts ?? [])}
 - Qiyməti düşmüş elanlar: ${JSON.stringify(body.priceDropAlerts ?? [])}
