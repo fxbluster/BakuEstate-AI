@@ -608,10 +608,11 @@ export function DashboardClient({
         renderReadiness.missingHandles.join(","),
         isInfoDayToday ? "info" : "listing",
         infoTopicTitle ?? "",
+        kpi.queuedJobs,
         lastRenderError ?? "",
         justCompletedRender ? "1" : "0",
       ].join("|"),
-    [renderReadiness, isInfoDayToday, infoTopicTitle, lastRenderError, justCompletedRender]
+    [renderReadiness, isInfoDayToday, infoTopicTitle, kpi.queuedJobs, lastRenderError, justCompletedRender]
   );
 
   const fetchRenderReportAi = useCallback(
@@ -653,6 +654,7 @@ export function DashboardClient({
               readyHandles: renderReadiness.readyHandles,
               isInfoDayToday,
               infoTopicTitle,
+              activeJobsCount: kpi.queuedJobs,
               lastError: lastRenderError,
               justCompleted: justCompletedRender,
             },
@@ -1185,7 +1187,11 @@ export function DashboardClient({
               )}
             </div>
             {renderReportAi.loading && !renderReportAi.headline ? (
-              <p className="text-xs text-slate-400">Hazırlıq vəziyyəti yoxlanılır...</p>
+              <p className="text-xs text-slate-400">
+                {kpi.queuedJobs > 0
+                  ? "Worker hazırda videonu yığır (hazırlanır)..."
+                  : "Hazırlıq vəziyyəti yoxlanılır..."}
+              </p>
             ) : (
               <>
                 <p className="text-sm font-medium text-slate-100">

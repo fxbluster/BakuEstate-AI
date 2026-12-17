@@ -213,8 +213,12 @@ export function WorkerStatusBadge({
     setMounted(true);
   }, []);
 
-  const workers = initialWorkers ? localWorkers : (sharedCtx?.workers ?? localWorkers);
-  const loaded = initialWorkers ? localLoaded : (sharedCtx?.loaded ?? localLoaded);
+  const workers = sharedCtx?.loaded
+    ? sharedCtx.workers
+    : initialWorkers
+      ? localWorkers
+      : localWorkers;
+  const loaded = sharedCtx ? sharedCtx.loaded || localLoaded : localLoaded;
 
   const isWorkerOnline = (w: WorkerStatusRow) =>
     Boolean(w.is_online) &&

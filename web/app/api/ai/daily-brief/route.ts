@@ -31,6 +31,7 @@ export interface DailyBriefRequestBody {
     readyHandles: string[];
     isInfoDayToday?: boolean;
     infoTopicTitle?: string | null;
+    activeJobsCount?: number;
     lastError?: string | null;
     justCompleted?: boolean;
   } | null;
@@ -236,12 +237,14 @@ export async function POST(request: Request) {
 QAYDALAR:
 - Şablon və texniki sözlər ("SCRAPE_NEW", "RENDER_INITIAL", "pipeline", "draft", "niche") İŞLƏTMƏ.
 - Əgər bütün hesablar hazırdırsa (\`missingHandles\` boşdursa): de ki, bütün hesablar üçün hazır video tamdır (3/3) və əlavə işə ehtiyac yoxdur.
+- Əgər \`activeJobsCount > 0\` və \`missingHandles\` boş deyilsə: de ki, hazırda worker işləyir / video növbədə **hazırlanır** (hazır olanlar və hazırlanan hesablar qeyd olunsun).
 - Əgər **Çərşənbə (Məlumat Günü): Bəli** isə və \`missingHandles\` boş deyilsə: de ki, bu gün Çərşənbə — **Məlumat / Böyümə Videosu Günüdür**, ona görə avtomatik elan videosu yoxdur (${body.renderReport?.readyCount ?? 0}/${body.renderReport?.totalAccounts ?? 3}); hazırlanacaq məlumat videosu hələ bu hesablarda paylaşılmayıb (${JSON.stringify(body.renderReport?.missingHandles ?? [])}), və bugünkü mövzunu qısaca xatırlat.
 - Əgər adi elan günündə hansısa hesab əksikdirsə (\`missingHandles\` boş deyilsə): konkret hansı hesabın (məsələn @baku.serfeli.evler) əksik olduğunu yaz, əgər \`lastError\` varsa səbəbini sadə dildə de, və yuxarıdakı "Çatışmayanı Düzəlt" düyməsi ilə və ya Kokpitdən "Elan Seç"lə düzəldə biləcəyimizi qeyd et.
 
 CARİ HAZIRLIQ FAKTLARI:
 - Bakı vaxtı: ${bakuTimeStr}
 - Çərşənbə (Məlumat Günü): ${body.renderReport?.isInfoDayToday ? "Bəli" : "Xeyr"}${body.renderReport?.infoTopicTitle ? ` (Mövzu: ${body.renderReport.infoTopicTitle})` : ""}
+- Növbədə / icrada olan iş sayı: ${body.renderReport?.activeJobsCount ?? 0}
 - Hazır video sayı: ${body.renderReport?.readyCount ?? 0} / ${body.renderReport?.totalAccounts ?? 3}
 - Hazır olan hesablar: ${JSON.stringify(body.renderReport?.readyHandles ?? [])}
 - Videosu əksik qalan hesablar: ${JSON.stringify(body.renderReport?.missingHandles ?? [])}
