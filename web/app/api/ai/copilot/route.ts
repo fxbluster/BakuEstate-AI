@@ -1138,7 +1138,7 @@ Hər kart üçün:
                   .maybeSingle(),
                 supabaseAdmin
                   .from("listing_events")
-                  .select("listing_id, event_type, old_value_json, new_value_json, price_delta_pct, listings(bina_id, title)")
+                  .select("id, listing_id, event_type, old_value_json, new_value_json, price_delta_pct, listings(bina_id, title)")
                   .eq("agency_id", operator.agencyId)
                   .in("event_type", ["REMOVED_ON_BINA", "PRICE_CHANGED"])
                   .order("created_at", { ascending: false })
@@ -1174,14 +1174,21 @@ Hər kart üçün:
                   .map((r) => r.listing_id)
                   .filter(Boolean)
               );
-              const evRows = (eventsRes.data || []) as Array<{
+              const rulesForEvents = (settingsRow.data?.niche_rules_json as Record<string, unknown> | null) ?? null;
+              const handledEventSet = new Set<string>(
+                Array.isArray(rulesForEvents?.handled_listing_event_ids)
+                  ? rulesForEvents.handled_listing_event_ids.filter((id): id is string => typeof id === "string")
+                  : []
+              );
+              const evRows = ((eventsRes.data || []) as Array<{
+                id?: string | null;
                 listing_id?: string | null;
                 event_type?: string | null;
                 old_value_json?: Record<string, unknown> | null;
                 new_value_json?: Record<string, unknown> | null;
                 price_delta_pct?: number | null;
                 listings?: { bina_id?: string | null; title?: string | null } | Array<{ bina_id?: string | null; title?: string | null }> | null;
-              }>;
+              }>).filter((e) => !e.id || !handledEventSet.has(e.id));
               const removedAlerts = evRows
                 .filter((e) => e.event_type === "REMOVED_ON_BINA" && e.listing_id && pubSet.has(e.listing_id))
                 .map((e) => {

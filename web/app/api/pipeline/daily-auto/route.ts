@@ -77,10 +77,11 @@ export async function POST(request: Request) {
   const { operator } = auth;
 
   let body: {
-    action?: "toggle" | "trigger_now" | "toggle_tick" | "toggle_scheduled_tick";
+    action?: "toggle" | "trigger_now" | "toggle_tick" | "toggle_scheduled_tick" | "dismiss_listing_event";
     enabled?: boolean;
     date_baku?: string;
     niche?: string;
+    event_id?: string;
   };
   try {
     body = await request.json();
@@ -207,6 +208,60 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       ...(isScheduled ? { scheduled_ticks: nextTicks } : { daily_ticks: nextTicks }),
+    });
+  }
+
+  if (body.action === "dismiss_listing_event") {
+    const eventId = String(body.event_id || "").trim();
+    if (!eventId) {
+      return NextResponse.json(
+        { success: false, error: "event_id tələb olunur." },
+        { status: 400 }
+      );
+    }
+
+    const { data: settingsRow, error: fetchErr } = await supabase
+      .from("agency_settings")
+      .select("niche_rules_json")
+      .eq("agency_id", operator.agencyId)
+      .maybeSingle();
+
+    if (fetchErr) {
+      return NextResponse.json(
+        { success: false, error: fetchErr.message },
+        { status: 500 }
+      );
+    }
+
+    const rules =
+      settingsRow?.niche_rules_json && typeof settingsRow.niche_rules_json === "object"
+        ? (settingsRow.niche_rules_json as Record<string, unknown>)
+        : {};
+    const existingHandled = Array.isArray(rules.handled_listing_event_ids)
+      ? rules.handled_listing_event_ids.filter((id): id is string => typeof id === "string")
+      : [];
+    const nextHandled = Array.from(new Set([...existingHandled, eventId])).slice(-100);
+
+    const { error: updErr } = await supabase
+      .from("agency_settings")
+      .update({
+        niche_rules_json: {
+          ...rules,
+          handled_listing_event_ids: nextHandled,
+        },
+      })
+      .eq("agency_id", operator.agencyId);
+
+    if (updErr) {
+      return NextResponse.json(
+        { success: false, error: updErr.message },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      handled_listing_event_ids: nextHandled,
     });
   }
 

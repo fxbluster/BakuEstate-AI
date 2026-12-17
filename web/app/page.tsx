@@ -47,13 +47,20 @@ export default async function DashboardPage() {
   const endOfTodayIso = new Date(endOfTodayBakuUtc - bakuOffsetMs).toISOString();
 
   let initialAutoRenderEnabled = false;
+  let handledEventIdSet = new Set<string>();
   if (member?.agency_id) {
     const { data: settingsRow } = await supabase
       .from("agency_settings")
-      .select("auto_render_enabled")
+      .select("auto_render_enabled, niche_rules_json")
       .eq("agency_id", member.agency_id)
       .maybeSingle();
     initialAutoRenderEnabled = Boolean(settingsRow?.auto_render_enabled);
+    const rulesObj = (settingsRow?.niche_rules_json as Record<string, unknown> | null) ?? null;
+    if (Array.isArray(rulesObj?.handled_listing_event_ids)) {
+      handledEventIdSet = new Set(
+        rulesObj.handled_listing_event_ids.filter((id): id is string => typeof id === "string")
+      );
+    }
   }
 
   const [
@@ -199,8 +206,12 @@ export default async function DashboardPage() {
   return (
     <DashboardClient
       initialTasks={(tasksRes.data as FollowUpTask[] | null) ?? []}
-      initialPriceAlerts={(priceEventsRes.data as ListingEvent[] | null) ?? []}
-      initialRemovedAlerts={(removedEventsRes.data as ListingEvent[] | null) ?? []}
+      initialPriceAlerts={((priceEventsRes.data as ListingEvent[] | null) ?? []).filter(
+        (e) => !handledEventIdSet.has(e.id)
+      )}
+      initialRemovedAlerts={((removedEventsRes.data as ListingEvent[] | null) ?? []).filter(
+        (e) => !handledEventIdSet.has(e.id)
+      )}
       publishedListingIds={publishedListingIds}
       publishedLinksByListing={publishedLinksByListing}
       initialRoadmap={initialRoadmap}

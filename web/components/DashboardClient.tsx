@@ -114,6 +114,7 @@ export function DashboardClient({
   } | null>(null);
 
   const [queuedRenderIds, setQueuedRenderIds] = useState<Record<string, boolean>>({});
+  const [dismissedEventIds, setDismissedEventIds] = useState<Record<string, boolean>>({});
   const [copiedAlertId, setCopiedAlertId] = useState<string | null>(null);
   const [autoRenderEnabled, setAutoRenderEnabled] = useState<boolean>(
     initialAutoRenderEnabled
@@ -358,6 +359,31 @@ export function DashboardClient({
     }
   }
 
+  async function handleDismissListingEvent(eventId: string) {
+    if (!eventId || busyId === `dismiss-${eventId}`) return;
+    setBusyId(`dismiss-${eventId}`);
+    try {
+      const res = await fetch("/api/pipeline/daily-auto", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dismiss_listing_event", event_id: eventId }),
+      });
+      const json = (await res.json()) as { success?: boolean; error?: string };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Xəbərdarlıq bağlanmadı.");
+      }
+      setDismissedEventIds((prev) => ({ ...prev, [eventId]: true }));
+      router.refresh();
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Xəta baş verdi",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const publishedSet = useMemo(
     () => new Set(publishedListingIds),
     [publishedListingIds]
@@ -371,9 +397,9 @@ export function DashboardClient({
   const publishedRemovedAlerts = useMemo(
     () =>
       initialRemovedAlerts.filter(
-        (ev) => ev.listing_id && publishedSet.has(ev.listing_id)
+        (ev) => ev.listing_id && publishedSet.has(ev.listing_id) && !dismissedEventIds[ev.id]
       ),
-    [initialRemovedAlerts, publishedSet]
+    [initialRemovedAlerts, publishedSet, dismissedEventIds]
   );
 
   const publishedPriceDrops = useMemo(
@@ -382,10 +408,11 @@ export function DashboardClient({
         (ev) =>
           ev.listing_id &&
           publishedSet.has(ev.listing_id) &&
+          !dismissedEventIds[ev.id] &&
           ev.price_delta_pct !== null &&
           Number(ev.price_delta_pct) < 0
       ),
-    [initialPriceAlerts, publishedSet]
+    [initialPriceAlerts, publishedSet, dismissedEventIds]
   );
 
   async function handleQueueDiscountVideo(listingId: string, binaId?: string) {
@@ -1561,18 +1588,29 @@ export function DashboardClient({
                   <p className="text-[11px] text-slate-300">
                     Baxışları qorumaq üçün kommenti kopyalayıb videonun altına pinlə:
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => handleCopySoldComment(ev.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-obsidian-950/80 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-obsidian-900"
-                  >
-                    <Copy className="h-3 w-3" />
-                    <span>
-                      {copiedAlertId === ev.id
-                        ? "Kopyalandı!"
-                        : "Satılıb Kommentini Kopyala"}
-                    </span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleCopySoldComment(ev.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-obsidian-950/80 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-obsidian-900"
+                    >
+                      <Copy className="h-3 w-3" />
+                      <span>
+                        {copiedAlertId === ev.id
+                          ? "Kopyalandı!"
+                          : "Satılıb Kommentini Kopyala"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === `dismiss-${ev.id}`}
+                      onClick={() => handleDismissListingEvent(ev.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-emerald-200 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3 w-3" />
+                      <span>{busyId === `dismiss-${ev.id}` ? "..." : "Etdim ✓"}</span>
+                    </button>
+                  </div>
                 </div>
               ))}
 
@@ -1682,6 +1720,15 @@ export function DashboardClient({
                           </span>
                         </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={busyId === `dismiss-${ev.id}`}
+                        onClick={() => handleDismissListingEvent(ev.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-emerald-200 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        <span>{busyId === `dismiss-${ev.id}` ? "..." : "Etdim ✓"}</span>
+                      </button>
                     </div>
                   </div>
                 );
