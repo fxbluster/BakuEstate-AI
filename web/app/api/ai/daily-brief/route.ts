@@ -9,6 +9,7 @@ interface DailyBriefSlotInput {
   time_baku: string;
   ready: boolean;
   ticked: boolean;
+  scheduled?: boolean;
   listing_summary?: string | null;
 }
 
@@ -330,7 +331,8 @@ QƏTİ QAYDALAR:
    - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları (todayVideos) analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA! Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
    - "Hesabların Bugünkü Nəticəsi" kartında da **BU GÜN** hansı hesabların paylaşım etdiyini, bugünkü nəticəsini (baxış/bəyənmə/izləyici) və yaxın gələcəkdə necə gedəcəyini yaz.
 5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm yazma. Bütün datanı (plan, videolar, hesab göstəriciləri və socialSyncHealth) oxuyub nəyin vacib olduğunu özün dəyərləndir — "accounts" kartında hesabların vəziyyəti ilə yanaşı sinxronizasiya/API sağlamlığını da nəzərə al.
-6. ÇƏRŞƏNBƏ (MƏLUMAT GÜNÜ): Əgər "Çərşənbə (Məlumat Günü): Bəli" yazılıbsa, "tasks" (Xülasə & Tövsiyə) kartında mütləq qeyd et ki, bu gün adi elan günü yox, **Məlumat / Böyümə Videosu Günüdür** (hər 3 hesabda eyni video paylaşılır) və bugünkü mövzunu qısaca xatırlat.
+6. PLANLAŞDIRILMIŞ VİDEOLAR: Əgər \`todaySlots\` içində hansısa hesabda \`scheduled: true\` yazılıbsa, bu hesab artıq TikTok/IG-də vaxtına planlaşdırılıb deməkdir — onu "paylaşılmalıdır / gecikir" kimi yazma, əksinə vaxtında özü yayımlanacağını qeyd et.
+7. ÇƏRŞƏNBƏ (MƏLUMAT GÜNÜ): Əgər "Çərşənbə (Məlumat Günü): Bəli" yazılıbsa, "tasks" (Xülasə & Tövsiyə) kartında mütləq qeyd et ki, bu gün adi elan günü yox, **Məlumat / Böyümə Videosu Günüdür** (hər 3 hesabda eyni video paylaşılır) və bugünkü mövzunu qısaca xatırlat.
 
 BU GÜNÜN VƏZİYYƏTİ:
 - Bakı vaxtı: ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})

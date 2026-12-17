@@ -77,7 +77,7 @@ export async function POST(request: Request) {
   const { operator } = auth;
 
   let body: {
-    action?: "toggle" | "trigger_now" | "toggle_tick";
+    action?: "toggle" | "trigger_now" | "toggle_tick" | "toggle_scheduled_tick";
     enabled?: boolean;
     date_baku?: string;
     niche?: string;
@@ -148,7 +148,9 @@ export async function POST(request: Request) {
     });
   }
 
-  if (body.action === "toggle_tick") {
+  if (body.action === "toggle_tick" || body.action === "toggle_scheduled_tick") {
+    const isScheduled = body.action === "toggle_scheduled_tick";
+    const fieldKey = isScheduled ? "scheduled_ticks" : "daily_ticks";
     const dateBaku = String(body.date_baku || "").trim();
     const niche = String(body.niche || "").trim().toUpperCase();
     if (!dateBaku || !["AFFORDABLE", "GENERAL", "LUXURY"].includes(niche)) {
@@ -175,22 +177,22 @@ export async function POST(request: Request) {
       settingsRow?.niche_rules_json && typeof settingsRow.niche_rules_json === "object"
         ? (settingsRow.niche_rules_json as Record<string, unknown>)
         : {};
-    const dailyTicksMap =
-      rules.daily_ticks && typeof rules.daily_ticks === "object"
-        ? { ...(rules.daily_ticks as Record<string, string[]>) }
+    const ticksMap =
+      rules[fieldKey] && typeof rules[fieldKey] === "object"
+        ? { ...(rules[fieldKey] as Record<string, string[]>) }
         : {};
-    const current = Array.isArray(dailyTicksMap[dateBaku]) ? [...dailyTicksMap[dateBaku]] : [];
+    const current = Array.isArray(ticksMap[dateBaku]) ? [...ticksMap[dateBaku]] : [];
     const nextTicks = current.includes(niche)
       ? current.filter((n) => n !== niche)
       : [...current, niche];
-    dailyTicksMap[dateBaku] = nextTicks;
+    ticksMap[dateBaku] = nextTicks;
 
     const { error: updErr } = await supabase
       .from("agency_settings")
       .update({
         niche_rules_json: {
           ...rules,
-          daily_ticks: dailyTicksMap,
+          [fieldKey]: ticksMap,
         },
       })
       .eq("agency_id", operator.agencyId);
@@ -204,7 +206,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      daily_ticks: nextTicks,
+      ...(isScheduled ? { scheduled_ticks: nextTicks } : { daily_ticks: nextTicks }),
     });
   }
 

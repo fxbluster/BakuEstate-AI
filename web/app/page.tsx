@@ -96,7 +96,7 @@ export default async function DashboardPage() {
       .limit(10),
     supabase
       .from("publications")
-      .select("listing_id")
+      .select("listing_id, channel, target_account_handle, post_url")
       .eq("status", "PUBLISHED"),
     supabase
       .from("listings")
@@ -168,13 +168,33 @@ export default async function DashboardPage() {
       : null,
   }));
 
+  const pubRows =
+    (publishedPubsRes.data as Array<{
+      listing_id: string;
+      channel?: string | null;
+      target_account_handle?: string | null;
+      post_url?: string | null;
+    }> | null) ?? [];
+
   const publishedListingIds = Array.from(
-    new Set(
-      ((publishedPubsRes.data as Array<{ listing_id: string }> | null) ?? [])
-        .map((r) => r.listing_id)
-        .filter(Boolean)
-    )
+    new Set(pubRows.map((r) => r.listing_id).filter(Boolean))
   );
+
+  const publishedLinksByListing: Record<
+    string,
+    Array<{ channel: string; account_handle: string | null; post_url: string | null }>
+  > = {};
+  for (const r of pubRows) {
+    if (!r.listing_id) continue;
+    if (!publishedLinksByListing[r.listing_id]) {
+      publishedLinksByListing[r.listing_id] = [];
+    }
+    publishedLinksByListing[r.listing_id].push({
+      channel: String(r.channel || ""),
+      account_handle: r.target_account_handle ?? null,
+      post_url: r.post_url ?? null,
+    });
+  }
 
   return (
     <DashboardClient
@@ -182,6 +202,7 @@ export default async function DashboardPage() {
       initialPriceAlerts={(priceEventsRes.data as ListingEvent[] | null) ?? []}
       initialRemovedAlerts={(removedEventsRes.data as ListingEvent[] | null) ?? []}
       publishedListingIds={publishedListingIds}
+      publishedLinksByListing={publishedLinksByListing}
       initialRoadmap={initialRoadmap}
       initialAutoRenderEnabled={initialAutoRenderEnabled}
       initialLastLivenessAt={

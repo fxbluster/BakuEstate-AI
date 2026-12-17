@@ -972,6 +972,7 @@ export function buildGrowthRoadmapPayload(params: {
   igAccountInsights?: GrowthRoadmapPayload["ig_account_insights"];
   tiktokAccountInsights?: GrowthRoadmapPayload["tiktok_account_insights"];
   dailyTicks?: ActiveChannelNiche[];
+  scheduledTicks?: ActiveChannelNiche[];
 }): GrowthRoadmapPayload {
   const now = params.now ?? new Date();
   const bakuNow = getOperationalBakuDateParts(now);
@@ -1415,6 +1416,7 @@ export function buildGrowthRoadmapPayload(params: {
     ...(params.igAccountInsights ? { ig_account_insights: params.igAccountInsights } : {}),
     ...(params.tiktokAccountInsights ? { tiktok_account_insights: params.tiktokAccountInsights } : {}),
     daily_ticks: params.dailyTicks ?? [],
+    scheduled_ticks: params.scheduledTicks ?? [],
     is_info_day_today:
       infoDayWeekday !== null &&
       getBakuWeekdayUtc(bakuNow.date_baku) === infoDayWeekday &&
@@ -1449,21 +1451,29 @@ export function formatGrowthContextForAdvisor(
     : "Bu gün üçün limit tamamlanıb";
 
   const ticks = new Set(payload.daily_ticks || []);
+  const scheduledTicks = new Set(payload.scheduled_ticks || []);
   const todaySlots = payload.rolling_7d_slots.filter((s) => s.is_today);
   const doneCount = todaySlots.filter(
     (s) => ticks.has(s.niche) || s.platforms_remaining.length === 0
   ).length;
   const kokpitSummary =
     todaySlots.length > 0
-      ? `CompletedToday=${doneCount}/${todaySlots.length}; TodayKokpit=[${todaySlots
+      ? `CompletedToday=${doneCount}/${todaySlots.length}; ScheduledToday=[${(payload.scheduled_ticks || []).join(",")}]; TodayKokpit=[${todaySlots
           .map((s) => {
             const done = ticks.has(s.niche) || s.platforms_remaining.length === 0;
+            const sched = !done && scheduledTicks.has(s.niche);
             const draftStr = s.is_info_day
               ? `INFO_DAY("${s.info_topic || "Məlumat"}")`
               : s.suggested_draft
                 ? `draft=#${s.suggested_draft.bina_id}(${s.suggested_draft.price_azn ?? "?"}AZN)`
                 : "no_draft";
-            const status = done ? "PAYLASILDI_DONE" : s.is_past_window ? "PAST_WINDOW" : "UPCOMING";
+            const status = done
+              ? "PAYLASILDI_DONE"
+              : sched
+                ? "PLANLASDIRILIB_SCHEDULED"
+                : s.is_past_window
+                  ? "PAST_WINDOW"
+                  : "UPCOMING";
             return `${s.account_handle}@${s.window_label || s.time_baku}[${status};${draftStr}]`;
           })
           .join(" | ")}].`

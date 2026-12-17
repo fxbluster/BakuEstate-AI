@@ -65,6 +65,10 @@ interface DashboardClientProps {
   initialPriceAlerts: ListingEvent[];
   initialRemovedAlerts?: ListingEvent[];
   publishedListingIds?: string[];
+  publishedLinksByListing?: Record<
+    string,
+    Array<{ channel: string; account_handle: string | null; post_url: string | null }>
+  >;
   initialRoadmap?: GrowthRoadmapPayload | null;
   initialAutoRenderEnabled?: boolean;
   initialLastLivenessAt?: string | null;
@@ -82,12 +86,14 @@ const SOLD_COMMENT_TEMPLATE =
 
 const EMPTY_REMOVED_ALERTS: NonNullable<DashboardClientProps["initialRemovedAlerts"]> = [];
 const EMPTY_PUBLISHED_IDS: string[] = [];
+const EMPTY_PUBLISHED_LINKS: NonNullable<DashboardClientProps["publishedLinksByListing"]> = {};
 
 export function DashboardClient({
   initialTasks,
   initialPriceAlerts,
   initialRemovedAlerts = EMPTY_REMOVED_ALERTS,
   publishedListingIds = EMPTY_PUBLISHED_IDS,
+  publishedLinksByListing = EMPTY_PUBLISHED_LINKS,
   initialRoadmap = null,
   initialAutoRenderEnabled = false,
   initialLastLivenessAt = null,
@@ -116,6 +122,9 @@ export function DashboardClient({
   const [now3Busy, setNow3Busy] = useState<boolean>(false);
   const [dailyTicks, setDailyTicks] = useState<ActiveChannelNiche[]>(
     initialRoadmap?.daily_ticks ?? []
+  );
+  const [scheduledTicks, setScheduledTicks] = useState<ActiveChannelNiche[]>(
+    initialRoadmap?.scheduled_ticks ?? []
   );
   const [tickBusyNiche, setTickBusyNiche] = useState<string | null>(null);
   const [lastLivenessAt, setLastLivenessAt] = useState<string | null>(
@@ -198,6 +207,39 @@ export function DashboardClient({
         throw new Error(json.error || "Qeyd yenilənə bilmədi.");
       }
       setDailyTicks(json.daily_ticks ?? []);
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Xəta baş verdi",
+      });
+    } finally {
+      setTickBusyNiche(null);
+    }
+  }
+
+  async function handleToggleScheduledTick(dateBaku: string, niche: ActiveChannelNiche) {
+    if (tickBusyNiche) return;
+    setTickBusyNiche(niche);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/pipeline/daily-auto", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "toggle_scheduled_tick",
+          date_baku: dateBaku,
+          niche,
+        }),
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        scheduled_ticks?: ActiveChannelNiche[];
+        error?: string;
+      };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Planlaşdırma qeydi yenilənə bilmədi.");
+      }
+      setScheduledTicks(json.scheduled_ticks ?? []);
     } catch (err) {
       setFeedback({
         type: "err",
@@ -841,6 +883,7 @@ export function DashboardClient({
         time_baku: s.time_baku,
         ready: Boolean(s.suggested_draft),
         ticked: dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0,
+        scheduled: scheduledTicks.includes(s.niche),
         listing_summary: s.suggested_draft
           ? `#${s.suggested_draft.bina_id} (${s.suggested_draft.title || ""})`
           : null,
@@ -1292,8 +1335,10 @@ export function DashboardClient({
                 const ig = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
                 const isTicked =
                   dailyTicks.includes(slot.niche) || slot.platforms_remaining.length === 0;
+                const isScheduled = !isTicked && scheduledTicks.includes(slot.niche);
                 const isCurrent =
                   !isTicked &&
+                  !isScheduled &&
                   initialRoadmap?.today_next_slot?.niche === slot.niche &&
                   initialRoadmap?.today_next_slot?.date_baku === slot.date_baku;
                 return (
@@ -1321,6 +1366,10 @@ export function DashboardClient({
                         {isTicked ? (
                           <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                             Paylaşıldı ✓
+                          </span>
+                        ) : isScheduled ? (
+                          <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                            Planlaşdırılıb ⏰
                           </span>
                         ) : slot.platforms_completed.length > 0 && slot.platforms_remaining.length > 0 ? (
                           <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
@@ -1367,6 +1416,22 @@ export function DashboardClient({
                           <span>Elan Seç</span>
                           <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
+                      )}
+
+                      {!isTicked && (
+                        <button
+                          type="button"
+                          disabled={tickBusyNiche === slot.niche}
+                          onClick={() => handleToggleScheduledTick(slot.date_baku, slot.niche)}
+                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                            isScheduled
+                              ? "border-sky-500/50 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30"
+                              : "border-slate-700 bg-obsidian-900 text-slate-300 hover:border-sky-500/40 hover:text-sky-200"
+                          }`}
+                        >
+                          <Clock className="h-3.5 w-3.5" />
+                          <span>{isScheduled ? "Planlaşdırılıb" : "Planlaşdırdım"}</span>
+                        </button>
                       )}
 
                       <button
@@ -1532,14 +1597,23 @@ export function DashboardClient({
                     : `📌 Yeniləmə: Elanın qiyməti endirilib (${newP > 0 ? formatAzn(newP) : "yeni qiymət"}). Ətraflı məlumat üçün DM yazın.`;
                 const isQueued = Boolean(ev.listing_id && queuedRenderIds[ev.listing_id]);
                 const isCopied = copiedId === `pin-${ev.id}`;
+                const pubLinks = ev.listing_id ? (publishedLinksByListing[ev.listing_id] ?? []) : [];
+                const accountHandle = pubLinks.find((p) => p.account_handle)?.account_handle ?? null;
+                const ttLink = pubLinks.find((p) => p.channel === "TIKTOK")?.post_url ?? null;
+                const igLink = pubLinks.find((p) => p.channel === "INSTAGRAM_REELS")?.post_url ?? null;
                 return (
                   <div
                     key={ev.id}
                     className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 space-y-2 text-xs"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-emerald-200">
                         🔥 #{ev.listings?.bina_id} qiyməti düşdü ({Number(ev.price_delta_pct).toFixed(1)}%)
+                        {accountHandle && (
+                          <span className="ml-1.5 rounded bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] font-mono text-slate-300 border border-slate-700">
+                            {accountHandle}
+                          </span>
+                        )}
                       </span>
                       <span className="font-mono text-[11px] text-slate-200">
                         {oldP > 0 ? formatAzn(oldP) : "—"} → {newP > 0 ? formatAzn(newP) : "—"}
@@ -1563,6 +1637,28 @@ export function DashboardClient({
                         <CheckCircle2 className="h-3 w-3" />
                         <span>{isCopied ? "Şərh Kopyalandı ✓" : "Pinlənəcək Şərhi Kopyala"}</span>
                       </button>
+                      {ttLink && (
+                        <a
+                          href={ttLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25"
+                        >
+                          <span>TikTok Aç</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                      {igLink && (
+                        <a
+                          href={igLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-pink-500/40 bg-pink-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-pink-200 hover:bg-pink-500/25"
+                        >
+                          <span>IG Aç</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
                       {ev.listing_id && (
                         <button
                           type="button"

@@ -748,6 +748,7 @@ export interface GrowthRoadmapPayload {
     };
   };
   daily_ticks?: ActiveChannelNiche[];
+  scheduled_ticks?: ActiveChannelNiche[];
   is_info_day_today?: boolean;
   is_weekly_review_day?: boolean;
 }

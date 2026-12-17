@@ -177,6 +177,14 @@ export async function loadAgencyGrowthRoadmap(
         .map((n) => normalizeActiveNiche(String(n)))
         .filter((v, i, arr) => arr.indexOf(v) === i)
     : [];
+  const rawScheduledTicks = (
+    nicheRules.scheduled_ticks as Record<string, unknown> | undefined
+  )?.[bakuToday];
+  const scheduledTicks: ActiveChannelNiche[] = Array.isArray(rawScheduledTicks)
+    ? rawScheduledTicks
+        .map((n) => normalizeActiveNiche(String(n)))
+        .filter((v, i, arr) => arr.indexOf(v) === i)
+    : [];
 
   const roadmap = buildGrowthRoadmapPayload({
     now,
@@ -194,6 +202,7 @@ export async function loadAgencyGrowthRoadmap(
         ? tiktokAccountInsights
         : undefined,
     dailyTicks,
+    scheduledTicks,
   });
 
   const socialSyncHealth = nicheRules.social_sync_health;
