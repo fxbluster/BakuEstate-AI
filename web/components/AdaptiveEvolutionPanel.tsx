@@ -1,0 +1,484 @@
+"use client";
+
+import React, { useMemo } from "react";
+import {
+  Award,
+  CheckCircle2,
+  Clock,
+  FlaskConical,
+  Hourglass,
+  PauseCircle,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
+import type { EnrichedPublication } from "./AnalyticsClient";
+
+export interface AdaptiveExperimentRecord {
+  started_at?: string;
+  ended_at?: string;
+  dimension?: string;
+  champion_value?: string;
+  challenger_value?: string;
+  champion_samples?: number;
+  challenger_samples?: number;
+  champion_score?: number;
+  challenger_score?: number;
+  delta_pct?: number;
+  outcome?: string;
+  rationale_az?: string;
+}
+
+export interface AdaptiveNicheState {
+  champion?: {
+    hook_type?: string;
+    duration_bucket?: string;
+  };
+  hook_type?: string;
+  duration_bucket?: string;
+  active_test?: {
+    started_at?: string;
+    dimension?: string;
+    challenger_value?: string;
+  } | null;
+  cooldowns?: Record<string, string>;
+  render_count?: number;
+  last_tier?: string;
+  last_verdict?: string;
+  last_rationale?: string;
+  history?: AdaptiveExperimentRecord[];
+  updated_at?: string;
+}
+
+export type AdaptiveEvolutionMap = Record<string, AdaptiveNicheState>;
+
+const NICHE_META: Array<{
+  niche: "AFFORDABLE" | "GENERAL" | "LUXURY";
+  handle: string;
+  label: string;
+  subtitle: string;
+  defaultHook: string;
+}> = [
+  {
+    niche: "AFFORDABLE",
+    handle: "@baku.serfeli.evler",
+    label: "Sərfəli Evlər",
+    subtitle: "Büdcə dostu və sürətli satış elanları",
+    defaultHook: "PRICE_FIRST",
+  },
+  {
+    niche: "GENERAL",
+    handle: "@bakuestate.official",
+    label: "Rəsmi Hesab",
+    subtitle: "Orta seqment və ailə mənzilləri",
+    defaultHook: "PRICE_FIRST",
+  },
+  {
+    niche: "LUXURY",
+    handle: "@bakuestate.premium",
+    label: "Premium Hesab",
+    subtitle: "Lüks rezidensiyalar və villalar",
+    defaultHook: "LUXURY_LIFESTYLE",
+  },
+];
+
+const HOOK_LABELS: Record<string, string> = {
+  PRICE_FIRST: "Qiymət vurğusu",
+  LOCATION_FIRST: "Məkan və ərazi vurğusu",
+  STORY_HOOK: "Maraq oyadan hekayə",
+  LUXURY_LIFESTYLE: "Prestij və yaşam tərzi",
+};
+
+const DURATION_LABELS: Record<string, string> = {
+  SHORT_25_30: "Qısa (25–30 san)",
+  LONG_40_50: "Ətraflı (40–50 san)",
+};
+
+const DIMENSION_LABELS: Record<string, string> = {
+  hook_type: "İlk 3 saniyə girişi",
+  duration_bucket: "Video uzunluğu",
+};
+
+function labelForValue(val?: string | null): string {
+  if (!val) return "—";
+  return HOOK_LABELS[val] ?? DURATION_LABELS[val] ?? val;
+}
+
+function formatShortDate(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("az-AZ", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Baku",
+  });
+}
+
+function OutcomeBadge({ outcome }: { outcome?: string }) {
+  const norm = String(outcome ?? "").toUpperCase();
+  if (norm === "PROMOTED") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+        <TrendingUp className="h-3 w-3" /> Yeni Qalib
+      </span>
+    );
+  }
+  if (norm === "KEPT_CHAMPION") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+        <Award className="h-3 w-3" /> Qalib Qorundu
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-800/70 px-2.5 py-0.5 text-[11px] font-semibold text-slate-300">
+      <CheckCircle2 className="h-3 w-3" /> Neytral
+    </span>
+  );
+}
+
+export function AdaptiveEvolutionPanel({
+  evolution,
+  publications,
+}: {
+  evolution: AdaptiveEvolutionMap | null;
+  publications: EnrichedPublication[];
+}) {
+  const nowMs = Date.now();
+  const maturationMs = 48 * 60 * 60 * 1000;
+
+  const nicheCards = useMemo(() => {
+    return NICHE_META.map((meta) => {
+      const st = (evolution?.[meta.niche] ?? {}) as AdaptiveNicheState;
+      const champHook = st.champion?.hook_type ?? st.hook_type ?? meta.defaultHook;
+      const champDur = st.champion?.duration_bucket ?? st.duration_bucket ?? "SHORT_25_30";
+      const activeTest = st.active_test ?? null;
+
+      let champMatured = 0;
+      let challMatured = 0;
+      let immatureWaiting = 0;
+
+      if (activeTest?.started_at && activeTest.dimension && activeTest.challenger_value) {
+        const startMs = new Date(activeTest.started_at).getTime();
+        const dim = activeTest.dimension;
+        const challVal = activeTest.challenger_value;
+        const champVal = dim === "hook_type" ? champHook : champDur;
+
+        for (const p of publications) {
+          if (String(p.channel_niche ?? "GENERAL").toUpperCase() !== meta.niche) continue;
+          if (!p.published_at) continue;
+          const pubMs = new Date(p.published_at).getTime();
+          if (Number.isNaN(pubMs) || pubMs < startMs) continue;
+
+          const rv = p.render as (typeof p.render & { created_at?: string | null }) | null;
+          if (rv?.created_at) {
+            const rvMs = new Date(rv.created_at).getTime();
+            if (!Number.isNaN(rvMs) && rvMs < startMs - 5 * 60 * 1000) continue;
+          }
+
+          if (nowMs - pubMs < maturationMs) {
+            immatureWaiting += 1;
+            continue;
+          }
+
+          const armVal = dim === "hook_type" ? rv?.hook_type : rv?.duration_bucket;
+          if (armVal === challVal) {
+            challMatured += 1;
+          } else if (armVal === champVal) {
+            champMatured += 1;
+          }
+        }
+      }
+
+      const activeCooldowns = Object.entries(st.cooldowns ?? {})
+        .filter(([, untilIso]) => {
+          const t = new Date(untilIso).getTime();
+          return !Number.isNaN(t) && t > nowMs;
+        })
+        .map(([key, untilIso]) => {
+          const [, val] = key.split(":");
+          return { label: labelForValue(val), until: formatShortDate(untilIso) };
+        });
+
+      const history = Array.isArray(st.history) ? [...st.history].reverse() : [];
+
+      return {
+        meta,
+        st,
+        champHook,
+        champDur,
+        activeTest,
+        champMatured,
+        challMatured,
+        immatureWaiting,
+        activeCooldowns,
+        history,
+      };
+    });
+  }, [evolution, publications, nowMs, maturationMs]);
+
+  const allHistory = useMemo(() => {
+    const rows: Array<AdaptiveExperimentRecord & { handle: string; label: string }> = [];
+    for (const card of nicheCards) {
+      for (const h of card.history) {
+        rows.push({
+          ...h,
+          handle: card.meta.handle,
+          label: card.meta.label,
+        });
+      }
+    }
+    return rows.sort((a, b) => {
+      const ta = new Date(a.ended_at ?? a.started_at ?? 0).getTime();
+      const tb = new Date(b.ended_at ?? b.started_at ?? 0).getTime();
+      return tb - ta;
+    });
+  }, [nicheCards]);
+
+  return (
+    <div className="space-y-6">
+      {/* System Rules Banner */}
+      <div className="exec-card p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-gold-400" />
+              <h2 className="text-sm font-semibold text-slate-100">
+                Öz-Özünə Öyrənən Ssenari & Video Təkamülü
+              </h2>
+            </div>
+            <p className="text-xs text-slate-400">
+              Sistem təsadüfi günlük dəyişiklik etmir — yalnız yetişmiş videoları ölçərək{" "}
+              <span className="text-slate-200 font-medium">Qalib vs Rəqib</span> üsulu ilə ən yaxşı ssenarini seçir.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">Yetişmə</div>
+              <div className="text-xs font-semibold text-gold-300">Min. 48 saat</div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">Pay bölgüsü</div>
+              <div className="text-xs font-semibold text-slate-200">70% Qalib / 30% Rəqib</div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">Qərar qapısı</div>
+              <div className="text-xs font-semibold text-emerald-300">5 Qalib + 3 Rəqib</div>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">Qoruma</div>
+              <div className="text-xs font-semibold text-slate-200">Median + 14–21g fasilə</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3 Niche Account Cards */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {nicheCards.map((card) => {
+          const champPct = Math.min(100, Math.round((card.champMatured / 5) * 100));
+          const challPct = Math.min(100, Math.round((card.challMatured / 3) * 100));
+
+          return (
+            <div key={card.meta.niche} className="exec-card flex flex-col justify-between p-5 space-y-4">
+              <div className="space-y-3">
+                {/* Header */}
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-gold-300">{card.meta.handle}</div>
+                    <h3 className="text-base font-bold text-slate-100">{card.meta.label}</h3>
+                    <p className="text-[11px] text-slate-400">{card.meta.subtitle}</p>
+                  </div>
+                  <span className="rounded-full border border-slate-700/80 bg-obsidian-950/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                    {card.st.render_count ?? 0} render
+                  </span>
+                </div>
+
+                {/* Current Champion */}
+                <div className="rounded-xl border border-gold-500/25 bg-gold-500/5 p-3 space-y-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-gold-300">
+                    <Award className="h-3.5 w-3.5" /> Hazırkı Qalib Strategiya
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="rounded-lg bg-obsidian-950/70 px-2.5 py-1.5">
+                      <div className="text-[10px] text-slate-500">Giriş</div>
+                      <div className="font-medium text-slate-100 truncate">
+                        {labelForValue(card.champHook)}
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-obsidian-950/70 px-2.5 py-1.5">
+                      <div className="text-[10px] text-slate-500">Uzunluq</div>
+                      <div className="font-medium text-slate-100 truncate">
+                        {labelForValue(card.champDur)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Active Challenger Test */}
+                {card.activeTest?.challenger_value ? (
+                  <div className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-3 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-300">
+                        <FlaskConical className="h-3.5 w-3.5" /> Aktiv Sınaq
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        {DIMENSION_LABELS[card.activeTest.dimension ?? ""] ?? card.activeTest.dimension}
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-slate-200">
+                      <span className="text-slate-400">Rəqib: </span>
+                      <span className="font-semibold text-sky-300">
+                        {labelForValue(card.activeTest.challenger_value)}
+                      </span>
+                    </div>
+
+                    {/* Progress Bars */}
+                    <div className="space-y-2">
+                      <div>
+                        <div className="mb-1 flex justify-between text-[11px]">
+                          <span className="text-slate-400">Qalib yetişmiş videolar</span>
+                          <span className="font-semibold text-slate-200">
+                            {card.champMatured} / 5
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-gold-400 transition-all"
+                            style={{ width: `${champPct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="mb-1 flex justify-between text-[11px]">
+                          <span className="text-slate-400">Rəqib yetişmiş videolar</span>
+                          <span className="font-semibold text-sky-300">
+                            {card.challMatured} / 3
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-sky-400 transition-all"
+                            style={{ width: `${challPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {card.immatureWaiting > 0 && (
+                      <div className="flex items-center gap-1.5 text-[11px] text-amber-300/90">
+                        <Hourglass className="h-3 w-3 shrink-0" />
+                        <span>
+                          {card.immatureWaiting} yeni video hələ 48 saatını tamamlamayıb (gözlənilir)
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-800/70 bg-obsidian-950/40 p-3 text-xs text-slate-400">
+                    Növbəti video render ediləndə ilk Qalib vs Rəqib sınağı avtomatik başlayacaq.
+                  </div>
+                )}
+
+                {/* Cooldowns */}
+                {card.activeCooldowns.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {card.activeCooldowns.map((cd, i) => (
+                      <span
+                        key={i}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400"
+                      >
+                        <PauseCircle className="h-3 w-3 text-slate-500" />
+                        {cd.label} ({cd.until}-dək fasilə)
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Footer Rationale */}
+              <div className="border-t border-slate-800/80 pt-3 text-[11px] text-slate-400 space-y-1">
+                <div className="text-slate-300">
+                  {card.st.last_rationale || "Hələ ilk sınaq qeydə alınmayıb."}
+                </div>
+                {card.st.updated_at && (
+                  <div className="flex items-center gap-1 text-[10px] text-slate-500">
+                    <Clock className="h-3 w-3" /> Yenilənmə: {formatShortDate(card.st.updated_at)}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Experiment History */}
+      <div className="exec-card p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-100">Tamamlanmış Sınaqların Tarixçəsi</h3>
+            <p className="text-xs text-slate-400">
+              5+3 yetişmiş video tamamlandıqdan sonra verilən bütün qərarlar
+            </p>
+          </div>
+          <span className="text-xs text-slate-500">{allHistory.length} nəticə</span>
+        </div>
+
+        {allHistory.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-6 text-center text-xs text-slate-400">
+            Hələ tamamlanmış 5+3 sınağı yoxdur. Yeni videolar paylaşılıb 48 saatını tamamladıqca nəticələr burada görünəcək.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="py-2 pr-3">Hesab</th>
+                  <th className="py-2 pr-3">Sınanan dəyişən</th>
+                  <th className="py-2 pr-3">Qalib vs Rəqib</th>
+                  <th className="py-2 pr-3">Say</th>
+                  <th className="py-2 pr-3">Fərq</th>
+                  <th className="py-2 pr-3">Nəticə</th>
+                  <th className="py-2">Tarix</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {allHistory.map((row, idx) => (
+                  <tr key={idx} className="text-slate-300">
+                    <td className="py-2.5 pr-3 font-medium text-gold-300">{row.handle}</td>
+                    <td className="py-2.5 pr-3">
+                      {DIMENSION_LABELS[row.dimension ?? ""] ?? row.dimension}
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <span className="text-slate-200">{labelForValue(row.champion_value)}</span>
+                      <span className="mx-1.5 text-slate-500">vs</span>
+                      <span className="text-sky-300">{labelForValue(row.challenger_value)}</span>
+                    </td>
+                    <td className="py-2.5 pr-3 text-slate-400">
+                      {row.champion_samples ?? 0} vs {row.challenger_samples ?? 0}
+                    </td>
+                    <td className="py-2.5 pr-3 font-semibold">
+                      {typeof row.delta_pct === "number"
+                        ? `${row.delta_pct >= 0 ? "+" : ""}${row.delta_pct}%`
+                        : "—"}
+                    </td>
+                    <td className="py-2.5 pr-3">
+                      <OutcomeBadge outcome={row.outcome} />
+                    </td>
+                    <td className="py-2.5 text-[11px] text-slate-500">
+                      {formatShortDate(row.ended_at ?? row.started_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

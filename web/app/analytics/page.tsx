@@ -8,6 +8,7 @@ import {
   type NicheFilter,
 } from "@/components/AnalyticsClient";
 import { loadAgencyGrowthRoadmap } from "@/lib/growth-roadmap-server";
+import type { AdaptiveEvolutionMap } from "@/components/AdaptiveEvolutionPanel";
 import type {
   ChannelNiche,
   GrowthRoadmapPayload,
@@ -34,8 +35,12 @@ export default async function AnalyticsPage({
   }>;
 }) {
   const params = searchParams ? await searchParams : {};
-  const initialTab: "analytics" | "roadmap" =
-    params.tab === "roadmap" ? "roadmap" : "analytics";
+  const initialTab: "analytics" | "roadmap" | "evolution" =
+    params.tab === "evolution"
+      ? "evolution"
+      : params.tab === "roadmap"
+        ? "roadmap"
+        : "analytics";
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const pageSize = Math.min(
     100,
@@ -119,14 +124,22 @@ export default async function AnalyticsPage({
       : Promise.resolve({ data: null, error: null }),
   ]);
 
-  const rawChannels = (
+  const nicheRulesObj = (
     settingsRes.data?.niche_rules_json as
-      | { channels?: Partial<Record<ChannelNiche, { handle?: string; url?: string; tiktok_url?: string }>> }
+      | {
+          channels?: Partial<Record<ChannelNiche, { handle?: string; url?: string; tiktok_url?: string }>>;
+          adaptive_evolution?: AdaptiveEvolutionMap;
+        }
       | null
       | undefined
-  )?.channels;
+  );
+  const rawChannels = nicheRulesObj?.channels;
   const channelProfiles =
     rawChannels && typeof rawChannels === "object" ? rawChannels : {};
+  const adaptiveEvolution =
+    nicheRulesObj?.adaptive_evolution && typeof nicheRulesObj.adaptive_evolution === "object"
+      ? nicheRulesObj.adaptive_evolution
+      : null;
 
   const rawSummary = summaryRes.data as
     | (AnalyticsSummary & { ok?: boolean })
@@ -167,7 +180,7 @@ export default async function AnalyticsPage({
         ? supabase
             .from("render_versions")
             .select(
-              "id, listing_id, version_num, status, hook_type, duration_bucket, duration_seconds, video_cdn_url"
+              "id, listing_id, version_num, status, hook_type, duration_bucket, duration_seconds, video_cdn_url, created_at"
             )
             .in("id", pageRenderIds)
         : Promise.resolve({ data: [], error: null }),
@@ -242,6 +255,7 @@ export default async function AnalyticsPage({
       channelProfiles={channelProfiles}
       initialTab={initialTab}
       initialRoadmap={initialRoadmap}
+      adaptiveEvolution={adaptiveEvolution}
       memberRole={member?.role ?? null}
     />
   );

@@ -38,6 +38,10 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { GrowthRoadmapPanel } from "./GrowthRoadmapPanel";
 import {
+  AdaptiveEvolutionPanel,
+  type AdaptiveEvolutionMap,
+} from "./AdaptiveEvolutionPanel";
+import {
   DURATION_BUCKET_LABELS,
   formatAzn,
   formatCompactNumber,
@@ -176,8 +180,9 @@ export interface AnalyticsClientProps {
   initialDays?: number;
   initialNiche?: NicheFilter;
   channelProfiles?: Partial<Record<ChannelNiche, SocialChannelProfile>>;
-  initialTab?: "analytics" | "roadmap";
+  initialTab?: "analytics" | "roadmap" | "evolution";
   initialRoadmap?: GrowthRoadmapPayload | null;
+  adaptiveEvolution?: AdaptiveEvolutionMap | null;
   memberRole?: AgencyRole | null;
 }
 
@@ -242,12 +247,13 @@ export function AnalyticsClient({
   channelProfiles = {},
   initialTab = "analytics",
   initialRoadmap = null,
+  adaptiveEvolution = null,
   memberRole = "ADMIN",
 }: AnalyticsClientProps) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const [activeView, setActiveView] = useState<"analytics" | "roadmap">(initialTab);
+  const [activeView, setActiveView] = useState<"analytics" | "roadmap" | "evolution">(initialTab);
   const [roadmap, setRoadmap] = useState<GrowthRoadmapPayload | null>(initialRoadmap);
   const [metricOverrides, setMetricOverrides] = useState<
     Record<string, { views_count: number; likes_count: number; comments_count: number; shares_count: number }>
@@ -1199,6 +1205,17 @@ export function AnalyticsClient({
             >
               Yol Xəritəsi
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveView("evolution")}
+              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+                activeView === "evolution"
+                  ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              AI Təkamül
+            </button>
           </div>
           <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-obsidian-900/90 p-1">
             {WINDOW_DAY_OPTIONS.map((d) => (
@@ -1389,6 +1406,14 @@ export function AnalyticsClient({
           Yol xəritəsi məlumatları mövcud deyil.
         </div>
       ) : null}
+
+      {/* AI Evolution View */}
+      {activeView === "evolution" && (
+        <AdaptiveEvolutionPanel
+          evolution={adaptiveEvolution}
+          publications={publications}
+        />
+      )}
 
       {/* 1. Account Filter Tabs */}
       {activeView === "analytics" && (
