@@ -13,7 +13,7 @@ import { ArrowRight, Cpu } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { formatRelativeAz, JOB_TYPE_LABELS } from "@/lib/format";
-import type { WorkerStatusRow } from "@/lib/types";
+import type { JobType, WorkerStatusRow } from "@/lib/types";
 
 interface WorkerStatusContextValue {
   workers: WorkerStatusRow[];
@@ -25,6 +25,71 @@ const WorkerStatusContext = createContext<WorkerStatusContextValue | null>(null)
 
 export function useWorkerStatus(): WorkerStatusContextValue | null {
   return useContext(WorkerStatusContext);
+}
+
+interface RunningJobRow {
+  id: string;
+  job_type: JobType;
+  worker_id: string | null;
+}
+
+function mergeRunningJobsIntoWorkers(
+  rows: WorkerStatusRow[],
+  runningJobs: RunningJobRow[]
+): WorkerStatusRow[] {
+  if (!runningJobs.length) return rows;
+  const matchedIds = new Set<string>();
+  const merged = rows.map((w) => {
+    const online =
+      Boolean(w.is_online) &&
+      String(w.metadata_json?.state || "").toUpperCase() !== "STOPPED";
+    if (!online) return w;
+    const job =
+      runningJobs.find((j) => j.worker_id && j.worker_id === w.worker_id) ??
+      null;
+    if (!job) return w;
+    matchedIds.add(job.id);
+    const meta = { ...(w.metadata_json ?? {}) };
+    if (!meta.state || String(meta.state).toUpperCase() === "IDLE") {
+      meta.state = "PROCESSING";
+    }
+    if (!meta.current_phase || meta.current_phase === "Tapşırıq gözlənilir") {
+      meta.current_phase = JOB_TYPE_LABELS[job.job_type] ?? job.job_type;
+    }
+    return {
+      ...w,
+      current_job_id: w.current_job_id ?? job.id,
+      current_job_type: w.current_job_type ?? job.job_type,
+      metadata_json: meta,
+    };
+  });
+
+  const unmatched = runningJobs.find((j) => !matchedIds.has(j.id));
+  if (unmatched) {
+    const firstOnlineIdx = merged.findIndex(
+      (w) =>
+        Boolean(w.is_online) &&
+        String(w.metadata_json?.state || "").toUpperCase() !== "STOPPED"
+    );
+    if (firstOnlineIdx >= 0) {
+      const w = merged[firstOnlineIdx];
+      const meta = { ...(w.metadata_json ?? {}) };
+      if (!meta.state || String(meta.state).toUpperCase() === "IDLE") {
+        meta.state = "PROCESSING";
+      }
+      if (!meta.current_phase || meta.current_phase === "Tapşırıq gözlənilir") {
+        meta.current_phase =
+          JOB_TYPE_LABELS[unmatched.job_type] ?? unmatched.job_type;
+      }
+      merged[firstOnlineIdx] = {
+        ...w,
+        current_job_id: w.current_job_id ?? unmatched.id,
+        current_job_type: w.current_job_type ?? unmatched.job_type,
+        metadata_json: meta,
+      };
+    }
+  }
+  return merged;
 }
 
 export function WorkerStatusProvider({
@@ -44,12 +109,22 @@ export function WorkerStatusProvider({
     if (!isSupabaseConfigured()) return;
     try {
       const supabase = createClient();
-      const { data } = await supabase
-        .from("worker_status")
-        .select("*")
-        .order("last_seen_at", { ascending: false })
-        .limit(5);
-      setWorkers((data as WorkerStatusRow[] | null) ?? []);
+      const [statusRes, jobsRes] = await Promise.all([
+        supabase
+          .from("worker_status")
+          .select("*")
+          .order("last_seen_at", { ascending: false })
+          .limit(5),
+        supabase
+          .from("pipeline_jobs")
+          .select("id, job_type, worker_id")
+          .eq("status", "RUNNING")
+          .order("started_at", { ascending: false })
+          .limit(5),
+      ]);
+      const rawWorkers = (statusRes.data as WorkerStatusRow[] | null) ?? [];
+      const runningJobs = (jobsRes.data as RunningJobRow[] | null) ?? [];
+      setWorkers(mergeRunningJobsIntoWorkers(rawWorkers, runningJobs));
     } catch {
       // ignore transient status errors
     } finally {
@@ -63,6 +138,8 @@ export function WorkerStatusProvider({
     let fallbackTimer: NodeJS.Timeout | null = null;
 
     if (!initialWorkers) {
+      refresh();
+    } else {
       refresh();
     }
 
@@ -104,6 +181,16 @@ export function WorkerStatusProvider({
             if (active) refresh();
           }, 1500);
         })
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "pipeline_jobs" },
+          () => {
+            if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+            debounceTimerRef.current = setTimeout(() => {
+              if (active) refresh();
+            }, 800);
+          }
+        )
         .subscribe((status: string) => {
           if (status === "SUBSCRIBED") {
             stopFallbackPolling();
@@ -188,13 +275,23 @@ export function WorkerStatusBadge({
 
     async function fetchOnce() {
       try {
-        const { data } = await supabase
-          .from("worker_status")
-          .select("*")
-          .order("last_seen_at", { ascending: false })
-          .limit(5);
+        const [statusRes, jobsRes] = await Promise.all([
+          supabase
+            .from("worker_status")
+            .select("*")
+            .order("last_seen_at", { ascending: false })
+            .limit(5),
+          supabase
+            .from("pipeline_jobs")
+            .select("id, job_type, worker_id")
+            .eq("status", "RUNNING")
+            .order("started_at", { ascending: false })
+            .limit(5),
+        ]);
         if (active) {
-          setLocalWorkers((data as WorkerStatusRow[] | null) ?? []);
+          const rawWorkers = (statusRes.data as WorkerStatusRow[] | null) ?? [];
+          const runningJobs = (jobsRes.data as RunningJobRow[] | null) ?? [];
+          setLocalWorkers(mergeRunningJobsIntoWorkers(rawWorkers, runningJobs));
           setLocalLoaded(true);
         }
       } catch {
