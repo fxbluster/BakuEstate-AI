@@ -145,18 +145,18 @@ def test_experiment_history_scoring_and_anti_repeat():
             "micro_style": "URGENT_CTA",
             "history": [
                 {
-                    "started_at": t0.isoformat(),
-                    "tier": "DAILY_MICRO",
-                    "micro_style": "URGENT_CTA",
-                    "baseline_score": 20.0,
-                    "outcome": "TESTING",
-                },
-                {
                     "started_at": (t0 - timedelta(days=1)).isoformat(),
                     "tier": "DAILY_MICRO",
                     "micro_style": "COMMENT_KEYWORD_CTA",
                     "baseline_score": 20.0,
                     "outcome": "DROPPED",
+                },
+                {
+                    "started_at": t0.isoformat(),
+                    "tier": "DAILY_MICRO",
+                    "micro_style": "URGENT_CTA",
+                    "baseline_score": 20.0,
+                    "outcome": "TESTING",
                 },
             ],
         }
@@ -167,7 +167,13 @@ def test_experiment_history_scoring_and_anti_repeat():
             "status": "PUBLISHED",
             "published_at": (t0 + timedelta(hours=6)).isoformat(),
             "ner_score": 26.0,
-        }
+        },
+        {
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (t0 + timedelta(hours=12)).isoformat(),
+            "ner_score": 26.0,
+        },
     ]
     res = compute_adaptive_selection(
         pubs,
@@ -177,8 +183,118 @@ def test_experiment_history_scoring_and_anti_repeat():
         now=t1,
     )
     # Previous experiment scored as IMPROVED (+30%)
-    # Note: latest_exp in prev_state[-1] was COMMENT_KEYWORD_CTA? Wait: index -1 is scored!
     assert res["history"][-2]["after_score"] == 26.0
     assert res["history"][-2]["outcome"] == "IMPROVED"
     # Anti-repeat: must skip both URGENT_CTA (recent) and COMMENT_KEYWORD_CTA (recent/dropped)
     assert res["micro_style"] not in ("URGENT_CTA", "COMMENT_KEYWORD_CTA")
+
+
+def test_cold_start_no_multi_tier_cascade():
+    t0 = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+    res1 = compute_adaptive_selection(
+        [],
+        channel_niche="AFFORDABLE",
+        version_num=1,
+        prev_state={},
+        now=t0,
+    )
+    assert res1["evolution_tier"] == "WEEKLY_MAJOR"
+    # 10 minutes later on the same day -> must stay STEADY, NOT fire 3-day or daily
+    res2 = compute_adaptive_selection(
+        [],
+        channel_niche="AFFORDABLE",
+        version_num=1,
+        prev_state=res1["updated_state"],
+        now=t0 + timedelta(minutes=10),
+    )
+    assert res2["evolution_tier"] == "STEADY"
+
+
+def test_single_post_drop_does_not_blacklist_and_revert_restores_champion():
+    t0 = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+    t1 = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+    prev_state = {
+        "GENERAL": {
+            "last_weekly_at": t0.isoformat(),
+            "last_3d_at": (t1 - timedelta(hours=12)).isoformat(),
+            "last_daily_at": (t1 - timedelta(hours=12)).isoformat(),
+            "hook_type": "STORY_HOOK",
+            "duration_bucket": "LONG_40_50",
+            "narrative_format": "INVESTOR_MATH",
+            "prev_champion": {
+                "hook_type": "PRICE_FIRST",
+                "duration_bucket": "SHORT_25_30",
+                "narrative_format": "DIRECT_TOUR",
+            },
+            "history": [
+                {
+                    "started_at": (t1 - timedelta(days=2)).isoformat(),
+                    "tier": "DAILY_MICRO",
+                    "hook_type": "STORY_HOOK",
+                    "micro_style": "URGENT_CTA",
+                    "baseline_score": 20.0,
+                    "outcome": "TESTING",
+                }
+            ],
+        }
+    }
+    pubs = [
+        {
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (t1 - timedelta(days=1)).isoformat(),
+            "ner_score": 5.0,
+        },
+        {
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (t0 - timedelta(days=2)).isoformat(),
+            "ner_score": 15.0,
+        },
+    ]
+    res = compute_adaptive_selection(
+        pubs,
+        channel_niche="GENERAL",
+        version_num=1,
+        prev_state=prev_state,
+        now=t1,
+    )
+    assert res["verdict"] == "REVERTED"
+    assert res["hook_type"] == "PRICE_FIRST"
+    assert res["duration_bucket"] == "SHORT_25_30"
+    assert res["narrative_format"] == "DIRECT_TOUR"
+    assert res["history"][-2]["outcome"] == "LOW_SAMPLE"
+
+
+def test_tts_duration_bucket_and_hook_priority():
+    from src.media.tts_service import generate_photo_synced_script
+
+    listing = {
+        "title": "3 otaqlı mənzil",
+        "location": "Yasamal r., İnşaatçılar m.",
+        "price": 145000,
+        "rooms": 3,
+        "area": 95,
+        "floor": 7,
+        "floors": 16,
+        "has_bill_of_sale": True,
+    }
+    photo_plan = [
+        {"path": "a.jpg", "room_type": "exterior", "caption_az": "Binanın xarici görünüşü."},
+        {"path": "b.jpg", "room_type": "living_room", "caption_az": "Geniş qonaq otağı."},
+        {"path": "c.jpg", "room_type": "kitchen", "caption_az": "Səliqəli mətbəx."},
+        {"path": "d.jpg", "room_type": "bedroom", "caption_az": "İşıqlı yataq otağı."},
+    ]
+    short_txt, _ = generate_photo_synced_script(
+        listing,
+        photo_plan,
+        script_angle="LOCATION_FIRST | TRUST_KUPCA_FIRST | LAYOUT_RENOVATION | DIRECT_TOUR | SHORT_25_30",
+    )
+    long_txt, _ = generate_photo_synced_script(
+        listing,
+        photo_plan,
+        script_angle="LOCATION_FIRST | TRUST_KUPCA_FIRST | LAYOUT_RENOVATION | DIRECT_TOUR | LONG_40_50",
+    )
+    assert len(long_txt) > len(short_txt)
+    assert "axtarılan ərazidə" in short_txt
+

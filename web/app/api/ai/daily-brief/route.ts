@@ -194,6 +194,49 @@ function parseJsonResponse(raw: string): TripleDailyBriefResponse | null {
   return null;
 }
 
+function formatAdaptiveEvolutionForPrompt(raw: unknown): string {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return "Hələ aktiv ssenari/video təcrübəsi qeydə alınmayıb.";
+  }
+  const nicheLabels: Record<string, string> = {
+    AFFORDABLE: "Sərfəli hesab",
+    GENERAL: "Rəsmi hesab",
+    LUXURY: "Premium hesab",
+  };
+  const hookLabels: Record<string, string> = {
+    PRICE_FIRST: "qiymət vurğusu ilə giriş",
+    LOCATION_FIRST: "məkan və ərazi vurğusu ilə giriş",
+    STORY_HOOK: "maraq oyadan hekayə girişi",
+    LUXURY_LIFESTYLE: "prestij və yaşam tərzi girişi",
+  };
+  const durLabels: Record<string, string> = {
+    SHORT_25_30: "qısa (25-30 saniyə)",
+    LONG_40_50: "ətraflı (40-50 saniyə)",
+  };
+  const lines: string[] = [];
+  for (const [niche, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (!val || typeof val !== "object" || Array.isArray(val)) continue;
+    const st = val as Record<string, unknown>;
+    const label = nicheLabels[niche.toUpperCase()] ?? niche;
+    const hook = hookLabels[String(st.hook_type ?? "")] ?? "standart giriş";
+    const dur = durLabels[String(st.duration_bucket ?? "")] ?? "standart uzunluq";
+    const rationale = typeof st.last_rationale === "string" ? st.last_rationale : "";
+    const history = Array.isArray(st.history) ? st.history : [];
+    const lastOutcome =
+      history.length > 0 && typeof history[history.length - 1] === "object"
+        ? String((history[history.length - 1] as Record<string, unknown>).outcome ?? "")
+        : "";
+    const outcomeText =
+      lastOutcome === "IMPROVED"
+        ? "son sınaq müsbət nəticə verib"
+        : lastOutcome === "DROPPED"
+          ? "son sınaqda düşüş olub"
+          : "izləmədədir";
+    lines.push(`${label}: hazırda ${hook}, ${dur} formatı (${outcomeText}). ${rationale}`.trim());
+  }
+  return lines.length > 0 ? lines.join(" | ") : "Hələ aktiv ssenari/video təcrübəsi qeydə alınmayıb.";
+}
+
 export async function POST(request: Request) {
   const auth = await requireOperator(request);
   if (!auth.ok) {
@@ -376,6 +419,7 @@ HƏFTƏLİK VƏZİYYƏT:
 - Həftəlik göstəricilər və şərhlər: ${JSON.stringify(body.weeklySummary ?? {})}
 - Video və hesab statistikası: ${JSON.stringify(body.telemetry ?? {})}
 - Bu gün paylaşılan videolar: ${JSON.stringify(body.todayVideos ?? [])}
+- Video və ssenari strategiyası (sadə xülasə): ${formatAdaptiveEvolutionForPrompt(adaptiveEvolution)}
 
 3 AYRI HƏFTƏLİK KART ÜÇÜN CAVAB FORMATI (yalnız JSON):
 {
@@ -430,7 +474,7 @@ BU GÜNÜN VƏZİYYƏTİ:
           tiktokAccounts: body.telemetry?.tiktokAccounts,
         })}
 - Sosial sinxronizasiya sağlamlığı (socialSyncHealth): ${JSON.stringify(body.telemetry?.socialSyncHealth ?? null)}
-- Ssenari / video təcrübə tarixçəsi (adaptive_evolution): ${JSON.stringify(adaptiveEvolution)}
+- Video və ssenari strategiyası (sadə xülasə): ${formatAdaptiveEvolutionForPrompt(adaptiveEvolution)}
 
 3 AYRI BUGÜNKÜ KART ÜÇÜN CAVAB FORMATI (yalnız JSON):
 {

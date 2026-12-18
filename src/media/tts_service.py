@@ -336,21 +336,32 @@ def _build_adaptive_opening_hook(
     loc_intro: str,
     spoken_price: str,
 ) -> Optional[str]:
-    """Returns adaptive opening hook sentence driven by the 3-tier optimizer angle."""
+    """Returns adaptive opening hook sentence driven by hook_type first, with micro_style as secondary cue."""
+    base_hook: Optional[str] = None
+    if "location_first" in normalized_angle:
+        base_hook = f"Diqqət: {loc_intro} ən çox axtarılan ərazidə yeni fürsət!"
+    elif "story_hook" in normalized_angle:
+        base_hook = "Bu evi görəndə niyə tez satıldığını özünüz anlayacaqsınız."
+    elif "luxury_lifestyle" in normalized_angle:
+        base_hook = f"{loc_intro} premium səviyyəli özəl yaşam təklifi."
+    elif "price_first" in normalized_angle and spoken_price:
+        base_hook = f"Cəmi {spoken_price}! Bu qiymətə belə təklif nadir tapılır."
+
+    if base_hook:
+        if "trust_kupca_first" in normalized_angle and listing.get("has_bill_of_sale", True):
+            return f"Kupçalı! {base_hook}"
+        if "curiosity_question" in normalized_angle:
+            return f"{base_hook} Sizcə bu fürsət neçə günə satılar?"
+        if "urgent_cta" in normalized_angle or listing.get("is_urgent"):
+            return f"Təcili təklif! {base_hook}"
+        return base_hook
+
     if "trust_kupca_first" in normalized_angle and listing.get("has_bill_of_sale", True):
         return "Kupçalı, tam qanuni sənədli mənzil axtaranlar üçün əla seçim!"
     if "curiosity_question" in normalized_angle:
         return f"Sizcə {loc_intro} bu qiymətə belə mənzil tapmaq mümkündürmü?"
     if normalized_angle == "urgent" or "urgent_cta" in normalized_angle or listing.get("is_urgent"):
         return "Təcili satış fürsəti! Bazar dəyərindən aşağı qiymətlə əla təklif!"
-    if "location_first" in normalized_angle:
-        return f"Diqqət: {loc_intro} ən çox axtarılan ərazidə yeni fürsət!"
-    if "story_hook" in normalized_angle:
-        return "Bu evi görəndə niyə tez satıldığını özünüz anlayacaqsınız."
-    if "luxury_lifestyle" in normalized_angle:
-        return f"{loc_intro} premium səviyyəli özəl yaşam təklifi."
-    if "price_first" in normalized_angle and spoken_price:
-        return f"Cəmi {spoken_price}! Bu qiymətə belə təklif nadir tapılır."
     return None
 
 
@@ -411,6 +422,23 @@ def generate_azerbaijani_script(
     desc_lower = (str(listing.get("description", "")) + " " + str(listing.get("title", ""))).lower()
     is_stone = any(kw in desc_lower for kw in ["daş", "minsk", "leninqrad", "eksperimental", "xruşşov"])
 
+    is_short = "short_25_30" in normalized_angle
+    is_long = "long_40_50" in normalized_angle
+    adaptive_cta = _build_adaptive_cta(normalized_angle)
+
+    def _focus_sentence() -> Optional[str]:
+        if "layout_renovation" in normalized_angle:
+            return "Otaqların bölgüsü çox funksionaldır, təmiri səliqəli və dərhal yaşayışa tam hazırdır."
+        if "district_metro" in normalized_angle:
+            return f"{loc_intro} nəqliyyat, məktəb və bütün gündəlik infrastruktura yaxın əlverişli yerləşmədir."
+        if "problem_solution" in normalized_angle:
+            return "Ətrafda təmirsiz və əlavə xərc tələb edən evlərdən fərqli olaraq burada dərhal köçə bilərsiniz."
+        if "investor_math" in normalized_angle:
+            return "Bu ərazidə oxşar mənzillər rahatlıqla yüksək qiymətə kirayə verilir və dəyərini qoruyur."
+        return None
+
+    focus_line = _focus_sentence()
+
     if arch == "luxury":
         # Luxury Penthouse / High-End Tower Archetype
         parts.append(f"{loc_intro} premium səviyyəli möhtəşəm mənzil təqdim olunur.")
@@ -418,36 +446,45 @@ def generate_azerbaijani_script(
             parts.append(f"Geniş {rooms} otaqlı, {int(area)} kvadrat metr sahəsi olan bu mənzil xüsusi zövqlə layihələndirilib.")
         elif rooms:
             parts.append(f"Geniş {rooms} otaqlı, panoramik vitraj pəncərəli yüksək səviyyəli mənzil.")
-        if floor and floors:
+        if not is_short and floor and floors:
             suffix = azerbaijani_ordinal_suffix(floor)
             parts.append(f"Mənzil müasir elit kompleksin {floor}{suffix} mərtəbəsində yerləşir.")
-        parts.append("Yüksək tavanlar, bahalı təmir materialları və 24 saat qorunan həyəti ilə şəxsi statusunuzun ən gözəl təcəssümüdür.")
+        if not is_short:
+            parts.append("Yüksək tavanlar, bahalı təmir materialları və 24 saat qorunan həyəti ilə şəxsi statusunuzun ən gözəl təcəssümüdür.")
+        if is_long and focus_line:
+            parts.append(focus_line)
         if has_kupca:
             parts.append("Mülkiyyət sənədi çıxarışdır, ipotekaya tam yararlıdır.")
         parts.append(f"Təklif olunan qiymət {spoken_price}.")
-        parts.append("Eksklüziv baxış və ətraflı məlumat üçün dərhal əlaqə saxlayın!")
+        parts.append(adaptive_cta)
 
     elif arch == "villa":
         # Villa / Country House Archetype
         parts.append(f"{loc_intro} dörd fəsil yaşamaq üçün ideal lüks villa satışa çıxarıldı.")
         if rooms and area:
             parts.append(f"Geniş {rooms} otaqlı, {int(area)} kvadrat metr yaşayış sahəsi və abadlaşdırılmış həyətyanı sahəsi var.")
-        parts.append("Təmiz hava, filterli hovuz, söhbətgah və rahat ailə istirahəti üçün hər bir şərait qurulub.")
+        if not is_short:
+            parts.append("Təmiz hava, filterli hovuz, söhbətgah və rahat ailə istirahəti üçün hər bir şərait qurulub.")
+        if is_long and focus_line:
+            parts.append(focus_line)
         if has_kupca:
             parts.append("Həm torpağın, həm tikilinin tam dövlət çıxarışı var.")
         parts.append(f"Qiyməti {spoken_price}.")
-        parts.append("Ailənizlə kurort rahatlığı yaşamaq üçün bu gün zəng edin!")
+        parts.append(adaptive_cta)
 
     elif arch == "commercial":
         # Commercial / Investment Archetype
         parts.append(f"{loc_intro} yüksək piyada axınına malik hazır gəlirli obyekt təklif olunur.")
         if area:
             parts.append(f"Ümumi sahəsi {int(area)} kvadrat metr olan bu obyekt stabil icarə potensialına malikdir.")
-        parts.append("Geniş vitraj fasad və əlverişli infrastruktur investisiyanın sürətli geri qayıtmasını təmin edir.")
+        if not is_short:
+            parts.append("Geniş vitraj fasad və əlverişli infrastruktur investisiyanın sürətli geri qayıtmasını təmin edir.")
+        if is_long and focus_line:
+            parts.append(focus_line)
         if has_kupca:
             parts.append("Qeyri-yaşayış sənədi tam qaydasındadır.")
         parts.append(f"İnvestisiya dəyəri {spoken_price}.")
-        parts.append("Gəlirli biznes fürsəti üçün dərhal WhatsApp-a yazın!")
+        parts.append(adaptive_cta)
 
     else:
         # Budget / Family Stone Home Archetype
@@ -458,26 +495,30 @@ def generate_azerbaijani_script(
             parts.append(f"{rooms} otaqlı, tam təmirli və səliqəli ailə mənzili.")
 
         # Floor and stone details with roof objection reassurance
-        if floor and floors:
+        if not is_short and floor and floors:
             suffix = azerbaijani_ordinal_suffix(floor)
             parts.append(f"Mənzil {floors} mərtəbəli binanın {floor}{suffix} mərtəbəsində yerləşir.")
             if int(floor) == int(floors) and int(floors) <= 5:
                 parts.append("Dam örtüyü tamamilə yenilənib, üst mərtəbədə ayaq səsi olmadan sakit ailə həyatı təmin olunur.")
 
-        if is_stone:
+        if not is_short and is_stone:
             parts.append("Bina tam daşdır — qalın daş divarlar yayda təbii sərinlik, qışda isə ideal istilik saxlayır.")
 
+        if is_long and focus_line:
+            parts.append(focus_line)
+
         if has_kupca:
-            parts.append("Ən əsası nədir bilirsiniz? Dövlət çıxarışı, yəni kupçası var! İpotekaya tam hazırdır!")
+            parts.append("Dövlət çıxarışı, yəni kupçası var, ipotekaya tam hazırdır!")
 
         parts.append(f"Qiyməti cəmi {spoken_price}!")
 
-        if listing.get("is_owner"):
-            parts.append("Birbaşa sahibindən satılır, vasitəçi komissiyası yoxdur.")
-        else:
-            parts.append("Bu ərazidə bu qiymətə belə ev nadir hallarda satışa çıxır.")
+        if not is_short:
+            if listing.get("is_owner"):
+                parts.append("Birbaşa sahibindən satılır, vasitəçi komissiyası yoxdur.")
+            else:
+                parts.append("Bu ərazidə bu qiymətə belə ev nadir hallarda satışa çıxır.")
 
-        parts.append("Ətraflı məlumat və baxış üçün dərhal WhatsApp-a yazın və ya zəng edin!")
+        parts.append(adaptive_cta)
 
     return " ".join(parts)
 
@@ -553,13 +594,17 @@ def generate_photo_synced_script(
         {"type": "montage", "slide_index": -1, "text": " ".join(opening_parts).strip()}
     ]
 
+    is_short = "short_25_30" in normalized_angle
+    is_long = "long_40_50" in normalized_angle
     n_slides = len(photo_plan)
     # Room-by-room synced slides (0 .. n_slides - 1)
     for idx in range(n_slides):
         cap = _ensure_period(str(photo_plan[idx].get("caption_az") or ""))
         seg_parts: List[str] = [cap] if cap else []
-        if idx == 1:
-            if "district_metro" in normalized_angle:
+        if idx == 1 and not is_short:
+            if "layout_renovation" in normalized_angle:
+                seg_parts.append("Otaqların planlaşdırılması çox funksionaldır, təmiri isə əlavə xərc tələb etmir.")
+            elif "district_metro" in normalized_angle:
                 seg_parts.append(f"{loc_intro} nəqliyyat, məktəb və bütün gündəlik infrastruktura yaxın əlverişli yerləşmə.")
             elif "problem_solution" in normalized_angle:
                 seg_parts.append("Ətrafda bahalı təmirsiz evlərdən fərqli olaraq burada əlavə xərc etmədən dərhal köçə bilərsiniz.")
@@ -568,11 +613,18 @@ def generate_photo_synced_script(
             if floor and floors and arch != "villa":
                 suffix = azerbaijani_ordinal_suffix(floor)
                 seg_parts.append(f"Mənzil {floors} mərtəbəli binanın {floor}{suffix} mərtəbəsində yerləşir.")
-        elif idx == 2 and has_kupca and n_slides > 2:
-            if "price_mortgage" in normalized_angle:
-                seg_parts.append("Rəsmi çıxarışı var, həm nağd, həm də ipoteka ilə almaq mümkündür.")
-            else:
-                seg_parts.append("Dövlət çıxarışı, yəni kupçası var, ipotekaya tam yararlıdır.")
+        elif idx == 2 and n_slides > 2 and not is_short:
+            if has_kupca:
+                if "price_mortgage" in normalized_angle:
+                    seg_parts.append("Rəsmi çıxarışı var, həm nağd, həm də ipoteka ilə almaq mümkündür.")
+                else:
+                    seg_parts.append("Dövlət çıxarışı, yəni kupçası var, ipotekaya tam yararlıdır.")
+            if is_long and "layout_renovation" in normalized_angle:
+                seg_parts.append("İşıqlı otaqlar və keyfiyyətli materiallar gündəlik rahatlıq yaradır.")
+        elif idx == 3 and is_long and n_slides > 3:
+            seg_parts.append(
+                "Həm ailəvi yaşayış, həm də uzunmüddətli dəyər artımı baxımından etibarlı seçimdir."
+            )
 
         if not seg_parts:
             room_type = str(photo_plan[idx].get("room_type") or "interior")

@@ -1214,15 +1214,19 @@ class BakuLocalWorker:
             recent_pubs: List[Dict[str, Any]] = []
             if self.repo.is_configured():
                 try:
+                    query_params: Dict[str, str] = {
+                        "select": "channel_niche,status,published_at,views_count,likes_count,saves_count,avg_watch_sec,ner_score,render_versions(hook_type,duration_bucket,created_at,ab_metadata)",
+                        "status": "eq.PUBLISHED",
+                        "channel_niche": f"eq.{str(channel_niche or 'GENERAL').upper()}",
+                        "order": "published_at.desc",
+                        "limit": "40",
+                    }
+                    if agency_id:
+                        query_params["agency_id"] = f"eq.{agency_id}"
                     p_resp = self.repo.session.get(
                         self.repo._rest_url("publications"),
                         headers=self.repo._headers(),
-                        params={
-                            "select": "channel_niche,status,published_at,views_count,likes_count,saves_count,avg_watch_sec,render_versions(hook_type,duration_bucket)",
-                            "status": "eq.PUBLISHED",
-                            "order": "published_at.desc",
-                            "limit": "40",
-                        },
+                        params=query_params,
                         timeout=self.repo.timeout,
                     )
                     if p_resp.status_code == 200:
@@ -1237,8 +1241,14 @@ class BakuLocalWorker:
                 prev_state=prev_evo,
             )
             if self.repo.is_configured() and agency_id and hasattr(self.repo, "upsert_agency_settings"):
-                niche_rules["adaptive_evolution"] = adaptive_sel["updated_state"]
-                self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": niche_rules})
+                fresh_settings = (
+                    self.repo.get_agency_settings(agency_id)
+                    if hasattr(self.repo, "get_agency_settings")
+                    else None
+                )
+                merged_rules = dict((fresh_settings or {}).get("niche_rules_json") or niche_rules)
+                merged_rules["adaptive_evolution"] = adaptive_sel["updated_state"]
+                self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": merged_rules})
             return adaptive_sel
         except Exception as exc:
             logger.debug("Adaptive optimizer fallback to default A/B: %s", exc)
@@ -1554,9 +1564,37 @@ class BakuLocalWorker:
         cancel_check_cb = self._build_cancel_check_cb(job)
 
         listing_id = str(listing.get("id") or "").strip()
+        niche_route = str(route_info.get("channel_niche") or listing.get("canonical_niche") or "GENERAL").upper()
+        next_ver = (
+            self.repo.get_next_render_version_num(listing_id)
+            if (listing_id and self.repo.is_configured())
+            else 1
+        )
+        adaptive_sel = self._resolve_adaptive_params(
+            listing,
+            channel_niche=niche_route,
+            version_num=next_ver,
+            params=params,
+        )
+        effective_params = dict(params)
+        if adaptive_sel:
+            effective_params["_adaptive_selection"] = adaptive_sel
+        effective_script_angle = params.get("script_angle") or (
+            " | ".join(
+                [
+                    adaptive_sel["hook_type"],
+                    adaptive_sel["micro_style"],
+                    adaptive_sel.get("info_focus", "PRICE_MORTGAGE"),
+                    adaptive_sel.get("narrative_format", "DIRECT_TOUR"),
+                    adaptive_sel["duration_bucket"],
+                ]
+            )
+            if adaptive_sel
+            else None
+        )
+
         render_version = None
         if listing_id and self.repo.is_configured():
-            next_ver = self.repo.get_next_render_version_num(listing_id)
             render_version = self.repo.create_render_version(
                 listing_id=listing_id,
                 version_num=next_ver,
@@ -1565,7 +1603,7 @@ class BakuLocalWorker:
                 trigger_reason="AUTO_PRICE_DROP",
                 voice_engine=voice_engine,
                 voice_id=voice_id,
-                script_angle=params.get("script_angle"),
+                script_angle=effective_script_angle,
                 model_id=params.get("model_id"),
             )
 
@@ -1574,7 +1612,7 @@ class BakuLocalWorker:
             listing,
             voice_engine=voice_engine,
             voice_id=voice_id,
-            script_angle=params.get("script_angle"),
+            script_angle=effective_script_angle,
             model_id=params.get("model_id"),
             trigger_reason="AUTO_PRICE_DROP",
             price_drop_info=params.get("price_drop_info"),

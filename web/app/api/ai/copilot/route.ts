@@ -546,12 +546,51 @@ export async function POST(request: Request) {
       }
 
       const priceAzn = Number(listing.price_azn_normalized ?? listing.price ?? 0);
+      let adaptiveNicheState: Record<string, unknown> | null = null;
+      try {
+        const { data: settingsForScript } = await supabaseAdmin
+          .from("agency_settings")
+          .select("niche_rules_json")
+          .eq("agency_id", operator.agencyId)
+          .maybeSingle();
+        const rulesJson = (settingsForScript?.niche_rules_json as Record<string, unknown> | null) ?? null;
+        const evoMap = (rulesJson?.adaptive_evolution as Record<string, unknown> | null) ?? null;
+        const targetAcc = String(payload.target_account || "").toLowerCase();
+        const inferredNiche = targetAcc.includes("serfeli")
+          ? "AFFORDABLE"
+          : targetAcc.includes("premium") || priceAzn >= 250_000
+          ? "LUXURY"
+          : priceAzn > 0 && priceAzn <= 120_000
+          ? "AFFORDABLE"
+          : "GENERAL";
+        if (evoMap && typeof evoMap[inferredNiche] === "object" && evoMap[inferredNiche] !== null) {
+          adaptiveNicheState = evoMap[inferredNiche] as Record<string, unknown>;
+        }
+      } catch {
+        adaptiveNicheState = null;
+      }
+
+      const adaptiveHook =
+        adaptiveNicheState &&
+        typeof adaptiveNicheState.hook_type === "string" &&
+        VALID_HOOK_TYPES.includes(adaptiveNicheState.hook_type as HookType)
+          ? (adaptiveNicheState.hook_type as HookType)
+          : null;
       const preferredHook: HookType =
         payload.hook_type && VALID_HOOK_TYPES.includes(payload.hook_type)
           ? payload.hook_type
+          : adaptiveHook
+          ? adaptiveHook
           : priceAzn >= 250_000
           ? "LUXURY_LIFESTYLE"
           : "PRICE_FIRST";
+      const adaptiveDurationHint =
+        adaptiveNicheState?.duration_bucket === "LONG_40_50"
+          ? "40–50 saniyəlik ətraflı"
+          : "25–30 saniyəlik dinamik qısa";
+      const adaptiveFocusHint = adaptiveNicheState?.info_focus
+        ? `Əsas fokus: ${String(adaptiveNicheState.info_focus)}.`
+        : "";
 
       const kupcaRule = listing.has_bill_of_sale
         ? "Kupça (Dövlət Çıxarışı) VAR — qeyd edə bilərsən."
@@ -559,7 +598,7 @@ export async function POST(request: Request) {
 
       const promptText = `
 Sən BakuEstate-AI agentliyinin peşəkar şaquli video (Reels/TikTok) ssenari müəllifisən.
-Məqsəd: Aşağıdakı əmlak üçün 25–40 saniyəlik, yüksək saxlanma (retention) və satış konversiyalı Azərbaycan dilində səsləndirmə ssenarisi yazmaq.
+Məqsəd: Aşağıdakı əmlak üçün ${adaptiveDurationHint}, yüksək saxlanma (retention) və satış konversiyalı Azərbaycan dilində səsləndirmə ssenarisi yazmaq. ${adaptiveFocusHint}
 
 Əmlak məlumatları:
 - Başlıq: ${listing.title || "Mənzil"}
