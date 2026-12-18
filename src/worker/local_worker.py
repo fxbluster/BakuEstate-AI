@@ -924,6 +924,12 @@ class BakuLocalWorker:
                     if not isinstance(row, dict):
                         continue
                     niche_key = str(row.get("canonical_niche") or "GENERAL").upper()
+                    try:
+                        row_price = float(row.get("price_azn_normalized") or row.get("price") or 0)
+                    except (TypeError, ValueError):
+                        row_price = 0.0
+                    if niche_key == "LUXURY" and row_price > 500_000:
+                        continue
                     if niche_key in missing_niches and niche_key not in used_niches:
                         used_niches.add(niche_key)
                         picked.append(row)
@@ -933,7 +939,7 @@ class BakuLocalWorker:
                 niche_price_ranges = {
                     "AFFORDABLE": (0, 120000),
                     "GENERAL": (120001, 249999),
-                    "LUXURY": (250000, 0),
+                    "LUXURY": (250000, 500000),
                 }
                 if len(picked) < force_max_renders and scraper is not None:
                     orig_min = getattr(scraper, "min_price", 0)
@@ -966,6 +972,12 @@ class BakuLocalWorker:
                                     if not isinstance(f_row, dict):
                                         continue
                                     f_niche = str(f_row.get("canonical_niche") or "GENERAL").upper()
+                                    try:
+                                        f_price = float(f_row.get("price_azn_normalized") or f_row.get("price") or 0)
+                                    except (TypeError, ValueError):
+                                        f_price = 0.0
+                                    if f_niche == "LUXURY" and f_price > 500_000:
+                                        continue
                                     if f_niche == niche_key:
                                         used_niches.add(niche_key)
                                         picked.append(f_row)
