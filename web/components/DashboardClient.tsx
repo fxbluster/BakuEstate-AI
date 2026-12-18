@@ -1541,48 +1541,60 @@ export function DashboardClient({
                             <span>Videoya Bax</span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </Link>
-                          {!isTicked && (
-                            <>
-                              <a
-                                href="https://www.tiktok.com/tiktokstudio/upload"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => {
-                                  const txt = `📍 ${draft.title}${draft.price_azn ? `\n💰 Qiymət: ${draft.price_azn.toLocaleString()} AZN` : ""}\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`;
-                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                    void navigator.clipboard.writeText(txt).catch(() => {});
-                                  }
-                                }}
-                                title="TikTok Studio yükləmə səhifəsini aç və mətni kopyala"
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
-                              >
-                                <span>TT Yüklə</span>
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                              <a
-                                href={
-                                  slot.niche === "AFFORDABLE"
-                                    ? "https://business.facebook.com/latest/composer?asset_id=1484385501425918&business_id=1715476346711521"
-                                    : slot.niche === "LUXURY"
-                                      ? "https://business.facebook.com/latest/composer?asset_id=1544937168698724&business_id=1074790555641424"
-                                      : "https://business.facebook.com/latest/composer?asset_id=1496506846880387&business_id=4704110889812284"
-                                }
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => {
-                                  const txt = `📍 ${draft.title}${draft.price_azn ? `\n💰 Qiymət: ${draft.price_azn.toLocaleString()} AZN` : ""}\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`;
-                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                    void navigator.clipboard.writeText(txt).catch(() => {});
-                                  }
-                                }}
-                                title="Meta Business Suite paylaşım səhifəsini aç və mətni kopyala"
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
-                              >
-                                <span>IG Yüklə</span>
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            </>
-                          )}
+                          {!isTicked && (() => {
+                            const profileDir =
+                              slot.niche === "AFFORDABLE"
+                                ? "Profile 3"
+                                : slot.niche === "LUXURY"
+                                  ? "Profile 4"
+                                  : null;
+                            const ttTargetUrl = "https://www.tiktok.com/tiktokstudio/upload";
+                            const igTargetUrl =
+                              slot.niche === "AFFORDABLE"
+                                ? "https://business.facebook.com/latest/composer?asset_id=1484385501425918&business_id=1715476346711521"
+                                : slot.niche === "LUXURY"
+                                  ? "https://business.facebook.com/latest/composer?asset_id=1544937168698724&business_id=1074790555641424"
+                                  : "https://business.facebook.com/latest/composer?asset_id=1496506846880387&business_id=4704110889812284";
+                            const ttHref = profileDir
+                              ? `bakuestate-open://open?profile=${encodeURIComponent(profileDir)}&url=${encodeURIComponent(ttTargetUrl)}`
+                              : ttTargetUrl;
+                            const igHref = profileDir
+                              ? `bakuestate-open://open?profile=${encodeURIComponent(profileDir)}&url=${encodeURIComponent(igTargetUrl)}`
+                              : igTargetUrl;
+                            const copyCaption = () => {
+                              const txt = `📍 ${draft.title}${draft.price_azn ? `\n💰 Qiymət: ${draft.price_azn.toLocaleString()} AZN` : ""}\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`;
+                              if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                void navigator.clipboard.writeText(txt).catch(() => {});
+                              }
+                            };
+
+                            return (
+                              <>
+                                <a
+                                  href={ttHref}
+                                  target={profileDir ? undefined : "_blank"}
+                                  rel={profileDir ? undefined : "noopener noreferrer"}
+                                  onClick={copyCaption}
+                                  title="TikTok Studio yükləmə səhifəsini öz profilində aç və mətni kopyala"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
+                                >
+                                  <span>TT Yüklə</span>
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                                <a
+                                  href={igHref}
+                                  target={profileDir ? undefined : "_blank"}
+                                  rel={profileDir ? undefined : "noopener noreferrer"}
+                                  onClick={copyCaption}
+                                  title="Meta Business Suite paylaşım səhifəsini öz profilində aç və mətni kopyala"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
+                                >
+                                  <span>IG Yüklə</span>
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              </>
+                            );
+                          })()}
                         </>
                       ) : (
                         <Link
