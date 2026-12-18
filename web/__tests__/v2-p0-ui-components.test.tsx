@@ -330,7 +330,12 @@ describe("v2 Phase 1 P0 UI Components", () => {
         <div>Dashboard Page</div>
       </AppShell>
     );
-    expect(screen.getByText(/AI Cockpit HUD/i)).not.toBeNull();
+    // Switching to '/' mounts CockpitCardHUD (queries cockpit_cards and hides when 0 pending)
+    await waitFor(() => {
+      const cockpitCalls = mockFrom.mock.calls.filter((c) => c[0] === "cockpit_cards");
+      expect(cockpitCalls.length).toBeGreaterThanOrEqual(1);
+    });
+    expect(screen.queryByText(/AI Cockpit HUD/i)).toBeNull();
 
     // Sign Out purges bakuestate_* localStorage keys and signs out
     const signOutBtn = screen.getByRole("button", { name: /Çıxış|Sign Out/i });

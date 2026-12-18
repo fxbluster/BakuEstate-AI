@@ -48,7 +48,7 @@ function normalizeCockpitCard(c: CockpitCard): CockpitCard {
 }
 
 export function CockpitCardHUD({
-  hideWhenEmpty = false,
+  hideWhenEmpty = true,
   agencyId,
 }: {
   hideWhenEmpty?: boolean;
