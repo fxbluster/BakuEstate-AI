@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { AiBriefCards } from "@/components/AiBriefCards";
 import { LiveRenderPipeline, type LiveFlowData } from "@/components/LiveRenderPipeline";
+import { SharePackModal, type SharePackTarget } from "@/components/SharePackModal";
 import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { useOptionalCopilot } from "@/lib/copilot-context";
 import { createClient } from "@/lib/supabase/client";
@@ -127,6 +128,7 @@ export function DashboardClient({
   );
   const [autoBusy, setAutoBusy] = useState<boolean>(false);
   const [now3Busy, setNow3Busy] = useState<boolean>(false);
+  const [sharePackTarget, setSharePackTarget] = useState<SharePackTarget | null>(null);
   const [liveFlow, setLiveFlow] = useState<LiveFlowData | null>(null);
   const [liveFlowActive, setLiveFlowActive] = useState<boolean>(false);
   const prevFlowActiveRef = useRef<boolean>(false);
@@ -1541,56 +1543,25 @@ export function DashboardClient({
                             <span>Videoya Bax</span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </Link>
-                          {!isTicked && (() => {
-                            const profileDir =
-                              slot.niche === "AFFORDABLE"
-                                ? "Profile 3"
-                                : slot.niche === "LUXURY"
-                                  ? "Profile 4"
-                                  : null;
-                            const ttTargetUrl = "https://www.tiktok.com/tiktokstudio/upload";
-                            const igTargetUrl =
-                              slot.niche === "AFFORDABLE"
-                                ? "https://business.facebook.com/latest/composer?asset_id=1484385501425918&business_id=1715476346711521"
-                                : slot.niche === "LUXURY"
-                                  ? "https://business.facebook.com/latest/composer?asset_id=1544937168698724&business_id=1074790555641424"
-                                  : "https://business.facebook.com/latest/composer?asset_id=1496506846880387&business_id=4704110889812284";
-                            const bothHref = profileDir
-                              ? `bakuestate-open://open?profile=${encodeURIComponent(profileDir)}&url=${encodeURIComponent(ttTargetUrl)}&url2=${encodeURIComponent(igTargetUrl)}`
-                              : ttTargetUrl;
-                            const copyCaption = () => {
-                              const txt = `📍 ${draft.title}${draft.price_azn ? `\n💰 Qiymət: ${draft.price_azn.toLocaleString()} AZN` : ""}\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`;
-                              if (typeof navigator !== "undefined" && navigator.clipboard) {
-                                void navigator.clipboard.writeText(txt).catch(() => {});
+                          {!isTicked && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSharePackTarget({
+                                  binaId: draft.bina_id,
+                                  niche: slot.niche,
+                                  accountHandle: slot.account_handle,
+                                  title: draft.title,
+                                  priceAzn: draft.price_azn ?? null,
+                                })
                               }
-                            };
-
-                            return profileDir ? (
-                              <a
-                                href={bothHref}
-                                onClick={copyCaption}
-                                title="Həm TikTok Studio, həm Instagram Composer-i öz profilində aç və mətni kopyala"
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
-                              >
-                                <span>TT + IG Aç</span>
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  copyCaption();
-                                  window.open(ttTargetUrl, "_blank", "noopener,noreferrer");
-                                  window.open(igTargetUrl, "_blank", "noopener,noreferrer");
-                                }}
-                                title="Həm TikTok Studio, həm Instagram Composer-i yeni tablarda aç və mətni kopyala"
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
-                              >
-                                <span>TT + IG Aç</span>
-                                <ExternalLink className="h-3 w-3" />
-                              </button>
-                            );
-                          })()}
+                              title="Video, qapaq və mətni hazırla — sonra TikTok + Instagram aç"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
+                            >
+                              <span>TT + IG Aç</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </button>
+                          )}
                         </>
                       ) : (
                         <Link
@@ -2285,6 +2256,11 @@ export function DashboardClient({
           )}
         </section>
       </div>
+
+      <SharePackModal
+        target={sharePackTarget}
+        onClose={() => setSharePackTarget(null)}
+      />
     </div>
   );
 }
