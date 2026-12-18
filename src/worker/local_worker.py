@@ -2873,8 +2873,7 @@ class BakuLocalWorker:
             hb_thread.join(timeout=2.0)
             self._current_phase = "Tapşırıq gözlənilir"
             self._current_bina_id = None
-            if job_type != "SCRAPE_NEW":
-                self._live_flow = None
+            self._live_flow = None
             try:
                 self.repo.record_worker_heartbeat(
                     worker_id=self.worker_id,

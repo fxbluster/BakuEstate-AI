@@ -120,7 +120,16 @@ export async function GET(request: Request) {
 
   const workerWithFlow = (workersRes.data ?? []).find((w) => {
     const meta = w.metadata_json as Record<string, unknown> | null;
-    return w.is_online && meta && typeof meta.live_flow === "object" && meta.live_flow !== null;
+    const isProcessing =
+      Boolean(w.current_job_id) ||
+      String(meta?.state || "").toUpperCase() === "PROCESSING";
+    return (
+      w.is_online &&
+      isProcessing &&
+      meta &&
+      typeof meta.live_flow === "object" &&
+      meta.live_flow !== null
+    );
   });
 
   const rawLiveFlow = (
