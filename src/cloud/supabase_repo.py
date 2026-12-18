@@ -2161,8 +2161,27 @@ class SupabaseRepo:
             return target_niches
         covered: set[str] = set()
         try:
+            published_listing_ids: set[str] = set()
+            pub_params: Dict[str, str] = {
+                "select": "listing_id",
+                "status": "eq.PUBLISHED",
+            }
+            if agency_id:
+                pub_params["agency_id"] = f"eq.{agency_id}"
+            pub_resp = self.session.get(
+                self._rest_url("publications"),
+                headers=self._headers(),
+                params=pub_params,
+                timeout=self.timeout,
+            )
+            if pub_resp.status_code == 200:
+                for prow in pub_resp.json() or []:
+                    lid = str(prow.get("listing_id") or "").strip()
+                    if lid:
+                        published_listing_ids.add(lid)
+
             params: Dict[str, str] = {
-                "select": "id,canonical_niche,editorial_status,render_versions!inner(status)",
+                "select": "id,canonical_niche,editorial_status,pipeline_status,render_versions!inner(status)",
                 "render_versions.status": "eq.COMPLETED",
             }
             if agency_id:
@@ -2175,15 +2194,21 @@ class SupabaseRepo:
             )
             if resp.status_code == 200:
                 for row in resp.json() or []:
+                    row_id = str(row.get("id") or "").strip()
                     ed = str(row.get("editorial_status") or "").upper()
-                    if ed in ("PUBLISHED", "ARCHIVED", "REJECTED"):
+                    p_stat = str(row.get("pipeline_status") or "").upper()
+                    if (
+                        ed in ("PUBLISHED", "ARCHIVED", "REJECTED")
+                        or p_stat == "DISPATCHED"
+                        or row_id in published_listing_ids
+                    ):
                         continue
                     niche = str(row.get("canonical_niche") or "GENERAL").upper()
                     if niche in target_niches:
                         covered.add(niche)
 
             q_params: Dict[str, str] = {
-                "select": "canonical_niche,pipeline_status",
+                "select": "id,canonical_niche,editorial_status,pipeline_status",
                 "pipeline_status": "in.(QUEUED,RENDERING)",
             }
             if agency_id:
@@ -2196,6 +2221,10 @@ class SupabaseRepo:
             )
             if q_resp.status_code == 200:
                 for row in q_resp.json() or []:
+                    row_id = str(row.get("id") or "").strip()
+                    ed = str(row.get("editorial_status") or "").upper()
+                    if ed in ("PUBLISHED", "ARCHIVED", "REJECTED") or row_id in published_listing_ids:
+                        continue
                     niche = str(row.get("canonical_niche") or "GENERAL").upper()
                     if niche in target_niches:
                         covered.add(niche)
