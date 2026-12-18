@@ -55,7 +55,7 @@ export async function GET(request: Request) {
     supabase
       .from("pipeline_jobs")
       .select(
-        "id, job_type, status, listing_id, created_at, started_at, listings(id, bina_id, title, price_azn_normalized, canonical_niche, rooms, area_sqm)"
+        "id, job_type, status, listing_id, created_at, started_at, listings(id, bina_id, title, price_azn_normalized, canonical_niche, rooms)"
       )
       .eq("agency_id", agencyId)
       .in("job_type", ["SCRAPE_NEW", "RENDER_INITIAL"])
@@ -115,7 +115,6 @@ export async function GET(request: Request) {
       price_azn_normalized?: number | null;
       canonical_niche?: string | null;
       rooms?: number | null;
-      area_sqm?: number | null;
     } | null;
   }>;
 
@@ -138,8 +137,17 @@ export async function GET(request: Request) {
     if (runningRender?.listings) {
       const l = runningRender.listings;
       const niche = (String(l.canonical_niche || "GENERAL").toUpperCase() as LiveFlowPayload["active_niche"]);
+      const activeWorkerPhase = String(
+        (workersRes.data ?? []).find((w) => w.is_online)?.metadata_json?.current_phase || ""
+      ).toLowerCase();
+      let stage: LiveFlowStage = runningRender.status === "RUNNING" ? "RENDERING" : "FOUND";
+      if (activeWorkerPhase.includes("ssenari") || activeWorkerPhase.includes("tts")) {
+        stage = "SCRIPT_TTS";
+      } else if (activeWorkerPhase.includes("montaj") || activeWorkerPhase.includes("render")) {
+        stage = "RENDERING";
+      }
       flow = {
-        stage: runningRender.status === "RUNNING" ? "RENDERING" : "FOUND",
+        stage,
         active_niche: ALL_NICHES.includes(niche) ? niche : "GENERAL",
         active_handle: NICHE_TO_HANDLE[niche] ?? "@bakuestate.official",
         listing: {
@@ -147,7 +155,7 @@ export async function GET(request: Request) {
           title: l.title ?? null,
           price_azn: l.price_azn_normalized != null ? Number(l.price_azn_normalized) : null,
           rooms: l.rooms ?? null,
-          area_sqm: l.area_sqm ?? null,
+          area_sqm: null,
         },
         queue_order: [...ALL_NICHES],
         completed_niches: ALL_NICHES.filter((n) => readyNiches.has(n)),
