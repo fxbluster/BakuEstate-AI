@@ -1304,6 +1304,8 @@ class BakuLocalWorker:
             adaptive_meta = {
                 "evolution_tier": adaptive_sel["evolution_tier"],
                 "micro_style": adaptive_sel["micro_style"],
+                "info_focus": adaptive_sel.get("info_focus"),
+                "narrative_format": adaptive_sel.get("narrative_format"),
                 "evolution_verdict": adaptive_sel["verdict"],
                 "evolution_rationale": adaptive_sel["rationale_az"],
             }
@@ -1463,7 +1465,15 @@ class BakuLocalWorker:
         if adaptive_sel:
             effective_params["_adaptive_selection"] = adaptive_sel
         effective_script_angle = params.get("script_angle") or (
-            f"{adaptive_sel['hook_type']} ({adaptive_sel['micro_style']})"
+            " | ".join(
+                [
+                    adaptive_sel["hook_type"],
+                    adaptive_sel["micro_style"],
+                    adaptive_sel.get("info_focus", "PRICE_MORTGAGE"),
+                    adaptive_sel.get("narrative_format", "DIRECT_TOUR"),
+                    adaptive_sel["duration_bucket"],
+                ]
+            )
             if adaptive_sel
             else None
         )

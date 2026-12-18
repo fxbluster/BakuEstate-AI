@@ -337,6 +337,10 @@ def _build_adaptive_opening_hook(
     spoken_price: str,
 ) -> Optional[str]:
     """Returns adaptive opening hook sentence driven by the 3-tier optimizer angle."""
+    if "trust_kupca_first" in normalized_angle and listing.get("has_bill_of_sale", True):
+        return "Kupçalı, tam qanuni sənədli mənzil axtaranlar üçün əla seçim!"
+    if "curiosity_question" in normalized_angle:
+        return f"Sizcə {loc_intro} bu qiymətə belə mənzil tapmaq mümkündürmü?"
     if normalized_angle == "urgent" or "urgent_cta" in normalized_angle or listing.get("is_urgent"):
         return "Təcili satış fürsəti! Bazar dəyərindən aşağı qiymətlə əla təklif!"
     if "location_first" in normalized_angle:
@@ -348,6 +352,17 @@ def _build_adaptive_opening_hook(
     if "price_first" in normalized_angle and spoken_price:
         return f"Cəmi {spoken_price}! Bu qiymətə belə təklif nadir tapılır."
     return None
+
+
+def _build_adaptive_cta(normalized_angle: str) -> str:
+    """Returns closing CTA tailored to the active daily micro_style."""
+    if "comment_keyword_cta" in normalized_angle:
+        return "Bütün detalları və ünvanı almaq üçün şərhə 'EV' yazın!"
+    if "curiosity_question" in normalized_angle:
+        return "Siz bu qiyməti necə dəyərləndirirsiniz? Şərhdə yazın və ya WhatsApp-a müraciət edin!"
+    if "whatsapp_direct_cta" in normalized_angle:
+        return "Bu gün canlı baxış təşkil etmək üçün birbaşa WhatsApp-a yazın!"
+    return "Ətraflı məlumat və baxış üçün dərhal WhatsApp-a yazın!"
 
 
 def generate_azerbaijani_script(
@@ -543,11 +558,21 @@ def generate_photo_synced_script(
     for idx in range(n_slides):
         cap = _ensure_period(str(photo_plan[idx].get("caption_az") or ""))
         seg_parts: List[str] = [cap] if cap else []
-        if idx == 1 and floor and floors and arch != "villa":
-            suffix = azerbaijani_ordinal_suffix(floor)
-            seg_parts.append(f"Mənzil {floors} mərtəbəli binanın {floor}{suffix} mərtəbəsində yerləşir.")
+        if idx == 1:
+            if "district_metro" in normalized_angle:
+                seg_parts.append(f"{loc_intro} nəqliyyat, məktəb və bütün gündəlik infrastruktura yaxın əlverişli yerləşmə.")
+            elif "problem_solution" in normalized_angle:
+                seg_parts.append("Ətrafda bahalı təmirsiz evlərdən fərqli olaraq burada əlavə xərc etmədən dərhal köçə bilərsiniz.")
+            elif "investor_math" in normalized_angle:
+                seg_parts.append("Bu ərazidə oxşar mənzillər rahatlıqla yüksək qiymətə kirayə verilir və dəyərini qoruyur.")
+            if floor and floors and arch != "villa":
+                suffix = azerbaijani_ordinal_suffix(floor)
+                seg_parts.append(f"Mənzil {floors} mərtəbəli binanın {floor}{suffix} mərtəbəsində yerləşir.")
         elif idx == 2 and has_kupca and n_slides > 2:
-            seg_parts.append("Dövlət çıxarışı, yəni kupçası var, ipotekaya tam yararlıdır.")
+            if "price_mortgage" in normalized_angle:
+                seg_parts.append("Rəsmi çıxarışı var, həm nağd, həm də ipoteka ilə almaq mümkündür.")
+            else:
+                seg_parts.append("Dövlət çıxarışı, yəni kupçası var, ipotekaya tam yararlıdır.")
 
         if not seg_parts:
             room_type = str(photo_plan[idx].get("room_type") or "interior")
@@ -566,7 +591,7 @@ def generate_photo_synced_script(
             if n_slides <= 2 and has_kupca:
                 seg_parts.append("Sənədi dövlət çıxarışıdır.")
             seg_parts.append(f"Təklif olunan qiymət {spoken_price}.")
-            seg_parts.append("Ətraflı məlumat və baxış üçün dərhal WhatsApp-a yazın!")
+            seg_parts.append(_build_adaptive_cta(normalized_angle))
 
         segments.append({
             "type": "slide",
