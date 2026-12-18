@@ -1534,7 +1534,28 @@ export function DashboardClient({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {slot.is_info_day ? null : draft ? (
+                      {slot.is_info_day ? (
+                        !isTicked && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSharePackTarget({
+                                binaId: "",
+                                niche: slot.niche,
+                                accountHandle: slot.account_handle,
+                                title: slot.info_topic || "Məlumat Günü Videosu",
+                                isInfoDay: true,
+                                infoTopic: slot.info_topic ?? null,
+                              })
+                            }
+                            title="Məlumat videosu mətnini hazırla və TikTok + Instagram aç"
+                            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
+                          >
+                            <span>TT + IG Aç</span>
+                            <ExternalLink className="h-3 w-3" />
+                          </button>
+                        )
+                      ) : draft ? (
                         <>
                           <Link
                             href={`/listings/${draft.bina_id}`}

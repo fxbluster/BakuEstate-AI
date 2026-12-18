@@ -1411,6 +1411,7 @@ class BakuLocalWorker:
         if render_version and not res.get("version_num"):
             res["version_num"] = render_version.get("version_num")
 
+        niche_route = str(listing.get("canonical_niche") or "GENERAL").upper()
         self._tag_render_ab_and_create_draft_publication(listing, res, params, route_info=route_info)
         self._set_live_flow("READY", niche=niche_route, listing=listing)
         return res
@@ -1487,6 +1488,7 @@ class BakuLocalWorker:
         if render_version and not res.get("version_num"):
             res["version_num"] = render_version.get("version_num")
 
+        niche_route = str(listing.get("canonical_niche") or "GENERAL").upper()
         self._tag_render_ab_and_create_draft_publication(listing, res, params, route_info=route_info)
         self._set_live_flow("READY", niche=niche_route, listing=listing)
         return res

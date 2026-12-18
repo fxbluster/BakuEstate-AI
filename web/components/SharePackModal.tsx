@@ -21,6 +21,8 @@ export interface SharePackTarget {
   accountHandle: string;
   title?: string;
   priceAzn?: number | null;
+  isInfoDay?: boolean;
+  infoTopic?: string | null;
 }
 
 export function SharePackModal({
@@ -50,6 +52,14 @@ export function SharePackModal({
         target.priceAzn ? `\n💰 Qiymət: ${target.priceAzn.toLocaleString()} AZN` : ""
       }\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`
     );
+
+    if (target.isInfoDay || !target.binaId) {
+      setLoading(false);
+      setCaption(
+        `📌 ${target.infoTopic || "Bakı Əmlak Məlumat Videosu"}\n\n📲 Ətraflı məlumat və suallar üçün şərhə yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #əmlakməlumatı #daşınmazəmlak #bakuestate`
+      );
+      return;
+    }
 
     fetch(`/api/dashboard/share-pack?bina_id=${encodeURIComponent(target.binaId)}`, {
       cache: "no-store",
@@ -90,19 +100,24 @@ export function SharePackModal({
 
   const videoSrc = resolveClientVideoSrc(render) ?? render?.video_cdn_url ?? null;
   const coverSrc = resolveClientCoverSrc(render);
-  const videoDownloadUrl = videoSrc
-    ? `${videoSrc}${videoSrc.includes("?") ? "&" : "?"}download=1`
-    : null;
-  const coverDownloadUrl = coverSrc
-    ? `${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`
-    : null;
+  const videoDownloadUrl = render?.id
+    ? `/api/media/render/${encodeURIComponent(render.id)}?download=1`
+    : videoSrc
+      ? `${videoSrc}${videoSrc.includes("?") ? "&" : "?"}download=1`
+      : null;
+  const coverDownloadUrl =
+    coverSrc && render?.id
+      ? `/api/media/render/${encodeURIComponent(render.id)}?kind=cover&download=1`
+      : coverSrc
+        ? `${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`
+        : null;
 
   const profileDir =
     target.niche === "AFFORDABLE"
       ? "Profile 3"
       : target.niche === "LUXURY"
         ? "Profile 4"
-        : null;
+        : "Default";
   const ttTargetUrl = "https://www.tiktok.com/tiktokstudio/upload";
   const igTargetUrl =
     target.niche === "AFFORDABLE"
@@ -146,7 +161,7 @@ export function SharePackModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl rounded-2xl border border-gold-500/35 bg-obsidian-900 shadow-2xl overflow-hidden">
+      <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-gold-500/35 bg-obsidian-900 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-800/80 px-5 py-4">
           <div className="min-w-0">
@@ -181,19 +196,20 @@ export function SharePackModal({
         </div>
 
         {/* Body */}
-        <div className="space-y-4 p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-5">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-400">
               <Loader2 className="h-4 w-4 animate-spin text-gold-300" />
               <span>Video, qapaq və mətn hazırlanır...</span>
             </div>
-          ) : error ? (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-              {error}
-            </div>
           ) : (
             <>
-              {/* Media Downloads: Video + Cover */}
+              {error && (
+                <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  {error}
+                </div>
+              )}
+              {!target.isInfoDay && (
               <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-obsidian-950/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                   {coverSrc ? (
@@ -246,6 +262,7 @@ export function SharePackModal({
                   )}
                 </div>
               </div>
+              )}
 
               {/* Caption */}
               <div className="space-y-2">

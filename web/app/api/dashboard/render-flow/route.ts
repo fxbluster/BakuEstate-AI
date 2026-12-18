@@ -146,8 +146,14 @@ export async function GET(request: Request) {
     if (runningRender?.listings) {
       const l = runningRender.listings;
       const niche = (String(l.canonical_niche || "GENERAL").toUpperCase() as LiveFlowPayload["active_niche"]);
+      const matchingWorker =
+        (workersRes.data ?? []).find((w) => w.is_online && w.current_job_id === runningRender.id) ??
+        (workersRes.data ?? []).find((w) => {
+          const meta = w.metadata_json as Record<string, unknown> | null;
+          return w.is_online && String(meta?.state || "").toUpperCase() === "PROCESSING";
+        });
       const activeWorkerPhase = String(
-        (workersRes.data ?? []).find((w) => w.is_online)?.metadata_json?.current_phase || ""
+        matchingWorker?.metadata_json?.current_phase || ""
       ).toLowerCase();
       let stage: LiveFlowStage = runningRender.status === "RUNNING" ? "RENDERING" : "FOUND";
       if (activeWorkerPhase.includes("yüklən") || activeWorkerPhase.includes("upload")) {
