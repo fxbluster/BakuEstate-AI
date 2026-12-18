@@ -503,6 +503,7 @@ export function ListingsClient({
     archetypeFilter,
     kupcaFilter,
     duplicateFilter,
+    outreachFilter,
     sortMode,
   ]);
 

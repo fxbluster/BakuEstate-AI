@@ -30,7 +30,7 @@ export function useWorkerStatus(): WorkerStatusContextValue | null {
 interface RunningJobRow {
   id: string;
   job_type: JobType;
-  worker_id: string | null;
+  locked_by: string | null;
 }
 
 function mergeRunningJobsIntoWorkers(
@@ -45,7 +45,7 @@ function mergeRunningJobsIntoWorkers(
       String(w.metadata_json?.state || "").toUpperCase() !== "STOPPED";
     if (!online) return w;
     const job =
-      runningJobs.find((j) => j.worker_id && j.worker_id === w.worker_id) ??
+      runningJobs.find((j) => j.locked_by && j.locked_by === w.worker_id) ??
       null;
     if (!job) return w;
     matchedIds.add(job.id);
@@ -117,7 +117,7 @@ export function WorkerStatusProvider({
           .limit(5),
         supabase
           .from("pipeline_jobs")
-          .select("id, job_type, worker_id")
+          .select("id, job_type, locked_by")
           .eq("status", "RUNNING")
           .order("started_at", { ascending: false })
           .limit(5),
@@ -283,7 +283,7 @@ export function WorkerStatusBadge({
             .limit(5),
           supabase
             .from("pipeline_jobs")
-            .select("id, job_type, worker_id")
+            .select("id, job_type, locked_by")
             .eq("status", "RUNNING")
             .order("started_at", { ascending: false })
             .limit(5),
