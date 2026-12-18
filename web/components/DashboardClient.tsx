@@ -1560,7 +1560,13 @@ export function DashboardClient({
                                 <ExternalLink className="h-3 w-3" />
                               </a>
                               <a
-                                href="https://business.facebook.com/latest/composer"
+                                href={
+                                  slot.niche === "AFFORDABLE"
+                                    ? "https://business.facebook.com/latest/composer?asset_id=1484385501425918&business_id=1715476346711521"
+                                    : slot.niche === "LUXURY"
+                                      ? "https://business.facebook.com/latest/composer?asset_id=1544937168698724&business_id=1074790555641424"
+                                      : "https://business.facebook.com/latest/composer?asset_id=1496506846880387&business_id=4704110889812284"
+                                }
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() => {
