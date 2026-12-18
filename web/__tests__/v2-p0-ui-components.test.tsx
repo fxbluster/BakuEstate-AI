@@ -777,4 +777,39 @@ describe("v2 Phase 1 P0 UI Components", () => {
     expect(selectedColumns).toContain("phone_normalized");
     expect(selectedColumns).not.toContain("phone_raw");
   });
+
+  it("LiveRenderPipeline renders 3-account progression rail, 5-step flow, and found listing link", async () => {
+    const { LiveRenderPipeline } = await import("@/components/LiveRenderPipeline");
+    render(
+      <LiveRenderPipeline
+        flow={{
+          stage: "RENDERING",
+          active_niche: "GENERAL",
+          active_handle: "@bakuestate.official",
+          listing: {
+            bina_id: "6714091",
+            title: "2 otaqlı mənzil, 65 m²",
+            price_azn: 145000,
+            rooms: 2,
+            area_sqm: 65,
+          },
+          queue_order: ["AFFORDABLE", "GENERAL", "LUXURY"],
+          completed_niches: ["AFFORDABLE"],
+        }}
+      />
+    );
+
+    expect(screen.getByText("@baku.serfeli.evler")).toBeTruthy();
+    expect(screen.getByText("@bakuestate.official")).toBeTruthy();
+    expect(screen.getByText("@bakuestate.premium")).toBeTruthy();
+    expect(screen.getByText("Elan axtarılır")).toBeTruthy();
+    expect(screen.getByText("Elan tapıldı")).toBeTruthy();
+    expect(screen.getByText("Ssenari və səs")).toBeTruthy();
+    expect(screen.getByText("Montaj və render")).toBeTruthy();
+    expect(screen.getByText("Hazırdır")).toBeTruthy();
+    expect(screen.getByText("#6714091")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /Elana bax/i }).getAttribute("href")
+    ).toBe("/listings/6714091");
+  });
 });

@@ -20,9 +20,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AiBriefCards } from "@/components/AiBriefCards";
+import { LiveRenderPipeline, type LiveFlowData } from "@/components/LiveRenderPipeline";
 import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { useOptionalCopilot } from "@/lib/copilot-context";
 import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   formatAzn,
   formatBakuDateTime,
@@ -125,6 +127,10 @@ export function DashboardClient({
   );
   const [autoBusy, setAutoBusy] = useState<boolean>(false);
   const [now3Busy, setNow3Busy] = useState<boolean>(false);
+  const [liveFlow, setLiveFlow] = useState<LiveFlowData | null>(null);
+  const [liveFlowActive, setLiveFlowActive] = useState<boolean>(false);
+  const prevFlowActiveRef = useRef<boolean>(false);
+  const prevReadyCountRef = useRef<number | null>(null);
   const [dailyTicks, setDailyTicks] = useState<ActiveChannelNiche[]>(
     initialRoadmap?.daily_ticks ?? []
   );
@@ -294,6 +300,17 @@ export function DashboardClient({
   async function handleTriggerNow3Videos() {
     if (now3Busy) return;
     setNow3Busy(true);
+    setLiveFlowActive(true);
+    setLiveFlow((prev) =>
+      prev ?? {
+        stage: "SEARCHING",
+        active_niche: "AFFORDABLE",
+        active_handle: "@baku.serfeli.evler",
+        listing: null,
+        queue_order: ["AFFORDABLE", "GENERAL", "LUXURY"],
+        completed_niches: [],
+      }
+    );
     setLastRenderError(null);
     setJustCompletedRender(false);
     setFeedback(null);
@@ -670,6 +687,77 @@ export function DashboardClient({
       missingHandles,
     };
   }, [todaySlots, dailyTicks]);
+
+  const fetchRenderFlow = useCallback(async () => {
+    try {
+      const res = await fetch("/api/dashboard/render-flow", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        ok?: boolean;
+        active?: boolean;
+        flow?: LiveFlowData | null;
+        readiness?: { readyCount?: number };
+      };
+      if (!json.ok) return;
+      const isActive = Boolean(json.active);
+      setLiveFlowActive(isActive);
+      if (json.flow) {
+        setLiveFlow(json.flow);
+      } else if (!isActive && !now3Busy) {
+        setLiveFlow(null);
+      }
+      const nextReadyCount = json.readiness?.readyCount;
+      const readyIncreased =
+        typeof nextReadyCount === "number" &&
+        prevReadyCountRef.current !== null &&
+        nextReadyCount > prevReadyCountRef.current;
+      if (typeof nextReadyCount === "number") {
+        prevReadyCountRef.current = nextReadyCount;
+      }
+      const finishedBatch = prevFlowActiveRef.current && !isActive;
+      prevFlowActiveRef.current = isActive;
+      if (readyIncreased || finishedBatch) {
+        router.refresh();
+      }
+    } catch {
+      // ignore transient network polling errors
+    }
+  }, [now3Busy, router]);
+
+  useEffect(() => {
+    void fetchRenderFlow();
+    if (!isSupabaseConfigured()) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel("dashboard_live_render_flow")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "pipeline_jobs" },
+        () => {
+          void fetchRenderFlow();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "worker_heartbeats" },
+        () => {
+          void fetchRenderFlow();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [fetchRenderFlow]);
+
+  useEffect(() => {
+    if (!liveFlowActive && !now3Busy && kpi.queuedJobs <= 0) return;
+    const timer = setInterval(() => {
+      void fetchRenderFlow();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [liveFlowActive, now3Busy, kpi.queuedJobs, fetchRenderFlow]);
 
   const isInfoDayToday = initialRoadmap?.is_info_day_today ?? false;
   const infoTopicTitle = initialRoadmap?.content_tip?.title ?? null;
@@ -1220,18 +1308,8 @@ export function DashboardClient({
       />
 
       {/* AI Video Hazırlıq Raporu */}
-      <button
-        type="button"
-        onClick={() =>
-          copilot?.openAgentHub("analitika", {
-            initialPrompt: renderReportAi.headline
-              ? `Video hazırlığı raporunu müzakirə edək: "${renderReportAi.headline} ${renderReportAi.detail}". Nə edək?`
-              : "Çatışmayan videolarla bağlı vəziyyətə baxaq.",
-            autoSend: true,
-            freshThread: false,
-          })
-        }
-        className={`w-full text-left exec-card p-4 transition hover:brightness-110 cursor-pointer ${
+      <div
+        className={`w-full text-left exec-card p-4 transition-colors duration-200 motion-reduce:transition-none ${
           renderReportAi.tone === "urgent"
             ? "border-rose-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-rose-500/10"
             : renderReportAi.tone === "attention"
@@ -1255,15 +1333,17 @@ export function DashboardClient({
               >
                 {renderReadiness.readyCount}/{renderReadiness.totalAccounts} Tam
               </span>
-              {(now3Busy || renderReportAi.loading) && (
-                <span className="text-[11px] text-sky-300 animate-pulse">
-                  {now3Busy ? "Videolar yoxlanılır və hazırlanır..." : "AI analiz edir..."}
+              {(now3Busy || liveFlowActive || renderReportAi.loading) && (
+                <span className="text-[11px] text-sky-300 animate-pulse motion-reduce:animate-none">
+                  {now3Busy || liveFlowActive
+                    ? "Videolar yoxlanılır və hazırlanır..."
+                    : "AI analiz edir..."}
                 </span>
               )}
             </div>
             {renderReportAi.loading && !renderReportAi.headline ? (
               <p className="text-xs text-slate-400">
-                {kpi.queuedJobs > 0
+                {kpi.queuedJobs > 0 || liveFlowActive
                   ? "Worker hazırda videonu yığır (hazırlanır)..."
                   : "Hazırlıq vəziyyəti yoxlanılır..."}
               </p>
@@ -1278,12 +1358,28 @@ export function DashboardClient({
               </>
             )}
           </div>
-          <span className="inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 text-xs font-semibold text-gold-300">
+          <button
+            type="button"
+            onClick={() =>
+              copilot?.openAgentHub("analitika", {
+                initialPrompt: renderReportAi.headline
+                  ? `Video hazırlığı raporunu müzakirə edək: "${renderReportAi.headline} ${renderReportAi.detail}". Nə edək?`
+                  : "Çatışmayan videolarla bağlı vəziyyətə baxaq.",
+                autoSend: true,
+                freshThread: false,
+              })
+            }
+            className="inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gold-300 hover:bg-gold-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 transition-colors duration-150 motion-reduce:transition-none"
+          >
             <span>Qərargahda Danış</span>
             <ArrowRight className="h-3.5 w-3.5" />
-          </span>
+          </button>
         </div>
-      </button>
+
+        {(liveFlowActive || now3Busy) && liveFlow && (
+          <LiveRenderPipeline flow={liveFlow} />
+        )}
+      </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="exec-card p-4">

@@ -488,6 +488,7 @@ class BakuLocalWorker:
         self._started_at_iso = _utc_now().isoformat()
         self._current_phase: str = "Tapşırıq gözlənilir"
         self._current_bina_id: Optional[str] = None
+        self._live_flow: Optional[Dict[str, Any]] = None
         self._telemetry_buffer = WorkerTelemetryBuffer(maxlen=20)
 
     def get_telemetry_snapshot(self, **overrides: Any) -> Dict[str, Any]:
@@ -499,11 +500,71 @@ class BakuLocalWorker:
             "jobs_processed_session": self.jobs_processed,
             "current_phase": overrides.pop("current_phase", self._current_phase),
             "current_bina_id": overrides.pop("current_bina_id", self._current_bina_id),
+            "live_flow": overrides.pop("live_flow", self._live_flow),
             "next_schedule_baku": get_next_baku_schedule_slot(self.scrape_times),
             "recent_logs": self._telemetry_buffer.snapshot(),
         }
         snapshot.update(overrides)
         return snapshot
+
+    def _set_live_flow(
+        self,
+        stage: str,
+        *,
+        niche: Optional[str] = None,
+        listing: Optional[Dict[str, Any]] = None,
+        queue_order: Optional[List[str]] = None,
+        completed_niches: Optional[List[str]] = None,
+    ) -> None:
+        """Updates structured live_flow telemetry and pushes an immediate heartbeat."""
+        niche_handles = {
+            "AFFORDABLE": "@baku.serfeli.evler",
+            "GENERAL": "@bakuestate.official",
+            "LUXURY": "@bakuestate.premium",
+        }
+        prev = dict(self._live_flow or {})
+        resolved_niche = str(niche or prev.get("active_niche") or "GENERAL").upper()
+        listing_payload = prev.get("listing")
+        if isinstance(listing, dict):
+            bina_id = str(listing.get("bina_id") or "").strip()
+            raw_price = listing.get("price_azn_normalized") or listing.get("price") or 0
+            try:
+                price_azn = int(float(raw_price)) if raw_price else None
+            except (TypeError, ValueError):
+                price_azn = None
+            listing_payload = {
+                "bina_id": bina_id or None,
+                "title": str(listing.get("title") or "").strip() or None,
+                "price_azn": price_azn,
+                "rooms": listing.get("rooms"),
+                "area_sqm": listing.get("area_sqm"),
+            }
+            if bina_id:
+                self._current_bina_id = bina_id
+
+        order = queue_order if queue_order is not None else prev.get("queue_order") or ["AFFORDABLE", "GENERAL", "LUXURY"]
+        done = list(completed_niches if completed_niches is not None else prev.get("completed_niches") or [])
+        if stage == "READY" and resolved_niche not in done:
+            done.append(resolved_niche)
+
+        self._live_flow = {
+            "stage": stage,
+            "active_niche": resolved_niche,
+            "active_handle": niche_handles.get(resolved_niche, "@bakuestate.official"),
+            "listing": listing_payload,
+            "queue_order": order,
+            "completed_niches": done,
+            "updated_at": _utc_now().isoformat(),
+        }
+        if self.repo.is_configured():
+            try:
+                self.repo.record_worker_heartbeat(
+                    worker_id=self.worker_id,
+                    current_job_id=getattr(self, "_active_job_id", None),
+                    metadata=self.get_telemetry_snapshot(state="PROCESSING"),
+                )
+            except Exception:
+                pass
 
     def stop(self) -> None:
         logger.info("Local worker '%s' received stop request.", self.worker_id)
@@ -844,6 +905,13 @@ class BakuLocalWorker:
             if not missing_niches:
                 logger.info("Manual trigger: all 3 accounts already have 1 ready/queued video; nothing to render.")
             else:
+                self._set_live_flow(
+                    "SEARCHING",
+                    niche=missing_niches[0],
+                    listing=None,
+                    queue_order=missing_niches,
+                    completed_niches=[],
+                )
                 backlog_fn = getattr(self.repo, "get_unrendered_backlog_listings", None)
                 backlog_rows = backlog_fn(limit=max(30, limit)) if callable(backlog_fn) else []
                 candidates = list(backlog_rows or [])
@@ -929,6 +997,12 @@ class BakuLocalWorker:
                         self.repo.update_listing(lid, {"pipeline_status": "QUEUED"})
                         queued_listing_ids.add(lid)
                         manual_renders_enqueued += 1
+                        if manual_renders_enqueued == 1:
+                            self._set_live_flow(
+                                "FOUND",
+                                niche=str(row.get("canonical_niche") or missing_niches[0]).upper(),
+                                listing=row,
+                            )
 
         # Keep Elanlar Reyestri clean: do not leave unrendered "Videosuz" rows
         # from bulk SCRAPE_NEW unless they were actually queued for video render.
@@ -1276,6 +1350,9 @@ class BakuLocalWorker:
                     "version_num": latest.get("version_num"),
                 }
 
+        niche_route = str(listing.get("canonical_niche") or "GENERAL").upper()
+        self._set_live_flow("SCRIPT_TTS", niche=niche_route, listing=listing)
+
         render_version = None
         if listing_id and self.repo.is_configured():
             next_ver = self.repo.get_next_render_version_num(listing_id)
@@ -1291,6 +1368,7 @@ class BakuLocalWorker:
                 model_id=params.get("model_id"),
             )
 
+        self._set_live_flow("RENDERING", niche=niche_route, listing=listing)
         # Silent video staging: no automatic Telegram dispatch (do not call self.telegram.dispatch_video_lead)
         res = self.pipeline.process_listing_video_and_dispatch(
             listing,
@@ -1317,6 +1395,7 @@ class BakuLocalWorker:
             res["version_num"] = render_version.get("version_num")
 
         self._tag_render_ab_and_create_draft_publication(listing, res, params, route_info=route_info)
+        self._set_live_flow("READY", niche=niche_route, listing=listing)
         return res
 
     def _handle_render_price_drop(self, job: Dict[str, Any]) -> Dict[str, Any]:
@@ -1392,6 +1471,7 @@ class BakuLocalWorker:
             res["version_num"] = render_version.get("version_num")
 
         self._tag_render_ab_and_create_draft_publication(listing, res, params, route_info=route_info)
+        self._set_live_flow("READY", niche=niche_route, listing=listing)
         return res
 
     def _handle_rerender(self, job: Dict[str, Any]) -> Dict[str, Any]:
@@ -2793,6 +2873,8 @@ class BakuLocalWorker:
             hb_thread.join(timeout=2.0)
             self._current_phase = "Tapşırıq gözlənilir"
             self._current_bina_id = None
+            if job_type != "SCRAPE_NEW":
+                self._live_flow = None
             try:
                 self.repo.record_worker_heartbeat(
                     worker_id=self.worker_id,
