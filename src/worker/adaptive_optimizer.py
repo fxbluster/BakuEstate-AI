@@ -1,11 +1,12 @@
 """
 3-Tier Adaptive Video & Script Evolution Engine for BakuEstate-AI.
 
-Cadences:
+Features:
 1. DAILY_MICRO (every >= 1 day): small micro-tuning (CTA style, curiosity/urgency cue) from 24-48h watch/comment/save signals.
 2. THREE_DAY_MEDIUM (every >= 3 days): medium optimization of hook_type & info_focus (80/20 exploit/explore).
-3. WEEKLY_MAJOR (every >= 7 days): major evaluation of duration_bucket & narrative_format vs prior week baseline;
-   keeps >=10% winners, reverts <=-10% losers, and rotates challengers.
+3. WEEKLY_MAJOR (every >= 7 days): major evaluation of duration_bucket & narrative_format vs prior week baseline.
+4. Persistent Experiment History & Anti-Repeat Memory: scores the previous experiment on real publications
+   after its `started_at`, records `after_score` + `delta_pct`, and avoids repeating recently tested or failed combos.
 """
 
 from __future__ import annotations
@@ -46,6 +47,13 @@ NARRATIVE_FORMATS = [
     "INVESTOR_MATH",
 ]
 
+HOOK_TYPES = [
+    "PRICE_FIRST",
+    "LOCATION_FIRST",
+    "STORY_HOOK",
+    "LUXURY_LIFESTYLE",
+]
+
 
 def sort_candidates_commission_first(
     candidates: List[Dict[str, Any]],
@@ -76,10 +84,23 @@ def _parse_iso(val: Any) -> Optional[datetime]:
         return None
 
 
-def _next_in_cycle(current: str, pool: List[str]) -> str:
-    if current not in pool:
-        return pool[0]
-    return pool[(pool.index(current) + 1) % len(pool)]
+def _pick_non_repeating(
+    current: str,
+    pool: List[str],
+    avoid: set[str],
+) -> str:
+    """Picks the first candidate in `pool` after `current` that is not in `avoid`."""
+    if not pool:
+        return current
+    start_idx = (pool.index(current) + 1) % len(pool) if current in pool else 0
+    ordered = pool[start_idx:] + pool[:start_idx]
+    for candidate in ordered:
+        if candidate not in avoid and candidate != current:
+            return candidate
+    for candidate in ordered:
+        if candidate != current:
+            return candidate
+    return pool[0]
 
 
 def compute_adaptive_selection(
@@ -91,14 +112,16 @@ def compute_adaptive_selection(
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """
-    Pure decision function for 3-tier adaptive video & script evolution.
-    Returns chosen hook_type, duration_bucket, micro_style, info_focus, narrative_format,
-    tier, verdict, rationale_az, and updated state.
+    Pure decision function for 3-tier adaptive video & script evolution with
+    experiment history scoring and non-repetition memory.
     """
     utc_now = now or datetime.now(timezone.utc)
     niche = str(channel_niche or "GENERAL").upper()
     state = dict(prev_state or {})
     niche_state = dict(state.get(niche) or {})
+    history: List[Dict[str, Any]] = [
+        dict(h) for h in (niche_state.get("history") or []) if isinstance(h, dict)
+    ]
 
     last_weekly = _parse_iso(niche_state.get("last_weekly_at"))
     last_3d = _parse_iso(niche_state.get("last_3d_at"))
@@ -140,6 +163,48 @@ def compute_adaptive_selection(
         scores = [_row_score(r) for r in rows]
         return sum(scores) / len(scores)
 
+    # Score the latest open experiment in history if new publications arrived since started_at
+    if history:
+        latest_exp = history[-1]
+        exp_start = _parse_iso(latest_exp.get("started_at"))
+        if exp_start is not None:
+            after_pubs = [
+                p
+                for p in niche_pubs
+                if (_parse_iso(p.get("published_at")) or cutoff_14d) >= exp_start
+            ]
+            if after_pubs:
+                after_score = round(_avg_ner(after_pubs), 2)
+                base_score = _safe_float(latest_exp.get("baseline_score"))
+                latest_exp["after_score"] = after_score
+                latest_exp["sample_count"] = len(after_pubs)
+                if base_score > 0:
+                    delta_pct = round(((after_score - base_score) / base_score) * 100, 1)
+                    latest_exp["delta_pct"] = delta_pct
+                    latest_exp["outcome"] = (
+                        "IMPROVED" if delta_pct >= 10.0 else ("DROPPED" if delta_pct <= -10.0 else "NEUTRAL")
+                    )
+
+    # Build anti-repeat sets from recent/failed history
+    recent_window = history[-6:]
+    failed_micro = {
+        str(h.get("micro_style"))
+        for h in history
+        if h.get("outcome") == "DROPPED" and h.get("micro_style")
+    }
+    recent_micro = {str(h.get("micro_style")) for h in recent_window[-3:] if h.get("micro_style")}
+    failed_focus = {
+        str(h.get("info_focus"))
+        for h in history
+        if h.get("outcome") == "DROPPED" and h.get("info_focus")
+    }
+    recent_focus = {str(h.get("info_focus")) for h in recent_window[-2:] if h.get("info_focus")}
+    failed_formats = {
+        str(h.get("narrative_format"))
+        for h in history
+        if h.get("outcome") == "DROPPED" and h.get("narrative_format")
+    }
+
     recent_7d = [p for p in niche_pubs if (_parse_iso(p.get("published_at")) or cutoff_14d) >= cutoff_7d]
     prev_7d = [
         p
@@ -162,6 +227,7 @@ def compute_adaptive_selection(
     narrative_format = str(niche_state.get("narrative_format") or "DIRECT_TOUR")
     verdict = "MONITORING"
     rationale = "Mövcud strategiya izlənilir."
+    baseline_score = round(_avg_ner(recent_7d) or _avg_ner(niche_pubs), 2)
 
     if tier == "WEEKLY_MAJOR":
         cur_score = _avg_ner(recent_7d)
@@ -176,8 +242,12 @@ def compute_adaptive_selection(
                 )
             elif delta_ratio <= -0.10:
                 verdict = "REVERTED"
-                champion_hook = "LOCATION_FIRST" if champion_hook == "PRICE_FIRST" else "PRICE_FIRST"
-                narrative_format = _next_in_cycle(narrative_format, NARRATIVE_FORMATS)
+                champion_hook = _pick_non_repeating(champion_hook, HOOK_TYPES, set())
+                narrative_format = _pick_non_repeating(
+                    narrative_format,
+                    NARRATIVE_FORMATS,
+                    failed_formats,
+                )
                 rationale = (
                     f"Həftəlik analiz: nəticə {round(delta_ratio * 100)}% düşdü, "
                     f"format {champion_hook} + {narrative_format} olaraq yeniləndi."
@@ -188,7 +258,11 @@ def compute_adaptive_selection(
                     champion_hook = "LUXURY_LIFESTYLE"
                 else:
                     champion_dur = "LONG_40_50" if champion_dur == "SHORT_25_30" else "SHORT_25_30"
-                    narrative_format = _next_in_cycle(narrative_format, NARRATIVE_FORMATS)
+                    narrative_format = _pick_non_repeating(
+                        narrative_format,
+                        NARRATIVE_FORMATS,
+                        failed_formats,
+                    )
                 rationale = (
                     f"Həftəlik analiz: 1 əsas dəyişən ({champion_dur} / {narrative_format}) sınanır."
                 )
@@ -214,25 +288,46 @@ def compute_adaptive_selection(
             champion_hook = runner_up if (version_num % 5 == 0) else best_hook
             verdict = "OPTIMIZED_3D"
         else:
-            champion_hook = "LOCATION_FIRST" if champion_hook == "PRICE_FIRST" else "PRICE_FIRST"
+            champion_hook = _pick_non_repeating(champion_hook, HOOK_TYPES, set())
             verdict = "EXPLORED_3D"
 
-        info_focus = _next_in_cycle(info_focus, INFO_FOCUSES)
+        info_focus = _pick_non_repeating(info_focus, INFO_FOCUSES, recent_focus | failed_focus)
         rationale = f"3 günlük orta optimizasiya: {champion_hook} + {info_focus} seçildi."
         niche_state["last_3d_at"] = utc_now.isoformat()
 
     elif tier == "DAILY_MICRO":
         watches = [_safe_float(r.get("avg_watch_sec")) for r in recent_1d if _safe_float(r.get("avg_watch_sec")) > 0]
         avg_watch = (sum(watches) / len(watches)) if watches else 0.0
+        micro_style = _pick_non_repeating(micro_style, MICRO_STYLES, recent_micro | failed_micro)
         if avg_watch > 0 and avg_watch < 6.0:
-            micro_style = "STORY_HOOK" if micro_style != "STORY_HOOK" else "CURIOSITY_QUESTION"
             verdict = "MICRO_TUNED"
-            rationale = f"Gündəlik kiçik düzəliş (orta izləmə {avg_watch:.1f}s): {micro_style} tətbiq edildi."
+            rationale = f"Gündəlik kiçik düzəliş (orta izləmə {avg_watch:.1f}s): {micro_style} sınanır."
         else:
-            micro_style = _next_in_cycle(micro_style, MICRO_STYLES)
             verdict = "MICRO_STEADY"
-            rationale = f"Gündəlik kiçik test: {micro_style} aktivdir."
+            rationale = f"Gündəlik kiçik test (təkrarsız): {micro_style} aktivdir."
         niche_state["last_daily_at"] = utc_now.isoformat()
+
+    combo_key = f"{champion_hook}|{micro_style}|{info_focus}|{narrative_format}|{champion_dur}"
+    if tier in ("WEEKLY_MAJOR", "THREE_DAY_MEDIUM", "DAILY_MICRO"):
+        history.append(
+            {
+                "started_at": utc_now.isoformat(),
+                "tier": tier,
+                "hook_type": champion_hook,
+                "micro_style": micro_style,
+                "info_focus": info_focus,
+                "narrative_format": narrative_format,
+                "duration_bucket": champion_dur,
+                "combo_key": combo_key,
+                "baseline_score": baseline_score,
+                "after_score": None,
+                "delta_pct": None,
+                "outcome": "TESTING",
+                "verdict": verdict,
+                "rationale_az": rationale,
+            }
+        )
+        history = history[-30:]
 
     niche_state.update(
         {
@@ -244,6 +339,7 @@ def compute_adaptive_selection(
             "last_tier": tier,
             "last_verdict": verdict,
             "last_rationale": rationale,
+            "history": history,
             "updated_at": utc_now.isoformat(),
         }
     )
@@ -258,5 +354,6 @@ def compute_adaptive_selection(
         "evolution_tier": tier,
         "verdict": verdict,
         "rationale_az": rationale,
+        "history": history,
         "updated_state": state,
     }

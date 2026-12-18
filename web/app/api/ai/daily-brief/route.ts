@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { requireOperator } from "@/lib/auth/resolve-operator";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const MODEL = "gemini-3.8-flash";
 
@@ -231,6 +232,22 @@ export async function POST(request: Request) {
   ).padStart(2, "0")}`;
   const bakuTimeStr = body.bakuTimeStr || serverBakuTime;
 
+  let adaptiveEvolution: unknown = null;
+  if (scope === "daily" || scope === "weekly") {
+    try {
+      const supabaseAdmin = createAdminClient();
+      const { data: settingsData } = await supabaseAdmin
+        .from("agency_settings")
+        .select("niche_rules_json")
+        .eq("agency_id", auth.operator.agencyId)
+        .maybeSingle();
+      const rules = (settingsData?.niche_rules_json as Record<string, unknown> | null) ?? null;
+      adaptiveEvolution = rules?.adaptive_evolution ?? null;
+    } catch {
+      adaptiveEvolution = null;
+    }
+  }
+
   const groupedTodayVideos = (() => {
     const byAccount = new Map<
       string,
@@ -413,6 +430,7 @@ BU GÜNÜN VƏZİYYƏTİ:
           tiktokAccounts: body.telemetry?.tiktokAccounts,
         })}
 - Sosial sinxronizasiya sağlamlığı (socialSyncHealth): ${JSON.stringify(body.telemetry?.socialSyncHealth ?? null)}
+- Ssenari / video təcrübə tarixçəsi (adaptive_evolution): ${JSON.stringify(adaptiveEvolution)}
 
 3 AYRI BUGÜNKÜ KART ÜÇÜN CAVAB FORMATI (yalnız JSON):
 {

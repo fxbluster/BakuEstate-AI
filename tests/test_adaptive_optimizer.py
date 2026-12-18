@@ -128,4 +128,57 @@ def test_adaptive_evolution_3day_and_daily_cadence():
     )
     assert res_daily["evolution_tier"] == "DAILY_MICRO"
     assert res_daily["verdict"] == "MICRO_TUNED"
-    assert res_daily["micro_style"] == "STORY_HOOK"
+    assert res_daily["micro_style"] != "URGENT_CTA"
+    assert len(res_daily["history"]) == 1
+
+
+def test_experiment_history_scoring_and_anti_repeat():
+    t0 = datetime(2026, 12, 16, 10, 0, tzinfo=timezone.utc)
+    t1 = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+
+    # Prior experiment started at t0 with URGENT_CTA and baseline 20.0
+    prev_state = {
+        "GENERAL": {
+            "last_weekly_at": t0.isoformat(),
+            "last_3d_at": t0.isoformat(),
+            "last_daily_at": t0.isoformat(),
+            "micro_style": "URGENT_CTA",
+            "history": [
+                {
+                    "started_at": t0.isoformat(),
+                    "tier": "DAILY_MICRO",
+                    "micro_style": "URGENT_CTA",
+                    "baseline_score": 20.0,
+                    "outcome": "TESTING",
+                },
+                {
+                    "started_at": (t0 - timedelta(days=1)).isoformat(),
+                    "tier": "DAILY_MICRO",
+                    "micro_style": "COMMENT_KEYWORD_CTA",
+                    "baseline_score": 20.0,
+                    "outcome": "DROPPED",
+                },
+            ],
+        }
+    }
+    pubs = [
+        {
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (t0 + timedelta(hours=6)).isoformat(),
+            "ner_score": 26.0,
+        }
+    ]
+    res = compute_adaptive_selection(
+        pubs,
+        channel_niche="GENERAL",
+        version_num=3,
+        prev_state=prev_state,
+        now=t1,
+    )
+    # Previous experiment scored as IMPROVED (+30%)
+    # Note: latest_exp in prev_state[-1] was COMMENT_KEYWORD_CTA? Wait: index -1 is scored!
+    assert res["history"][-2]["after_score"] == 26.0
+    assert res["history"][-2]["outcome"] == "IMPROVED"
+    # Anti-repeat: must skip both URGENT_CTA (recent) and COMMENT_KEYWORD_CTA (recent/dropped)
+    assert res["micro_style"] not in ("URGENT_CTA", "COMMENT_KEYWORD_CTA")

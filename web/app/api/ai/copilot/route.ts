@@ -1220,6 +1220,7 @@ Hər kart üçün:
                 `SON İŞ NÖVBƏSİ (pipeline_jobs): ${JSON.stringify(jobsRes.data ?? [])}`,
                 `AÇIQ TAPŞIRIQLAR (follow_up_tasks): ${JSON.stringify(tasksRes.data ?? [])}`,
                 `SON MÜŞTƏRİLƏR (buyer_leads): ${JSON.stringify(leadsRes.data ?? [])}`,
+                `VİDEO SƏNƏT / SSENARİ TƏCRÜBƏ TARİXÇƏSİ (adaptive_evolution): ${JSON.stringify(rulesObj.adaptive_evolution ?? null)}`,
               ].join("\n");
               growthRoadmapContext = `${formatGrowthContextForAdvisor(roadmapPayload, {
                 autoRenderEnabled: Boolean(settingsRow.data?.auto_render_enabled),
