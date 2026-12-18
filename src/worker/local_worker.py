@@ -601,9 +601,7 @@ class BakuLocalWorker:
     # ------------------------------------------------------------------
 
     def _maybe_sync_social_accounts(self) -> None:
-        """Triggers IG/TikTok account & metrics sync every 30 minutes from the cloud worker."""
-        if str(self.worker_id or "").startswith("res-"):
-            return
+        """Triggers IG/TikTok account & metrics sync every 30 minutes."""
         cron_secret = os.getenv("CRON_SECRET", "").strip()
         if not cron_secret:
             return
