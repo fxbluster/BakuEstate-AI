@@ -976,6 +976,13 @@ class BakuLocalWorker:
                         scraper.min_price = orig_min
                         scraper.max_price = orig_max
 
+                niche_priority = {"AFFORDABLE": 0, "GENERAL": 1, "LUXURY": 2}
+                picked.sort(
+                    key=lambda r: niche_priority.get(
+                        str((r or {}).get("canonical_niche") or "GENERAL").upper(), 99
+                    )
+                )
+
                 utc_now = datetime.now(timezone.utc)
                 expires_at = (utc_now + timedelta(hours=max(1, int(AUTO_JOB_TTL_HOURS)))).isoformat()
                 queued_listing_ids = set()

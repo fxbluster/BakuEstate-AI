@@ -150,10 +150,12 @@ export async function GET(request: Request) {
         (workersRes.data ?? []).find((w) => w.is_online)?.metadata_json?.current_phase || ""
       ).toLowerCase();
       let stage: LiveFlowStage = runningRender.status === "RUNNING" ? "RENDERING" : "FOUND";
-      if (activeWorkerPhase.includes("ssenari") || activeWorkerPhase.includes("tts")) {
-        stage = "SCRIPT_TTS";
+      if (activeWorkerPhase.includes("yüklən") || activeWorkerPhase.includes("upload")) {
+        stage = "UPLOADING";
       } else if (activeWorkerPhase.includes("montaj") || activeWorkerPhase.includes("render")) {
         stage = "RENDERING";
+      } else if (activeWorkerPhase.includes("ssenari") || activeWorkerPhase.includes("tts")) {
+        stage = "SCRIPT_TTS";
       }
       flow = {
         stage,
