@@ -73,6 +73,7 @@ export default async function DashboardPage() {
     activeListingsCount,
     queuedJobsCount,
     openLeadsCount,
+    openLeadsListRes,
     initialRoadmap,
     lastLivenessRes,
   ] = await Promise.all([
@@ -128,6 +129,12 @@ export default async function DashboardPage() {
       .from("buyer_leads")
       .select("id", { count: "exact", head: true })
       .not("stage", "in", "(WON_CLOSED,LOST,COLD)"),
+    supabase
+      .from("buyer_leads")
+      .select("id, client_name, phone_normalized, budget_max_azn, preferred_districts, stage")
+      .not("stage", "in", "(WON_CLOSED,LOST,COLD)")
+      .order("created_at", { ascending: false })
+      .limit(40),
     member?.agency_id
       ? loadAgencyGrowthRoadmap(supabase, member.agency_id).catch(() => null)
       : Promise.resolve(null as GrowthRoadmapPayload | null),
@@ -220,6 +227,16 @@ export default async function DashboardPage() {
       }
       initialDuplicates={duplicates}
       initialWorkers={(workerRes.data as WorkerStatusRow[] | null) ?? []}
+      initialOpenLeads={
+        (openLeadsListRes.data as Array<{
+          id: string;
+          client_name: string | null;
+          phone_normalized: string | null;
+          budget_max_azn: number | null;
+          preferred_districts: string[] | null;
+          stage: string;
+        }> | null) ?? []
+      }
       kpi={{
         activeListings: activeListingsCount.count ?? 0,
         queuedJobs: queuedJobsCount.count ?? 0,

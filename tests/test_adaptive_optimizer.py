@@ -1,0 +1,131 @@
+from datetime import datetime, timedelta, timezone
+
+from src.worker.adaptive_optimizer import (
+    compute_adaptive_selection,
+    sort_candidates_commission_first,
+)
+
+
+def test_sort_candidates_commission_first():
+    rows = [
+        {"bina_id": "1", "owner_outreach_status": "NOT_CONTACTED"},
+        {"bina_id": "2", "owner_outreach_status": "COMMISSION_AGREED"},
+        {"bina_id": "3", "owner_outreach_status": "AVAILABILITY_CONFIRMED"},
+    ]
+    sorted_rows = sort_candidates_commission_first(rows)
+    assert [r["bina_id"] for r in sorted_rows] == ["2", "3", "1"]
+
+
+def test_adaptive_evolution_weekly_keep_and_revert():
+    now = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
+    # 1. Weekly keeps winner when recent 7d improved >= 10%
+    pubs_win = [
+        {
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (now - timedelta(days=2)).isoformat(),
+            "ner_score": 15.0,
+        },
+        {
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (now - timedelta(days=10)).isoformat(),
+            "ner_score": 10.0,
+        },
+    ]
+    res_keep = compute_adaptive_selection(
+        pubs_win,
+        channel_niche="GENERAL",
+        version_num=1,
+        prev_state={"GENERAL": {"hook_type": "PRICE_FIRST"}},
+        now=now,
+    )
+    assert res_keep["evolution_tier"] == "WEEKLY_MAJOR"
+    assert res_keep["verdict"] == "KEPT"
+    assert res_keep["hook_type"] == "PRICE_FIRST"
+
+    # 2. Weekly reverts when recent 7d dropped >= 10%
+    pubs_loss = [
+        {
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (now - timedelta(days=2)).isoformat(),
+            "ner_score": 6.0,
+        },
+        {
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (now - timedelta(days=10)).isoformat(),
+            "ner_score": 10.0,
+        },
+    ]
+    res_revert = compute_adaptive_selection(
+        pubs_loss,
+        channel_niche="GENERAL",
+        version_num=1,
+        prev_state={"GENERAL": {"hook_type": "PRICE_FIRST"}},
+        now=now,
+    )
+    assert res_revert["evolution_tier"] == "WEEKLY_MAJOR"
+    assert res_revert["verdict"] == "REVERTED"
+    assert res_revert["hook_type"] == "LOCATION_FIRST"
+
+
+def test_adaptive_evolution_3day_and_daily_cadence():
+    now = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
+    # Within 7d of last_weekly_at, >= 3d since last_3d_at -> THREE_DAY_MEDIUM
+    res_3d = compute_adaptive_selection(
+        [
+            {
+                "channel_niche": "AFFORDABLE",
+                "status": "PUBLISHED",
+                "published_at": (now - timedelta(days=1)).isoformat(),
+                "ner_score": 12.0,
+                "render_versions": {"hook_type": "LOCATION_FIRST"},
+            },
+            {
+                "channel_niche": "AFFORDABLE",
+                "status": "PUBLISHED",
+                "published_at": (now - timedelta(days=2)).isoformat(),
+                "ner_score": 7.0,
+                "render_versions": {"hook_type": "PRICE_FIRST"},
+            },
+        ],
+        channel_niche="AFFORDABLE",
+        version_num=2,
+        prev_state={
+            "AFFORDABLE": {
+                "last_weekly_at": (now - timedelta(days=4)).isoformat(),
+                "last_3d_at": (now - timedelta(days=4)).isoformat(),
+            }
+        },
+        now=now,
+    )
+    assert res_3d["evolution_tier"] == "THREE_DAY_MEDIUM"
+    assert res_3d["hook_type"] == "LOCATION_FIRST"
+
+    # Within 3d of last_3d_at, >= 1d since last_daily_at -> DAILY_MICRO
+    res_daily = compute_adaptive_selection(
+        [
+            {
+                "channel_niche": "AFFORDABLE",
+                "status": "PUBLISHED",
+                "published_at": (now - timedelta(hours=10)).isoformat(),
+                "avg_watch_sec": 4.2,
+            }
+        ],
+        channel_niche="AFFORDABLE",
+        version_num=2,
+        prev_state={
+            "AFFORDABLE": {
+                "last_weekly_at": (now - timedelta(days=2)).isoformat(),
+                "last_3d_at": (now - timedelta(days=1)).isoformat(),
+                "last_daily_at": (now - timedelta(days=2)).isoformat(),
+                "micro_style": "URGENT_CTA",
+            }
+        },
+        now=now,
+    )
+    assert res_daily["evolution_tier"] == "DAILY_MICRO"
+    assert res_daily["verdict"] == "MICRO_TUNED"
+    assert res_daily["micro_style"] == "STORY_HOOK"

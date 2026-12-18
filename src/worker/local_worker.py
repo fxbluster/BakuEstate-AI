@@ -915,6 +915,9 @@ class BakuLocalWorker:
                 candidates = list(backlog_rows or [])
                 if isinstance(ingested, list):
                     candidates.extend(ingested)
+                from src.worker.adaptive_optimizer import sort_candidates_commission_first
+
+                candidates = sort_candidates_commission_first(candidates)
 
                 picked: List[Dict[str, Any]] = []
                 used_niches = set()
@@ -1227,6 +1230,59 @@ class BakuLocalWorker:
         target_handle = route_info.get("target_account_handle") or "@bakuestate.official"
         channel_niche = route_info.get("channel_niche") or "GENERAL"
 
+        adaptive_meta: Dict[str, Any] = {}
+        try:
+            from src.worker.adaptive_optimizer import compute_adaptive_selection
+
+            agency_id = str(listing.get("agency_id") or "").strip() or None
+            settings_row = (
+                self.repo.get_agency_settings(agency_id)
+                if (self.repo.is_configured() and hasattr(self.repo, "get_agency_settings"))
+                else None
+            )
+            niche_rules = dict((settings_row or {}).get("niche_rules_json") or {})
+            prev_evo = niche_rules.get("adaptive_evolution") if isinstance(niche_rules.get("adaptive_evolution"), dict) else {}
+            recent_pubs: List[Dict[str, Any]] = []
+            if self.repo.is_configured():
+                try:
+                    p_resp = self.repo.session.get(
+                        self.repo._rest_url("publications"),
+                        headers=self.repo._headers(),
+                        params={
+                            "select": "channel_niche,status,published_at,views_count,avg_watch_sec,ner_score,render_versions(hook_type,duration_bucket)",
+                            "status": "eq.PUBLISHED",
+                            "order": "published_at.desc",
+                            "limit": "40",
+                        },
+                        timeout=self.repo.timeout,
+                    )
+                    if p_resp.status_code == 200:
+                        recent_pubs = p_resp.json() or []
+                except Exception:
+                    recent_pubs = []
+
+            adaptive_sel = compute_adaptive_selection(
+                recent_pubs,
+                channel_niche=str(channel_niche),
+                version_num=version_num,
+                prev_state=prev_evo,
+            )
+            if not params.get("hook_type"):
+                hook_type = adaptive_sel["hook_type"]
+            if not params.get("duration_bucket") and not (duration and isinstance(duration, (int, float))):
+                duration_bucket = adaptive_sel["duration_bucket"]
+            adaptive_meta = {
+                "evolution_tier": adaptive_sel["evolution_tier"],
+                "micro_style": adaptive_sel["micro_style"],
+                "evolution_verdict": adaptive_sel["verdict"],
+                "evolution_rationale": adaptive_sel["rationale_az"],
+            }
+            if self.repo.is_configured() and agency_id and hasattr(self.repo, "upsert_agency_settings"):
+                niche_rules["adaptive_evolution"] = adaptive_sel["updated_state"]
+                self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": niche_rules})
+        except Exception as exc:
+            logger.debug("Adaptive optimizer fallback to default A/B: %s", exc)
+
         res = render_result or {}
         tts_engine_used = res.get("tts_engine_used") or route_info.get("voice_engine")
         tts_fallback = bool(res.get("tts_fallback", False))
@@ -1243,6 +1299,7 @@ class BakuLocalWorker:
             "music_track": route_info.get("music_track"),
             "tts_engine_used": tts_engine_used,
             "tts_fallback": tts_fallback,
+            **adaptive_meta,
         }
         if route_info.get("routing_rule"):
             ab_metadata["routing_rule"] = route_info.get("routing_rule")

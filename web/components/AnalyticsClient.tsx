@@ -6,10 +6,12 @@ import { AiBriefCards } from "@/components/AiBriefCards";
 import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   DollarSign,
   ExternalLink,
   Eye,
@@ -17,6 +19,7 @@ import {
   HelpCircle,
   Info,
   Layers,
+  Loader2,
   MessageCircle,
   MessageSquare,
   Pencil,
@@ -27,10 +30,12 @@ import {
   TrendingUp,
   Trophy,
   Upload,
+  UserPlus,
   Users,
   Video,
   X,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 import { GrowthRoadmapPanel } from "./GrowthRoadmapPanel";
 import {
   DURATION_BUCKET_LABELS,
@@ -258,6 +263,72 @@ export function AnalyticsClient({
   const [syncIgMsg, setSyncIgMsg] = useState<string | null>(null);
   const [syncingTt, setSyncingTt] = useState(false);
   const [syncTtMsg, setSyncTtMsg] = useState<string | null>(null);
+  const [commentLeadOverrides, setCommentLeadOverrides] = useState<Record<string, string>>({});
+  const [creatingCommentId, setCreatingCommentId] = useState<string | null>(null);
+  const [copiedCommentId, setCopiedCommentId] = useState<string | null>(null);
+
+  async function handleCopyCommentReply(comment: EnrichedComment) {
+    const binaId = comment.listing?.bina_id;
+    const baseReply =
+      comment.suggested_reply?.trim() ||
+      (binaId
+        ? `Salam! #${binaId} elanı haqqında ətraflı məlumat üçün WhatsApp-a yazın: https://wa.me/994991014159?text=${encodeURIComponent(`Salam, #${binaId} elanı haqqında yazırdım`)}`
+        : "Salam! Ətraflı məlumat üçün WhatsApp-a yazın: https://wa.me/994991014159");
+    const textToCopy =
+      binaId && !baseReply.includes(binaId)
+        ? `${baseReply} (Kod: #${binaId})`
+        : baseReply;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setCopiedCommentId(comment.id);
+      setTimeout(() => setCopiedCommentId((prev) => (prev === comment.id ? null : prev)), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  async function handleCreateLeadFromComment(comment: EnrichedComment) {
+    if (creatingCommentId) return;
+    setCreatingCommentId(comment.id);
+    try {
+      const supabase = createClient();
+      const cleanHandle = comment.author_handle.replace(/^@/, "");
+      const isTikTok = String(comment.publication?.channel || "").toUpperCase() === "TIKTOK";
+      const { data: leadRow, error: leadErr } = await supabase
+        .from("buyer_leads")
+        .insert({
+          client_name: `@${cleanHandle}`,
+          social_handle: `@${cleanHandle}`,
+          source_channel: isTikTok ? "TIKTOK_COMMENT" : "IG_COMMENT",
+          stage: "NEW_INQUIRY",
+          notes: `Şərhdən avtomatik əlavə edildi: "${comment.comment_text}"`,
+          attributed_publication_id: comment.publication_id ?? null,
+        })
+        .select("id")
+        .single();
+      if (leadErr || !leadRow?.id) throw leadErr || new Error("Lead yaradıla bilmədi");
+
+      if (comment.listing?.id) {
+        await supabase.from("lead_listings").upsert({
+          lead_id: leadRow.id,
+          listing_id: comment.listing.id,
+          relation: "INQUIRED",
+        });
+      }
+
+      await supabase
+        .from("social_comments")
+        .update({ buyer_lead_id: leadRow.id, is_intent_lead: true })
+        .eq("id", comment.id);
+
+      setCommentLeadOverrides((prev) => ({ ...prev, [comment.id]: leadRow.id }));
+      router.refresh();
+    } catch {
+      // ignore transient error
+    } finally {
+      setCreatingCommentId(null);
+    }
+  }
   const [importingSs, setImportingSs] = useState(false);
   const [ssMsg, setSsMsg] = useState<string | null>(null);
   const [expandedVideoKey, setExpandedVideoKey] = useState<string | null>(null);
@@ -2342,7 +2413,11 @@ export function AnalyticsClient({
           <div className="space-y-3">
             {filteredComments.map((comment) => {
               const cleanHandle = comment.author_handle.replace(/^@/, "");
-              const dmUrl = `https://ig.me/m/${cleanHandle}`;
+              const isTikTokComment = String(comment.publication?.channel || "").toUpperCase() === "TIKTOK";
+              const dmUrl = isTikTokComment
+                ? `https://www.tiktok.com/@${cleanHandle}`
+                : `https://ig.me/m/${cleanHandle}`;
+              const effectiveLeadId = commentLeadOverrides[comment.id] ?? comment.buyer_lead_id;
               const categoryMeta =
                 comment.intent_category &&
                 INTENT_CATEGORY_META[comment.intent_category]
@@ -2369,7 +2444,7 @@ export function AnalyticsClient({
                         label={categoryMeta.label}
                         tone={categoryMeta.tone}
                       />
-                      {(comment.is_intent_lead || comment.buyer_lead_id) && (
+                      {(comment.is_intent_lead || effectiveLeadId) && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-950/80 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                           <Sparkles className="h-3 w-3" />
                           <span>CRM Alıcı</span>
@@ -2395,7 +2470,7 @@ export function AnalyticsClient({
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
                     {comment.suggested_reply ? (
-                      <p className="text-[11px] text-slate-400 line-clamp-1 italic">
+                      <p className="text-[11px] text-slate-400 line-clamp-2 italic">
                         <span className="text-gold-400 font-medium">
                           Təklif olunan cavab:
                         </span>{" "}
@@ -2403,12 +2478,32 @@ export function AnalyticsClient({
                       </p>
                     ) : (
                       <span className="text-[11px] text-slate-500">
-                        Cavab göndərilməyib
+                        {comment.listing?.bina_id
+                          ? `Hazır WhatsApp cavabı (Kod: #${comment.listing.bina_id})`
+                          : "Cavab göndərilməyib"}
                       </span>
                     )}
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {comment.buyer_lead_id && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCommentReply(comment)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+                      >
+                        {copiedCommentId === comment.id ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-300" />
+                            <span>Kopyalandı</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Cavabı Kopyala</span>
+                          </>
+                        )}
+                      </button>
+
+                      {effectiveLeadId ? (
                         <Link
                           href="/leads"
                           className="exec-btn-secondary text-[11px] py-1 px-2.5"
@@ -2416,6 +2511,20 @@ export function AnalyticsClient({
                           <Users className="h-3 w-3 text-gold-400" />
                           <span>Müştəri Kartı</span>
                         </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={creatingCommentId === comment.id}
+                          onClick={() => handleCreateLeadFromComment(comment)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-gold-500/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition disabled:opacity-60"
+                        >
+                          {creatingCommentId === comment.id ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <UserPlus className="h-3 w-3" />
+                          )}
+                          <span>CRM-ə Əlavə Et</span>
+                        </button>
                       )}
 
                       <a
@@ -2425,7 +2534,7 @@ export function AnalyticsClient({
                         className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition"
                       >
                         <Send className="h-3 w-3" />
-                        <span>DM-də Cavab Ver</span>
+                        <span>{isTikTokComment ? "TikTok Profili" : "DM-də Cavab Ver"}</span>
                         <ExternalLink className="h-2.5 w-2.5" />
                       </a>
                     </div>

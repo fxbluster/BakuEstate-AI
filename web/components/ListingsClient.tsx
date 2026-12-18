@@ -36,6 +36,7 @@ import {
   formatBakuDate,
   formatCompactNumber,
   formatPrice,
+  OWNER_OUTREACH_META,
   SOURCE_AVAILABILITY_META,
 } from "@/lib/format";
 import type {
@@ -44,6 +45,7 @@ import type {
   ChannelNiche,
   EditorialStatus,
   Listing,
+  OwnerOutreachStatus,
   PaginatedResult,
   Publication,
   PublicationChannel,
@@ -81,6 +83,7 @@ export interface ListingsFilterState {
   archetype?: string;
   kupca?: string;
   duplicate?: string;
+  outreach?: string;
   tab?: string;
   sort?: string;
 }
@@ -247,6 +250,9 @@ export function ListingsClient({
   );
   const [nicheFilter, setNicheFilter] = useState<ChannelNiche | "ALL">(
     (initialFilters?.niche as ChannelNiche | "ALL") || "ALL"
+  );
+  const [outreachFilter, setOutreachFilter] = useState<OwnerOutreachStatus | "ALL">(
+    (initialFilters?.outreach as OwnerOutreachStatus | "ALL") || "ALL"
   );
   const [sortMode, setSortMode] = useState<SortMode>(
     (initialFilters?.sort as SortMode) || "DEFAULT"
@@ -460,6 +466,12 @@ export function ListingsClient({
       )
         return false;
 
+      if (
+        outreachFilter !== "ALL" &&
+        (item.owner_outreach_status || "NOT_CONTACTED") !== outreachFilter
+      )
+        return false;
+
       if (q) {
         const haystack = [
           item.bina_id,
@@ -503,6 +515,7 @@ export function ListingsClient({
     setArchetypeFilter("ALL");
     setKupcaFilter("ALL");
     setDuplicateFilter("ALL");
+    setOutreachFilter("ALL");
     setActiveTab("ALL");
     if (isServerPaginated) {
       router.push(`${pathname}?page=1`);
@@ -806,6 +819,7 @@ export function ListingsClient({
     kupcaFilter,
     duplicateFilter,
     nicheFilter,
+    outreachFilter,
   ].filter((v) => v !== "ALL").length;
 
   return (
@@ -1158,6 +1172,26 @@ export function ListingsClient({
                 <option value="CONFIRMED_DUPLICATE">Təsdiqlənmiş Təkrar</option>
                 <option value="CLEAN">Yalnız Təkrarsız</option>
               </select>
+
+              <select
+                aria-label="Mülkiyyətçi razılaşma filtri"
+                value={outreachFilter}
+                onChange={(e) => {
+                  const val = e.target.value as OwnerOutreachStatus | "ALL";
+                  setOutreachFilter(val);
+                  if (isServerPaginated) {
+                    navigateWithParams({ outreach: val }, true);
+                  }
+                }}
+                className="exec-select text-xs"
+              >
+                <option value="ALL">Mülkiyyətçi: Hamısı</option>
+                {Object.entries(OWNER_OUTREACH_META).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {activeFilterCount > 0 && (
@@ -1318,6 +1352,14 @@ export function ListingsClient({
                         ? ` • ${item.floor}/${item.floors} mərt.`
                         : ""}
                     </p>
+                    {item.owner_outreach_status && item.owner_outreach_status !== "NOT_CONTACTED" && (
+                      <div className="pt-0.5">
+                        <StatusBadge
+                          label={OWNER_OUTREACH_META[item.owner_outreach_status]?.label || item.owner_outreach_status}
+                          tone={OWNER_OUTREACH_META[item.owner_outreach_status]?.tone || "neutral"}
+                        />
+                      </div>
+                    )}
                   </Link>
 
                   <div className="space-y-2 border-t border-slate-800/80 pt-3">

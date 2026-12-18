@@ -27,6 +27,7 @@ import { useOptionalCopilot } from "@/lib/copilot-context";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import {
+  buildWhatsAppUrl,
   formatAzn,
   formatBakuDateTime,
   formatRelativeAz,
@@ -78,6 +79,14 @@ interface DashboardClientProps {
   initialLastLivenessAt?: string | null;
   initialDuplicates: DuplicatePair[];
   initialWorkers: WorkerStatusRow[];
+  initialOpenLeads?: Array<{
+    id: string;
+    client_name: string | null;
+    phone_normalized: string | null;
+    budget_max_azn: number | null;
+    preferred_districts: string[] | null;
+    stage: string;
+  }>;
   kpi: {
     activeListings: number;
     queuedJobs: number;
@@ -104,6 +113,7 @@ export function DashboardClient({
   initialLastLivenessAt = null,
   initialDuplicates,
   initialWorkers,
+  initialOpenLeads = [],
   kpi,
 }: DashboardClientProps) {
   const router = useRouter();
@@ -2270,6 +2280,45 @@ export function DashboardClient({
                         </button>
                       )}
                     </div>
+
+                    {isDrop && newP > 0 && (() => {
+                      const matchingLeads = initialOpenLeads
+                        .filter((l) => {
+                          if (!l.phone_normalized) return false;
+                          if (l.budget_max_azn != null && l.budget_max_azn > 0 && newP > l.budget_max_azn * 1.1) {
+                            return false;
+                          }
+                          return true;
+                        })
+                        .slice(0, 3);
+                      if (matchingLeads.length === 0) return null;
+                      return (
+                        <div className="border-t border-slate-800/70 pt-2 space-y-1.5">
+                          <p className="text-[11px] font-semibold text-sky-300">
+                            {matchingLeads.length} uyğun müştəri var — 1 kliklə WhatsApp at:
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {matchingLeads.map((lead) => {
+                              const msg = `Salam ${lead.client_name || ""}! #${ev.listings?.bina_id ?? ""} mənzilinin qiyməti ${oldP > 0 ? `${formatAzn(oldP)}-dən ` : ""}${formatAzn(newP)}-ə endirildi. Baxış üçün uyğundursa xəbər edin.`;
+                              const waHref = buildWhatsAppUrl(lead.phone_normalized, msg);
+                              if (!waHref) return null;
+                              return (
+                                <a
+                                  key={lead.id}
+                                  href={waHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-md border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/20"
+                                >
+                                  <span>{lead.client_name || lead.phone_normalized}</span>
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}

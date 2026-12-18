@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -8,16 +8,20 @@ import {
   Bot,
   Building2,
   Calendar,
+  Check,
   ChevronLeft,
   ChevronRight,
   DollarSign,
   Download,
   Link2,
+  Loader2,
   MessageCircle,
+  Mic,
   Plus,
   Save,
   Search,
   Sparkles,
+  Square,
   UserCheck,
   UserPlus,
   Users,
@@ -25,6 +29,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useCopilot } from "@/lib/copilot-context";
+import { invokeCopilot, type VoiceDebriefResult } from "@/lib/ai-client";
 import {
   buildWhatsAppUrl,
   formatAzn,
@@ -284,6 +289,115 @@ export function LeadsClient({
     type: "ok" | "err";
     text: string;
   } | null>(null);
+  const [recordingLeadId, setRecordingLeadId] = useState<string | null>(null);
+  const [debriefBusyId, setDebriefBusyId] = useState<string | null>(null);
+  const [debriefResultByLead, setDebriefResultByLead] = useState<
+    Record<string, VoiceDebriefResult>
+  >({});
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+
+  async function startVoiceDebrief(leadId: string) {
+    if (recordingLeadId || debriefBusyId) return;
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setFeedback({ type: "err", text: "Bu brauzerdə mikrofon dəstəklənmir." });
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        setRecordingLeadId(null);
+        setDebriefBusyId(leadId);
+        try {
+          const buf = await blob.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let binary = "";
+          for (let i = 0; i < bytes.byteLength; i++) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          const audioBase64 = btoa(binary);
+          const rawMime = (blob.type || "").toLowerCase();
+          const normalizedMime: "audio/webm" | "audio/ogg" | "audio/mp4" | "audio/aac" =
+            rawMime.includes("ogg")
+              ? "audio/ogg"
+              : rawMime.includes("mp4")
+                ? "audio/mp4"
+                : rawMime.includes("aac")
+                  ? "audio/aac"
+                  : "audio/webm";
+          const res = await invokeCopilot<VoiceDebriefResult>({
+            action: "voice_debrief",
+            lead_id: leadId,
+            audio_base64: audioBase64,
+            mime_type: normalizedMime,
+          });
+          if (!res.ok) {
+            throw new Error(res.error || "Səs analizi uğursuz oldu.");
+          }
+          setDebriefResultByLead((prev) => ({ ...prev, [leadId]: res.data }));
+        } catch (err) {
+          setFeedback({
+            type: "err",
+            text: err instanceof Error ? err.message : "Səs analizi xətası.",
+          });
+        } finally {
+          setDebriefBusyId(null);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setRecordingLeadId(leadId);
+      setTimeout(() => {
+        if (mediaRecorderRef.current?.state === "recording") {
+          mediaRecorderRef.current.stop();
+        }
+      }, 15_000);
+    } catch {
+      setFeedback({ type: "err", text: "Mikrofona icazə verilmədi." });
+    }
+  }
+
+  function stopVoiceDebrief() {
+    if (mediaRecorderRef.current?.state === "recording") {
+      mediaRecorderRef.current.stop();
+    }
+  }
+
+  async function applyVoiceDebrief(lead: BuyerLeadWithListings) {
+    const res = debriefResultByLead[lead.id];
+    if (!res) return;
+    const supabase = createClient();
+    const nextNotes = [
+      lead.notes,
+      `🎙️ ${res.transcript_az}${res.next_action ? ` | Növbəti: ${res.next_action}` : ""}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const { error } = await supabase
+      .from("buyer_leads")
+      .update({ notes: nextNotes })
+      .eq("id", lead.id);
+    if (error) {
+      setFeedback({ type: "err", text: error.message });
+      return;
+    }
+    setLeads((prev) =>
+      prev.map((l) => (l.id === lead.id ? { ...l, notes: nextNotes } : l))
+    );
+    setDebriefResultByLead((prev) => {
+      const next = { ...prev };
+      delete next[lead.id];
+      return next;
+    });
+    setFeedback({ type: "ok", text: "Səsli qeyd müştəri kartına əlavə olundu." });
+  }
 
   // Quick-Add Modal State
   const [addOpen, setAddOpen] = useState(Boolean(initialOpenNewModal));
@@ -1292,26 +1406,83 @@ export function LeadsClient({
                   </div>
                 </div>
 
-                {/* Commission & Notes Summary */}
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs border-t border-slate-800/70 pt-3">
-                  <span className="text-slate-400">
-                    Gözlənilən komissiya:{" "}
-                    <strong className="text-gold-300">
-                      {formatAzn(lead.expected_commission_azn)}
-                    </strong>
-                  </span>
-                  <span className="text-slate-400">
-                    Faktiki komissiya:{" "}
-                    <strong className="text-emerald-300">
-                      {formatAzn(lead.actual_commission_azn)}
-                    </strong>
-                  </span>
-                  {lead.lost_reason && (
-                    <span className="text-rose-300">
-                      İtirilmə səbəbi: {lead.lost_reason}
+                {/* Commission & Notes Summary + Voice Debrief */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-slate-800/70 pt-3">
+                  <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                    <span className="text-slate-400">
+                      Gözlənilən komissiya:{" "}
+                      <strong className="text-gold-300">
+                        {formatAzn(lead.expected_commission_azn)}
+                      </strong>
                     </span>
-                  )}
+                    <span className="text-slate-400">
+                      Faktiki komissiya:{" "}
+                      <strong className="text-emerald-300">
+                        {formatAzn(lead.actual_commission_azn)}
+                      </strong>
+                    </span>
+                    {lead.lost_reason && (
+                      <span className="text-rose-300">
+                        İtirilmə səbəbi: {lead.lost_reason}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={debriefBusyId === lead.id}
+                    onClick={() =>
+                      recordingLeadId === lead.id
+                        ? stopVoiceDebrief()
+                        : startVoiceDebrief(lead.id)
+                    }
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      recordingLeadId === lead.id
+                        ? "border-rose-500/60 bg-rose-500/20 text-rose-200 animate-pulse"
+                        : "border-gold-500/35 bg-gold-500/10 text-gold-200 hover:bg-gold-500/20"
+                    }`}
+                  >
+                    {debriefBusyId === lead.id ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <span>Analiz edilir...</span>
+                      </>
+                    ) : recordingLeadId === lead.id ? (
+                      <>
+                        <Square className="h-3 w-3" />
+                        <span>Dayandır (15s)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="h-3 w-3" />
+                        <span>Səsli Qeyd</span>
+                      </>
+                    )}
+                  </button>
                 </div>
+
+                {debriefResultByLead[lead.id] && (
+                  <div className="rounded-xl border border-gold-500/40 bg-gold-500/10 p-3 text-xs space-y-2">
+                    <p className="text-slate-100">
+                      &ldquo;{debriefResultByLead[lead.id].transcript_az}&rdquo;
+                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+                      <span>
+                        Növbəti addım: {debriefResultByLead[lead.id].next_action}
+                        {debriefResultByLead[lead.id].extracted_offer_azn
+                          ? ` • Təklif: ${formatAzn(debriefResultByLead[lead.id].extracted_offer_azn)}`
+                          : ""}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => applyVoiceDebrief(lead)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-obsidian-950 hover:bg-emerald-400"
+                      >
+                        <Check className="h-3 w-3" />
+                        <span>Qeydə Yaz</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {lead.notes && (
                   <p className="text-xs text-slate-300 bg-obsidian-950/70 rounded-xl border border-slate-800/80 px-3.5 py-2.5">
@@ -1437,6 +1608,27 @@ export function LeadsClient({
                               )}
                             </div>
                             <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-800/60">
+                              {lead.phone_normalized && ml && (() => {
+                                const msg = `Salam ${lead.client_name || ""}! Sizin tələbinizə uyğun ${ml.bina_id ? `#${ml.bina_id} ` : ""}mənzil var: ${ml.title || ml.location || ""} (${ml.rooms ?? "?"} otaq, ${ml.area ?? "?"} m², ${formatAzn(ml.price_azn_normalized)}). Baxış təşkil edək?`;
+                                const waHref = buildWhatsAppUrl(lead.phone_normalized, msg);
+                                if (!waHref) return null;
+                                return (
+                                  <a
+                                    href={waHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => {
+                                      if (!alreadyLinked) {
+                                        void handlePitchMatch(lead.id, match);
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                                  >
+                                    <MessageCircle className="h-3 w-3" />
+                                    <span>WA Təklif At</span>
+                                  </a>
+                                );
+                              })()}
                               {!alreadyLinked && (
                                 <button
                                   type="button"
