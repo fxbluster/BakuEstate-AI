@@ -1218,7 +1218,7 @@ class BakuLocalWorker:
                         self.repo._rest_url("publications"),
                         headers=self.repo._headers(),
                         params={
-                            "select": "channel_niche,status,published_at,views_count,avg_watch_sec,ner_score,render_versions(hook_type,duration_bucket)",
+                            "select": "channel_niche,status,published_at,views_count,likes_count,saves_count,avg_watch_sec,render_versions(hook_type,duration_bucket)",
                             "status": "eq.PUBLISHED",
                             "order": "published_at.desc",
                             "limit": "40",

@@ -96,13 +96,20 @@ def compute_adaptive_selection(
     cutoff_3d = utc_now - timedelta(days=3)
     cutoff_1d = utc_now - timedelta(days=2)
 
+    def _row_score(r: Dict[str, Any]) -> float:
+        if r.get("ner_score") is not None:
+            return _safe_float(r.get("ner_score"))
+        return (
+            _safe_float(r.get("views_count")) * 0.05
+            + _safe_float(r.get("likes_count")) * 1.5
+            + _safe_float(r.get("saves_count")) * 3.0
+            + _safe_float(r.get("avg_watch_sec")) * 2.0
+        )
+
     def _avg_ner(rows: List[Dict[str, Any]]) -> float:
         if not rows:
             return 0.0
-        scores = [
-            _safe_float(r.get("ner_score"), _safe_float(r.get("views_count")) * 0.05)
-            for r in rows
-        ]
+        scores = [_row_score(r) for r in rows]
         return sum(scores) / len(scores)
 
     recent_7d = [p for p in niche_pubs if (_parse_iso(p.get("published_at")) or cutoff_14d) >= cutoff_7d]
@@ -150,7 +157,7 @@ def compute_adaptive_selection(
         for row in recent_3d:
             rv = row.get("render_versions") or {}
             ht = str((rv.get("hook_type") if isinstance(rv, dict) else None) or row.get("hook_type") or "PRICE_FIRST")
-            hook_scores.setdefault(ht, []).append(_safe_float(row.get("ner_score"), _safe_float(row.get("views_count")) * 0.05))
+            hook_scores.setdefault(ht, []).append(_row_score(row))
         if len(hook_scores) >= 2:
             ranked = sorted(hook_scores.items(), key=lambda kv: sum(kv[1]) / len(kv[1]), reverse=True)
             best_hook = ranked[0][0]

@@ -353,8 +353,15 @@ def generate_azerbaijani_script(
     price_drop_hook = build_price_drop_opening(price_drop_info)
     if price_drop_hook:
         parts.append(price_drop_hook)
-    elif normalized_angle == "urgent" or listing.get("is_urgent"):
+    elif normalized_angle == "urgent" or "urgent_cta" in normalized_angle or listing.get("is_urgent"):
         parts.append("Təcili satış fürsəti! Bazar dəyərindən aşağı qiymətlə əla təklif!")
+    elif "location_first" in normalized_angle:
+        loc_preview = format_location_intro(canonicalize_location_phrase(listing.get("location") or listing.get("address") or "Bakı"))
+        parts.append(f"Diqqət: {loc_preview} ən çox axtarılan ərazidə yeni fürsət!")
+    elif "story_hook" in normalized_angle:
+        parts.append("Bu evi görəndə niyə tez satıldığını özünüz anlayacaqsınız.")
+    elif "price_first" in normalized_angle and listing.get("price"):
+        parts.append(f"Cəmi {verbalize_baku_price(listing.get('price'))}! Bu qiymətə belə təklif nadir tapılır.")
     elif vp_data and vp_data.get("hook_sentence_az"):
         hook_txt = (vp_data.get("hook_sentence_az") or "").strip()
         if hook_txt:
