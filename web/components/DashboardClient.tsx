@@ -1555,12 +1555,9 @@ export function DashboardClient({
                                 : slot.niche === "LUXURY"
                                   ? "https://business.facebook.com/latest/composer?asset_id=1544937168698724&business_id=1074790555641424"
                                   : "https://business.facebook.com/latest/composer?asset_id=1496506846880387&business_id=4704110889812284";
-                            const ttHref = profileDir
-                              ? `bakuestate-open://open?profile=${encodeURIComponent(profileDir)}&url=${encodeURIComponent(ttTargetUrl)}`
+                            const bothHref = profileDir
+                              ? `bakuestate-open://open?profile=${encodeURIComponent(profileDir)}&url=${encodeURIComponent(ttTargetUrl)}&url2=${encodeURIComponent(igTargetUrl)}`
                               : ttTargetUrl;
-                            const igHref = profileDir
-                              ? `bakuestate-open://open?profile=${encodeURIComponent(profileDir)}&url=${encodeURIComponent(igTargetUrl)}`
-                              : igTargetUrl;
                             const copyCaption = () => {
                               const txt = `📍 ${draft.title}${draft.price_azn ? `\n💰 Qiymət: ${draft.price_azn.toLocaleString()} AZN` : ""}\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`;
                               if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -1568,31 +1565,30 @@ export function DashboardClient({
                               }
                             };
 
-                            return (
-                              <>
-                                <a
-                                  href={ttHref}
-                                  target={profileDir ? undefined : "_blank"}
-                                  rel={profileDir ? undefined : "noopener noreferrer"}
-                                  onClick={copyCaption}
-                                  title="TikTok Studio yükləmə səhifəsini öz profilində aç və mətni kopyala"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
-                                >
-                                  <span>TT Yüklə</span>
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                                <a
-                                  href={igHref}
-                                  target={profileDir ? undefined : "_blank"}
-                                  rel={profileDir ? undefined : "noopener noreferrer"}
-                                  onClick={copyCaption}
-                                  title="Meta Business Suite paylaşım səhifəsini öz profilində aç və mətni kopyala"
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
-                                >
-                                  <span>IG Yüklə</span>
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                              </>
+                            return profileDir ? (
+                              <a
+                                href={bothHref}
+                                onClick={copyCaption}
+                                title="Həm TikTok Studio, həm Instagram Composer-i öz profilində aç və mətni kopyala"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
+                              >
+                                <span>TT + IG Aç</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  copyCaption();
+                                  window.open(ttTargetUrl, "_blank", "noopener,noreferrer");
+                                  window.open(igTargetUrl, "_blank", "noopener,noreferrer");
+                                }}
+                                title="Həm TikTok Studio, həm Instagram Composer-i yeni tablarda aç və mətni kopyala"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
+                              >
+                                <span>TT + IG Aç</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </button>
                             );
                           })()}
                         </>
