@@ -16,254 +16,172 @@ def test_sort_candidates_commission_first():
     assert [r["bina_id"] for r in sorted_rows] == ["2", "3", "1"]
 
 
-def test_adaptive_evolution_weekly_keep_and_revert():
-    now = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
-    # 1. Weekly keeps winner when recent 7d improved >= 10%
-    pubs_win = [
-        {
-            "channel_niche": "GENERAL",
-            "status": "PUBLISHED",
-            "published_at": (now - timedelta(days=2)).isoformat(),
-            "ner_score": 15.0,
-        },
-        {
-            "channel_niche": "GENERAL",
-            "status": "PUBLISHED",
-            "published_at": (now - timedelta(days=10)).isoformat(),
-            "ner_score": 10.0,
-        },
-    ]
-    res_keep = compute_adaptive_selection(
-        pubs_win,
+def test_interleaved_70_30_split_and_single_dimension_challenger():
+    t0 = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+    r1 = compute_adaptive_selection([], channel_niche="GENERAL", prev_state={}, now=t0)
+    assert r1["evolution_tier"] == "CHAMPION"
+    assert r1["hook_type"] == "PRICE_FIRST"
+    assert r1["duration_bucket"] == "SHORT_25_30"
+
+    r2 = compute_adaptive_selection(
+        [],
         channel_niche="GENERAL",
-        version_num=1,
-        prev_state={"GENERAL": {"hook_type": "PRICE_FIRST"}},
-        now=now,
+        prev_state=r1["updated_state"],
+        now=t0 + timedelta(hours=2),
     )
-    assert res_keep["evolution_tier"] == "WEEKLY_MAJOR"
-    assert res_keep["verdict"] == "KEPT"
-    assert res_keep["hook_type"] == "PRICE_FIRST"
+    assert r2["evolution_tier"] == "CHAMPION"
+    assert r2["hook_type"] == "PRICE_FIRST"
 
-    # 2. Weekly reverts when recent 7d dropped >= 10%
-    pubs_loss = [
-        {
-            "channel_niche": "GENERAL",
-            "status": "PUBLISHED",
-            "published_at": (now - timedelta(days=2)).isoformat(),
-            "ner_score": 6.0,
-        },
-        {
-            "channel_niche": "GENERAL",
-            "status": "PUBLISHED",
-            "published_at": (now - timedelta(days=10)).isoformat(),
-            "ner_score": 10.0,
-        },
-    ]
-    res_revert = compute_adaptive_selection(
-        pubs_loss,
+    r3 = compute_adaptive_selection(
+        [],
         channel_niche="GENERAL",
-        version_num=1,
-        prev_state={"GENERAL": {"hook_type": "PRICE_FIRST"}},
-        now=now,
+        prev_state=r2["updated_state"],
+        now=t0 + timedelta(hours=4),
     )
-    assert res_revert["evolution_tier"] == "WEEKLY_MAJOR"
-    assert res_revert["verdict"] == "REVERTED"
-    assert res_revert["hook_type"] == "LOCATION_FIRST"
+    assert r3["evolution_tier"] == "CHALLENGER"
+    # Only 1 dimension mutated (hook_type -> LOCATION_FIRST), duration_bucket stays SHORT_25_30
+    assert r3["hook_type"] == "LOCATION_FIRST"
+    assert r3["duration_bucket"] == "SHORT_25_30"
 
 
-def test_adaptive_evolution_3day_and_daily_cadence():
-    now = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
-    # Within 7d of last_weekly_at, >= 3d since last_3d_at -> THREE_DAY_MEDIUM
-    res_3d = compute_adaptive_selection(
-        [
-            {
-                "channel_niche": "AFFORDABLE",
-                "status": "PUBLISHED",
-                "published_at": (now - timedelta(days=1)).isoformat(),
-                "ner_score": 12.0,
-                "render_versions": {"hook_type": "LOCATION_FIRST"},
-            },
-            {
-                "channel_niche": "AFFORDABLE",
-                "status": "PUBLISHED",
-                "published_at": (now - timedelta(days=2)).isoformat(),
-                "ner_score": 7.0,
-                "render_versions": {"hook_type": "PRICE_FIRST"},
-            },
-        ],
-        channel_niche="AFFORDABLE",
-        version_num=2,
-        prev_state={
-            "AFFORDABLE": {
-                "last_weekly_at": (now - timedelta(days=4)).isoformat(),
-                "last_3d_at": (now - timedelta(days=4)).isoformat(),
-            }
-        },
-        now=now,
-    )
-    assert res_3d["evolution_tier"] == "THREE_DAY_MEDIUM"
-    assert res_3d["hook_type"] == "LOCATION_FIRST"
-
-    # Within 3d of last_3d_at, >= 1d since last_daily_at -> DAILY_MICRO
-    res_daily = compute_adaptive_selection(
-        [
-            {
-                "channel_niche": "AFFORDABLE",
-                "status": "PUBLISHED",
-                "published_at": (now - timedelta(hours=10)).isoformat(),
-                "avg_watch_sec": 4.2,
-            }
-        ],
-        channel_niche="AFFORDABLE",
-        version_num=2,
-        prev_state={
-            "AFFORDABLE": {
-                "last_weekly_at": (now - timedelta(days=2)).isoformat(),
-                "last_3d_at": (now - timedelta(days=1)).isoformat(),
-                "last_daily_at": (now - timedelta(days=2)).isoformat(),
-                "micro_style": "URGENT_CTA",
-            }
-        },
-        now=now,
-    )
-    assert res_daily["evolution_tier"] == "DAILY_MICRO"
-    assert res_daily["verdict"] == "MICRO_TUNED"
-    assert res_daily["micro_style"] != "URGENT_CTA"
-    assert len(res_daily["history"]) == 1
-
-
-def test_experiment_history_scoring_and_anti_repeat():
-    t0 = datetime(2026, 12, 16, 10, 0, tzinfo=timezone.utc)
-    t1 = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
-
-    # Prior experiment started at t0 with URGENT_CTA and baseline 20.0
+def test_48h_maturation_gate_ignores_immature_videos():
+    t0 = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
     prev_state = {
         "GENERAL": {
-            "last_weekly_at": t0.isoformat(),
-            "last_3d_at": t0.isoformat(),
-            "last_daily_at": t0.isoformat(),
-            "micro_style": "URGENT_CTA",
-            "history": [
-                {
-                    "started_at": (t0 - timedelta(days=1)).isoformat(),
-                    "tier": "DAILY_MICRO",
-                    "micro_style": "COMMENT_KEYWORD_CTA",
-                    "baseline_score": 20.0,
-                    "outcome": "DROPPED",
-                },
-                {
-                    "started_at": t0.isoformat(),
-                    "tier": "DAILY_MICRO",
-                    "micro_style": "URGENT_CTA",
-                    "baseline_score": 20.0,
-                    "outcome": "TESTING",
-                },
-            ],
+            "champion": {"hook_type": "PRICE_FIRST", "duration_bucket": "SHORT_25_30"},
+            "active_test": {
+                "started_at": t0.isoformat(),
+                "dimension": "hook_type",
+                "challenger_value": "LOCATION_FIRST",
+            },
+            "render_count": 3,
         }
     }
-    pubs = [
+    # 5 Champion + 3 Challenger videos, ALL published only 12 hours ago (< 48h maturation)
+    immature_pubs = [
         {
+            "channel": "TIKTOK",
             "channel_niche": "GENERAL",
             "status": "PUBLISHED",
-            "published_at": (t0 + timedelta(hours=6)).isoformat(),
-            "ner_score": 26.0,
-        },
-        {
-            "channel_niche": "GENERAL",
-            "status": "PUBLISHED",
-            "published_at": (t0 + timedelta(hours=12)).isoformat(),
-            "ner_score": 26.0,
-        },
+            "published_at": (now - timedelta(hours=12)).isoformat(),
+            "views_count": 200 if i < 5 else 10,
+            "likes_count": 10 if i < 5 else 0,
+            "render_versions": {
+                "created_at": (t0 + timedelta(hours=1)).isoformat(),
+                "hook_type": "PRICE_FIRST" if i < 5 else "LOCATION_FIRST",
+                "duration_bucket": "SHORT_25_30",
+            },
+        }
+        for i in range(8)
     ]
     res = compute_adaptive_selection(
-        pubs,
+        immature_pubs,
         channel_niche="GENERAL",
-        version_num=3,
         prev_state=prev_state,
-        now=t1,
+        now=now,
     )
-    # Previous experiment scored as IMPROVED (+30%)
-    assert res["history"][-2]["after_score"] == 26.0
-    assert res["history"][-2]["outcome"] == "IMPROVED"
-    # Anti-repeat: must skip both URGENT_CTA (recent) and COMMENT_KEYWORD_CTA (recent/dropped)
-    assert res["micro_style"] not in ("URGENT_CTA", "COMMENT_KEYWORD_CTA")
+    assert res["verdict"] == "TESTING"
+    assert res["history"] == []
 
 
-def test_cold_start_no_multi_tier_cascade():
-    t0 = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
-    res1 = compute_adaptive_selection(
-        [],
-        channel_niche="AFFORDABLE",
-        version_num=1,
-        prev_state={},
-        now=t0,
-    )
-    assert res1["evolution_tier"] == "WEEKLY_MAJOR"
-    # 10 minutes later on the same day -> must stay STEADY, NOT fire 3-day or daily
-    res2 = compute_adaptive_selection(
-        [],
-        channel_niche="AFFORDABLE",
-        version_num=1,
-        prev_state=res1["updated_state"],
-        now=t0 + timedelta(minutes=10),
-    )
-    assert res2["evolution_tier"] == "STEADY"
-
-
-def test_single_post_drop_does_not_blacklist_and_revert_restores_champion():
-    t0 = datetime(2026, 12, 10, 10, 0, tzinfo=timezone.utc)
-    t1 = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+def test_sample_gate_5_champ_3_chall_promotes_winner_with_median_outlier_resistance():
+    t0 = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
     prev_state = {
         "GENERAL": {
-            "last_weekly_at": t0.isoformat(),
-            "last_3d_at": (t1 - timedelta(hours=12)).isoformat(),
-            "last_daily_at": (t1 - timedelta(hours=12)).isoformat(),
-            "hook_type": "STORY_HOOK",
-            "duration_bucket": "LONG_40_50",
-            "narrative_format": "INVESTOR_MATH",
-            "prev_champion": {
+            "champion": {"hook_type": "PRICE_FIRST", "duration_bucket": "SHORT_25_30"},
+            "active_test": {
+                "started_at": t0.isoformat(),
+                "dimension": "hook_type",
+                "challenger_value": "LOCATION_FIRST",
+            },
+            "render_count": 3,
+        }
+    }
+    # 5 matured Champion posts (4 modest + 1 huge viral outlier = median stays modest)
+    champ_views = [100, 110, 120, 130, 50000]
+    pubs = [
+        {
+            "channel": "TIKTOK",
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (t0 + timedelta(days=i + 1)).isoformat(),
+            "views_count": v,
+            "likes_count": 5,
+            "render_versions": {
+                "created_at": (t0 + timedelta(hours=1)).isoformat(),
                 "hook_type": "PRICE_FIRST",
                 "duration_bucket": "SHORT_25_30",
-                "narrative_format": "DIRECT_TOUR",
             },
-            "history": [
-                {
-                    "started_at": (t1 - timedelta(days=2)).isoformat(),
-                    "tier": "DAILY_MICRO",
-                    "hook_type": "STORY_HOOK",
-                    "micro_style": "URGENT_CTA",
-                    "baseline_score": 20.0,
-                    "outcome": "TESTING",
-                }
-            ],
+        }
+        for i, v in enumerate(champ_views)
+    ]
+    # 3 matured Challenger posts consistently higher (~300 views, 20 likes)
+    for j in range(3):
+        pubs.append(
+            {
+                "channel": "TIKTOK",
+                "channel_niche": "GENERAL",
+                "status": "PUBLISHED",
+                "published_at": (t0 + timedelta(days=j + 6)).isoformat(),
+                "views_count": 300,
+                "likes_count": 20,
+                "render_versions": {
+                    "created_at": (t0 + timedelta(hours=2)).isoformat(),
+                    "hook_type": "LOCATION_FIRST",
+                    "duration_bucket": "SHORT_25_30",
+                },
+            }
+        )
+
+    res = compute_adaptive_selection(
+        pubs,
+        channel_niche="GENERAL",
+        prev_state=prev_state,
+        now=now,
+    )
+    assert res["verdict"] == "PROMOTED"
+    assert res["history"][-1]["outcome"] == "PROMOTED"
+    assert res["updated_state"]["GENERAL"]["champion"]["hook_type"] == "LOCATION_FIRST"
+    # Next test alternates to duration_bucket
+    assert res["updated_state"]["GENERAL"]["active_test"]["dimension"] == "duration_bucket"
+
+
+def test_rejected_challenger_gets_21d_cooldown():
+    t0 = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+    prev_state = {
+        "GENERAL": {
+            "champion": {"hook_type": "PRICE_FIRST", "duration_bucket": "SHORT_25_30"},
+            "active_test": {
+                "started_at": t0.isoformat(),
+                "dimension": "hook_type",
+                "challenger_value": "STORY_HOOK",
+            },
+            "render_count": 3,
         }
     }
     pubs = [
         {
+            "channel": "INSTAGRAM_REELS",
             "channel_niche": "GENERAL",
             "status": "PUBLISHED",
-            "published_at": (t1 - timedelta(days=1)).isoformat(),
-            "ner_score": 5.0,
-        },
-        {
-            "channel_niche": "GENERAL",
-            "status": "PUBLISHED",
-            "published_at": (t0 - timedelta(days=2)).isoformat(),
-            "ner_score": 15.0,
-        },
+            "published_at": (t0 + timedelta(days=i + 1)).isoformat(),
+            "views_count": 400 if i < 5 else 100,
+            "likes_count": 20 if i < 5 else 2,
+            "render_versions": {
+                "created_at": (t0 + timedelta(hours=1)).isoformat(),
+                "hook_type": "PRICE_FIRST" if i < 5 else "STORY_HOOK",
+                "duration_bucket": "SHORT_25_30",
+            },
+        }
+        for i in range(8)
     ]
-    res = compute_adaptive_selection(
-        pubs,
-        channel_niche="GENERAL",
-        version_num=1,
-        prev_state=prev_state,
-        now=t1,
-    )
-    assert res["verdict"] == "REVERTED"
-    assert res["hook_type"] == "PRICE_FIRST"
-    assert res["duration_bucket"] == "SHORT_25_30"
-    assert res["narrative_format"] == "DIRECT_TOUR"
-    assert res["history"][-2]["outcome"] == "LOW_SAMPLE"
+    res = compute_adaptive_selection(pubs, channel_niche="GENERAL", prev_state=prev_state, now=now)
+    assert res["verdict"] == "KEPT_CHAMPION"
+    assert res["updated_state"]["GENERAL"]["champion"]["hook_type"] == "PRICE_FIRST"
+    assert "hook_type:STORY_HOOK" in res["updated_state"]["GENERAL"]["cooldowns"]
 
 
 def test_tts_duration_bucket_and_hook_priority():
@@ -297,4 +215,3 @@ def test_tts_duration_bucket_and_hook_priority():
     )
     assert len(long_txt) > len(short_txt)
     assert "axtarılan ərazidə" in short_txt
-

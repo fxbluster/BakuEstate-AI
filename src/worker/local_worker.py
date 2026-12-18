@@ -1215,11 +1215,11 @@ class BakuLocalWorker:
             if self.repo.is_configured():
                 try:
                     query_params: Dict[str, str] = {
-                        "select": "channel_niche,status,published_at,views_count,likes_count,saves_count,avg_watch_sec,ner_score,render_versions(hook_type,duration_bucket,created_at,ab_metadata)",
+                        "select": "channel,channel_niche,status,published_at,views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,ner_score,render_versions(hook_type,duration_bucket,created_at,ab_metadata)",
                         "status": "eq.PUBLISHED",
                         "channel_niche": f"eq.{str(channel_niche or 'GENERAL').upper()}",
                         "order": "published_at.desc",
-                        "limit": "40",
+                        "limit": "60",
                     }
                     if agency_id:
                         query_params["agency_id"] = f"eq.{agency_id}"

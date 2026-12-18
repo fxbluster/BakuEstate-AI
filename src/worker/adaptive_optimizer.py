@@ -1,18 +1,22 @@
 """
-3-Tier Adaptive Video & Script Evolution Engine for BakuEstate-AI.
+Sample-Gated Champion vs. Challenger Video & Script Evolution Engine for BakuEstate-AI.
 
-Features:
-1. DAILY_MICRO (every >= 1 day): small micro-tuning (CTA style, curiosity/urgency cue) from 24-48h watch/comment/save signals.
-2. THREE_DAY_MEDIUM (every >= 3 days): medium optimization of hook_type & info_focus (80/20 exploit/explore).
-3. WEEKLY_MAJOR (every >= 7 days): major evaluation of duration_bucket & narrative_format vs prior week baseline.
-4. Persistent Experiment History & Anti-Repeat Memory: scores the previous experiment on real publications
-   after its `started_at`, records `after_score` + `delta_pct`, and avoids repeating recently tested or failed combos.
+Design principles (validated by 4x Goldfish audits):
+1. No wall-clock 1-day/3-day timers: decisions are gated by real matured video counts.
+2. 48-hour maturation gate: videos younger than 48h after `published_at` are never scored.
+3. One-Factor-At-A-Time (OFAT): only 2 high-leverage levers (`hook_type`, `duration_bucket`)
+   are tested, 1 dimension at a time; `info_focus`, `narrative_format`, and `micro_style`
+   are derived deterministically from niche/listing context so they never pollute attribution.
+4. Interleaved 70/30 Champion vs. Challenger split (`render_count % 3 == 0` -> Challenger)
+   within the same time window, scored via median to resist viral-listing outliers.
+5. Cooldown (14-21 days) instead of permanent blacklisting.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import logging
+import statistics
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("baku_estate.adaptive_optimizer")
@@ -27,32 +31,25 @@ OUTREACH_PRIORITY = {
     "OWNER_SOLD": 10,
 }
 
-MICRO_STYLES = [
-    "URGENT_CTA",
-    "COMMENT_KEYWORD_CTA",
-    "WHATSAPP_DIRECT_CTA",
-    "CURIOSITY_QUESTION",
-    "TRUST_KUPCA_FIRST",
-]
-
-INFO_FOCUSES = [
-    "PRICE_MORTGAGE",
-    "DISTRICT_METRO",
-    "LAYOUT_RENOVATION",
-]
-
-NARRATIVE_FORMATS = [
-    "DIRECT_TOUR",
-    "PROBLEM_SOLUTION",
-    "INVESTOR_MATH",
-]
-
 HOOK_TYPES = [
     "PRICE_FIRST",
     "LOCATION_FIRST",
     "STORY_HOOK",
     "LUXURY_LIFESTYLE",
 ]
+
+DURATION_BUCKETS = [
+    "SHORT_25_30",
+    "LONG_40_50",
+]
+
+MATURATION_HOURS = 48
+MIN_CHAMPION_SAMPLES = 5
+MIN_CHALLENGER_SAMPLES = 3
+PROMOTE_LIFT_PCT = 15.0
+REJECT_DROP_PCT = -10.0
+COOLDOWN_REJECT_DAYS = 21
+COOLDOWN_NEUTRAL_DAYS = 14
 
 
 def sort_candidates_commission_first(
@@ -79,336 +76,314 @@ def _parse_iso(val: Any) -> Optional[datetime]:
     if not val or not isinstance(val, str):
         return None
     try:
-        return datetime.fromisoformat(val.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
     except ValueError:
         return None
 
 
-def _pick_non_repeating(
-    current: str,
-    pool: List[str],
-    avoid: set[str],
-) -> str:
-    """Picks the first candidate in `pool` after `current` that is not in `avoid`."""
-    if not pool:
-        return current
-    start_idx = (pool.index(current) + 1) % len(pool) if current in pool else 0
-    ordered = pool[start_idx:] + pool[:start_idx]
-    for candidate in ordered:
-        if candidate not in avoid and candidate != current:
-            return candidate
-    for candidate in ordered:
-        if candidate != current:
-            return candidate
-    return pool[0]
+def _row_score(row: Dict[str, Any]) -> float:
+    """Computes engagement score from real fields populated by TikTok/IG syncs."""
+    if row.get("ner_score") is not None:
+        return _safe_float(row.get("ner_score"))
+    return (
+        _safe_float(row.get("views_count")) * 0.05
+        + _safe_float(row.get("likes_count")) * 1.5
+        + _safe_float(row.get("comments_count")) * 2.5
+        + _safe_float(row.get("shares_count")) * 3.0
+        + _safe_float(row.get("saves_count")) * 3.0
+        + _safe_float(row.get("avg_watch_sec")) * 2.0
+    )
+
+
+def _channel_normalized_median(rows: List[Dict[str, Any]], channel_medians: Dict[str, float]) -> float:
+    """Normalizes each row against its channel's 30d median (if >=3 rows) and takes median."""
+    if not rows:
+        return 0.0
+    vals: List[float] = []
+    for r in rows:
+        raw = _row_score(r)
+        ch = str(r.get("channel") or "").upper()
+        ch_med = channel_medians.get(ch)
+        if ch_med and ch_med > 0:
+            vals.append((raw / ch_med) * 100.0)
+        else:
+            vals.append(raw)
+    return float(statistics.median(vals))
+
+
+def _derive_deterministic_context(
+    *,
+    niche: str,
+    hook_type: str,
+) -> Dict[str, str]:
+    """Derives info_focus, narrative_format, and micro_style deterministically without bandit noise."""
+    if hook_type == "LOCATION_FIRST":
+        info_focus = "DISTRICT_METRO"
+    elif hook_type == "LUXURY_LIFESTYLE" or niche == "LUXURY":
+        info_focus = "LAYOUT_RENOVATION"
+    else:
+        info_focus = "PRICE_MORTGAGE"
+
+    if niche == "AFFORDABLE":
+        narrative_format = "PROBLEM_SOLUTION"
+    else:
+        narrative_format = "DIRECT_TOUR"
+
+    micro_style = "TRUST_KUPCA_FIRST" if niche != "LUXURY" else "WHATSAPP_DIRECT_CTA"
+    return {
+        "info_focus": info_focus,
+        "narrative_format": narrative_format,
+        "micro_style": micro_style,
+    }
+
+
+def _pick_next_challenger(
+    *,
+    champion: Dict[str, str],
+    last_dimension: Optional[str],
+    cooldowns: Dict[str, str],
+    utc_now: datetime,
+) -> Dict[str, str]:
+    """Picks 1 challenger dimension + value, alternating hook_type and duration_bucket."""
+    preferred_order = (
+        ["duration_bucket", "hook_type"]
+        if last_dimension == "hook_type"
+        else ["hook_type", "duration_bucket"]
+    )
+
+    for dim in preferred_order:
+        pool = HOOK_TYPES if dim == "hook_type" else DURATION_BUCKETS
+        cur_val = champion[dim]
+        start_idx = (pool.index(cur_val) + 1) % len(pool) if cur_val in pool else 0
+        ordered = pool[start_idx:] + pool[:start_idx]
+        for cand in ordered:
+            if cand == cur_val:
+                continue
+            cd_key = f"{dim}:{cand}"
+            cd_until = _parse_iso(cooldowns.get(cd_key))
+            if cd_until is not None and cd_until > utc_now:
+                continue
+            return {"dimension": dim, "challenger_value": cand}
+
+    # If everything is on cooldown, test the alternate duration_bucket or next hook_type
+    fallback_dim = preferred_order[0]
+    pool = HOOK_TYPES if fallback_dim == "hook_type" else DURATION_BUCKETS
+    cur_val = champion[fallback_dim]
+    next_val = next((c for c in pool if c != cur_val), cur_val)
+    return {"dimension": fallback_dim, "challenger_value": next_val}
 
 
 def compute_adaptive_selection(
     publications: List[Dict[str, Any]],
     *,
     channel_niche: str,
-    version_num: int,
+    version_num: int = 1,
     prev_state: Optional[Dict[str, Any]] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """
-    Pure decision function for 3-tier adaptive video & script evolution with
-    experiment history scoring and non-repetition memory.
+    Pure decision function for sample-gated Champion vs. Challenger optimization.
     """
     utc_now = now or datetime.now(timezone.utc)
     niche = str(channel_niche or "GENERAL").upper()
     state = dict(prev_state or {})
     niche_state = dict(state.get(niche) or {})
+
+    default_hook = "LUXURY_LIFESTYLE" if niche == "LUXURY" else "PRICE_FIRST"
+    raw_champ = niche_state.get("champion") if isinstance(niche_state.get("champion"), dict) else {}
+    champion = {
+        "hook_type": str(raw_champ.get("hook_type") or niche_state.get("hook_type") or default_hook),
+        "duration_bucket": str(raw_champ.get("duration_bucket") or niche_state.get("duration_bucket") or "SHORT_25_30"),
+    }
+    cooldowns: Dict[str, str] = {
+        str(k): str(v)
+        for k, v in (niche_state.get("cooldowns") or {}).items()
+        if isinstance(k, str) and isinstance(v, str)
+    }
     history: List[Dict[str, Any]] = [
         dict(h) for h in (niche_state.get("history") or []) if isinstance(h, dict)
     ]
-
-    last_weekly = _parse_iso(niche_state.get("last_weekly_at"))
-    last_3d = _parse_iso(niche_state.get("last_3d_at"))
-    last_daily = _parse_iso(niche_state.get("last_daily_at"))
-
-    tier = "STEADY"
-    if last_weekly is None or (utc_now - last_weekly) >= timedelta(days=7):
-        tier = "WEEKLY_MAJOR"
-    elif last_3d is None or (utc_now - last_3d) >= timedelta(days=3):
-        tier = "THREE_DAY_MEDIUM"
-    elif last_daily is None or (utc_now - last_daily) >= timedelta(days=1):
-        tier = "DAILY_MICRO"
-
     render_count = int(niche_state.get("render_count") or 0) + 1
 
-    niche_pubs = [
-        p
-        for p in (publications or [])
-        if str(p.get("channel_niche") or "GENERAL").upper() == niche
-        and str(p.get("status") or "").upper() == "PUBLISHED"
-    ]
+    # Filter to matured (>= 48h old) PUBLISHED rows for this niche
+    maturation_cutoff = utc_now - timedelta(hours=MATURATION_HOURS)
+    cutoff_30d = utc_now - timedelta(days=30)
+    matured_pubs: List[Dict[str, Any]] = []
+    channel_scores_30d: Dict[str, List[float]] = {}
 
-    cutoff_7d = utc_now - timedelta(days=7)
-    cutoff_14d = utc_now - timedelta(days=14)
-    cutoff_3d = utc_now - timedelta(days=3)
-    cutoff_1d = utc_now - timedelta(days=2)
-
-    def _row_score(r: Dict[str, Any]) -> float:
-        if r.get("ner_score") is not None:
-            return _safe_float(r.get("ner_score"))
-        return (
-            _safe_float(r.get("views_count")) * 0.05
-            + _safe_float(r.get("likes_count")) * 1.5
-            + _safe_float(r.get("saves_count")) * 3.0
-            + _safe_float(r.get("avg_watch_sec")) * 2.0
-        )
-
-    def _avg_ner(rows: List[Dict[str, Any]]) -> float:
-        if not rows:
-            return 0.0
-        scores = [_row_score(r) for r in rows]
-        return sum(scores) / len(scores)
-
-    # Score pending TESTING experiments in history on their own time/combo window
-    for idx, exp in enumerate(history):
-        if exp.get("outcome") not in (None, "TESTING"):
+    for p in (publications or []):
+        if str(p.get("channel_niche") or "GENERAL").upper() != niche:
             continue
-        exp_start = _parse_iso(exp.get("started_at"))
-        if exp_start is None:
+        if str(p.get("status") or "").upper() != "PUBLISHED":
             continue
-        next_start: Optional[datetime] = None
-        if idx + 1 < len(history):
-            cand_next = _parse_iso(history[idx + 1].get("started_at"))
-            if cand_next is not None and cand_next > exp_start:
-                next_start = cand_next
+        pub_dt = _parse_iso(p.get("published_at"))
+        if pub_dt is None or pub_dt > maturation_cutoff:
+            continue
+        matured_pubs.append(p)
+        if pub_dt >= cutoff_30d:
+            ch = str(p.get("channel") or "").upper()
+            channel_scores_30d.setdefault(ch, []).append(_row_score(p))
 
-        after_pubs = []
-        for p in niche_pubs:
-            pub_dt = _parse_iso(p.get("published_at"))
-            if pub_dt is None or pub_dt < exp_start:
-                continue
-            if next_start is not None and pub_dt >= next_start:
-                continue
-            rv = p.get("render_versions")
-            if isinstance(rv, dict):
+    channel_medians: Dict[str, float] = {
+        ch: float(statistics.median(scores))
+        for ch, scores in channel_scores_30d.items()
+        if len(scores) >= 3
+    }
+
+    active_test = (
+        dict(niche_state["active_test"])
+        if isinstance(niche_state.get("active_test"), dict)
+        else None
+    )
+
+    verdict = "MONITORING"
+    rationale = ""
+
+    # Evaluate active_test if one exists
+    if active_test is not None:
+        exp_start = _parse_iso(active_test.get("started_at"))
+        test_dim = str(active_test.get("dimension") or "hook_type")
+        chall_val = str(active_test.get("challenger_value") or "")
+        champ_val = str(champion.get(test_dim) or "")
+
+        champ_pubs: List[Dict[str, Any]] = []
+        chall_pubs: List[Dict[str, Any]] = []
+
+        if exp_start is not None and chall_val:
+            for p in matured_pubs:
+                pub_dt = _parse_iso(p.get("published_at"))
+                if pub_dt is None or pub_dt < exp_start:
+                    continue
+                rv = p.get("render_versions")
+                if not isinstance(rv, dict):
+                    continue
                 rv_created = _parse_iso(rv.get("created_at"))
                 if rv_created is not None and rv_created < (exp_start - timedelta(minutes=5)):
                     continue
-                rv_hook = rv.get("hook_type")
-                if rv_hook and exp.get("hook_type") and str(rv_hook).upper() != str(exp.get("hook_type")).upper():
-                    continue
-            after_pubs.append(p)
+                arm_val = str(rv.get(test_dim) or "")
+                if arm_val == chall_val:
+                    chall_pubs.append(p)
+                elif arm_val == champ_val:
+                    champ_pubs.append(p)
 
-        if after_pubs:
-            after_score = round(_avg_ner(after_pubs), 2)
-            base_score = _safe_float(exp.get("baseline_score"))
-            exp["after_score"] = after_score
-            exp["sample_count"] = len(after_pubs)
-            if base_score > 0:
-                delta_pct = round(((after_score - base_score) / base_score) * 100, 1)
-                exp["delta_pct"] = delta_pct
-                if delta_pct >= 10.0:
-                    exp["outcome"] = "IMPROVED"
-                elif delta_pct <= -10.0:
-                    exp["outcome"] = "DROPPED" if len(after_pubs) >= 2 else "LOW_SAMPLE"
-                else:
-                    exp["outcome"] = "NEUTRAL"
+        champ_n = len(champ_pubs)
+        chall_n = len(chall_pubs)
 
-    # Build anti-repeat sets from recent/failed history
-    recent_window = history[-6:]
-    failed_micro = {
-        str(h.get("micro_style"))
-        for h in history
-        if h.get("outcome") == "DROPPED" and h.get("micro_style")
-    }
-    recent_micro = {str(h.get("micro_style")) for h in recent_window[-3:] if h.get("micro_style")}
-    failed_focus = {
-        str(h.get("info_focus"))
-        for h in history
-        if h.get("outcome") == "DROPPED" and h.get("info_focus")
-    }
-    recent_focus = {str(h.get("info_focus")) for h in recent_window[-2:] if h.get("info_focus")}
-    failed_formats = {
-        str(h.get("narrative_format"))
-        for h in history
-        if h.get("outcome") == "DROPPED" and h.get("narrative_format")
-    }
+        if champ_n >= MIN_CHAMPION_SAMPLES and chall_n >= MIN_CHALLENGER_SAMPLES:
+            champ_score = round(_channel_normalized_median(champ_pubs, channel_medians), 2)
+            chall_score = round(_channel_normalized_median(chall_pubs, channel_medians), 2)
+            delta_pct = (
+                round(((chall_score - champ_score) / champ_score) * 100.0, 1)
+                if champ_score > 0
+                else 0.0
+            )
 
-    recent_7d = [
-        p for p in niche_pubs
-        if (dt := _parse_iso(p.get("published_at"))) is not None and dt >= cutoff_7d
-    ]
-    prev_7d = [
-        p for p in niche_pubs
-        if (dt := _parse_iso(p.get("published_at"))) is not None and cutoff_14d <= dt < cutoff_7d
-    ]
-    recent_3d = [
-        p for p in niche_pubs
-        if (dt := _parse_iso(p.get("published_at"))) is not None and dt >= cutoff_3d
-    ]
-    recent_1d = [
-        p for p in niche_pubs
-        if (dt := _parse_iso(p.get("published_at"))) is not None and dt >= cutoff_1d
-    ]
-
-    champion_hook = str(
-        niche_state.get("hook_type")
-        or ("LUXURY_LIFESTYLE" if niche == "LUXURY" else "PRICE_FIRST")
-    )
-    champion_dur = str(niche_state.get("duration_bucket") or "SHORT_25_30")
-    micro_style = str(niche_state.get("micro_style") or "URGENT_CTA")
-    info_focus = str(
-        niche_state.get("info_focus")
-        or ("DISTRICT_METRO" if champion_hook == "LOCATION_FIRST" else "PRICE_MORTGAGE")
-    )
-    narrative_format = str(niche_state.get("narrative_format") or "DIRECT_TOUR")
-    verdict = "MONITORING"
-    rationale = "Mövcud strategiya izlənilir."
-    baseline_score = round(_avg_ner(recent_7d) or _avg_ner(niche_pubs), 2)
-
-    if tier == "WEEKLY_MAJOR":
-        cur_score = _avg_ner(recent_7d)
-        prev_score = _avg_ner(prev_7d)
-        if prev_score > 0 and cur_score > 0:
-            delta_ratio = (cur_score - prev_score) / prev_score
-            if delta_ratio >= 0.10:
-                verdict = "KEPT"
-                niche_state["prev_champion"] = {
-                    "hook_type": champion_hook,
-                    "duration_bucket": champion_dur,
-                    "narrative_format": narrative_format,
-                }
+            if delta_pct >= PROMOTE_LIFT_PCT:
+                outcome = "PROMOTED"
+                verdict = "PROMOTED"
+                champion[test_dim] = chall_val
                 rationale = (
-                    f"Həftəlik analiz: nəticə +{round(delta_ratio * 100)}% artdı, "
-                    f"{champion_dur} + {narrative_format} saxlanıldı."
+                    f"Qalib dəyişdi ({test_dim}): {chall_val} rəqibi {champ_val}-ı "
+                    f"+{delta_pct}% üstələdi ({chall_n} vs {champ_n} yetişmiş video)."
                 )
-            elif delta_ratio <= -0.10:
-                verdict = "REVERTED"
-                prev_champ = niche_state.get("prev_champion")
-                if (
-                    isinstance(prev_champ, dict)
-                    and prev_champ.get("hook_type")
-                    and (
-                        prev_champ.get("hook_type") != champion_hook
-                        or prev_champ.get("duration_bucket") != champion_dur
-                        or prev_champ.get("narrative_format") != narrative_format
-                    )
-                ):
-                    champion_hook = str(prev_champ["hook_type"])
-                    champion_dur = str(prev_champ.get("duration_bucket") or champion_dur)
-                    narrative_format = str(prev_champ.get("narrative_format") or narrative_format)
-                else:
-                    champion_hook = _pick_non_repeating(champion_hook, HOOK_TYPES, set())
-                    narrative_format = _pick_non_repeating(
-                        narrative_format,
-                        NARRATIVE_FORMATS,
-                        failed_formats,
-                    )
+            elif delta_pct <= REJECT_DROP_PCT:
+                outcome = "KEPT_CHAMPION"
+                verdict = "KEPT_CHAMPION"
+                cooldowns[f"{test_dim}:{chall_val}"] = (
+                    utc_now + timedelta(days=COOLDOWN_REJECT_DAYS)
+                ).isoformat()
                 rationale = (
-                    f"Həftəlik analiz: nəticə {round(delta_ratio * 100)}% düşdü, "
-                    f"əvvəlki qalib ({champion_hook} + {narrative_format}) bərpa edildi."
+                    f"Qalib qorundu ({test_dim}): {chall_val} {delta_pct}% geridə qaldı, "
+                    f"{champ_val} saxlanıldı ({COOLDOWN_REJECT_DAYS} gün fasilə)."
                 )
             else:
-                verdict = "EXPLORED"
-                niche_state["prev_champion"] = {
-                    "hook_type": champion_hook,
-                    "duration_bucket": champion_dur,
-                    "narrative_format": narrative_format,
-                }
-                if niche == "LUXURY" and champion_hook != "LUXURY_LIFESTYLE":
-                    champion_hook = "LUXURY_LIFESTYLE"
-                else:
-                    champion_dur = "LONG_40_50" if champion_dur == "SHORT_25_30" else "SHORT_25_30"
-                    narrative_format = _pick_non_repeating(
-                        narrative_format,
-                        NARRATIVE_FORMATS,
-                        failed_formats,
-                    )
+                outcome = "NEUTRAL"
+                verdict = "NEUTRAL"
+                cooldowns[f"{test_dim}:{chall_val}"] = (
+                    utc_now + timedelta(days=COOLDOWN_NEUTRAL_DAYS)
+                ).isoformat()
                 rationale = (
-                    f"Həftəlik analiz: 1 əsas dəyişən ({champion_dur} / {narrative_format}) sınanır."
+                    f"Fərq azdır ({delta_pct}%): Qalib {champ_val} saxlanıldı "
+                    f"({COOLDOWN_NEUTRAL_DAYS} gün fasilə)."
                 )
-        else:
-            verdict = "BASELINE_SET"
-            niche_state["prev_champion"] = {
-                "hook_type": champion_hook,
-                "duration_bucket": champion_dur,
-                "narrative_format": narrative_format,
-            }
-            rationale = "Həftəlik baza göstəricisi qeydə alındı."
-        niche_state["last_weekly_at"] = utc_now.isoformat()
-        # Prevent cold-start multi-tier cascade on the very first day
-        if last_3d is None:
-            niche_state["last_3d_at"] = utc_now.isoformat()
-        if last_daily is None:
-            niche_state["last_daily_at"] = utc_now.isoformat()
 
-    elif tier == "THREE_DAY_MEDIUM":
-        hook_scores: Dict[str, List[float]] = {}
-        for row in recent_3d:
-            rv = row.get("render_versions") or {}
-            ht = str(
-                (rv.get("hook_type") if isinstance(rv, dict) else None)
-                or row.get("hook_type")
-                or "PRICE_FIRST"
+            history.append(
+                {
+                    "started_at": active_test.get("started_at"),
+                    "ended_at": utc_now.isoformat(),
+                    "dimension": test_dim,
+                    "champion_value": champ_val,
+                    "challenger_value": chall_val,
+                    "champion_samples": champ_n,
+                    "challenger_samples": chall_n,
+                    "champion_score": champ_score,
+                    "challenger_score": chall_score,
+                    "delta_pct": delta_pct,
+                    "outcome": outcome,
+                    "rationale_az": rationale,
+                }
             )
-            hook_scores.setdefault(ht, []).append(_row_score(row))
-        if len(hook_scores) >= 2:
-            ranked = sorted(hook_scores.items(), key=lambda kv: sum(kv[1]) / len(kv[1]), reverse=True)
-            best_hook = ranked[0][0]
-            runner_up = ranked[1][0]
-            champion_hook = runner_up if (render_count % 5 == 0) else best_hook
-            verdict = "OPTIMIZED_3D"
+            history = history[-20:]
+            active_test = None
+            niche_state["last_dimension"] = test_dim
         else:
-            champion_hook = _pick_non_repeating(champion_hook, HOOK_TYPES, set())
-            verdict = "EXPLORED_3D"
+            verdict = "TESTING"
+            rationale = (
+                f"Sınaq davam edir ({test_dim}: {champ_val} vs {chall_val}) — "
+                f"yetişmiş video: Qalib {champ_n}/{MIN_CHAMPION_SAMPLES}, "
+                f"Rəqib {chall_n}/{MIN_CHALLENGER_SAMPLES}."
+            )
 
-        info_focus = _pick_non_repeating(info_focus, INFO_FOCUSES, recent_focus | failed_focus)
-        rationale = f"3 günlük orta optimizasiya: {champion_hook} + {info_focus} seçildi."
-        niche_state["last_3d_at"] = utc_now.isoformat()
-        if last_daily is None:
-            niche_state["last_daily_at"] = utc_now.isoformat()
-
-    elif tier == "DAILY_MICRO":
-        watches = [_safe_float(r.get("avg_watch_sec")) for r in recent_1d if _safe_float(r.get("avg_watch_sec")) > 0]
-        avg_watch = (sum(watches) / len(watches)) if watches else 0.0
-        micro_style = _pick_non_repeating(micro_style, MICRO_STYLES, recent_micro | failed_micro)
-        if avg_watch > 0 and avg_watch < 6.0:
-            verdict = "MICRO_TUNED"
-            rationale = f"Gündəlik kiçik düzəliş (orta izləmə {avg_watch:.1f}s): {micro_style} sınanır."
-        else:
-            verdict = "MICRO_STEADY"
-            rationale = f"Gündəlik kiçik test (təkrarsız): {micro_style} aktivdir."
-        niche_state["last_daily_at"] = utc_now.isoformat()
-
-    combo_key = f"{champion_hook}|{micro_style}|{info_focus}|{narrative_format}|{champion_dur}"
-    if tier in ("WEEKLY_MAJOR", "THREE_DAY_MEDIUM", "DAILY_MICRO"):
-        history.append(
-            {
-                "started_at": utc_now.isoformat(),
-                "tier": tier,
-                "hook_type": champion_hook,
-                "micro_style": micro_style,
-                "info_focus": info_focus,
-                "narrative_format": narrative_format,
-                "duration_bucket": champion_dur,
-                "combo_key": combo_key,
-                "baseline_score": baseline_score,
-                "after_score": None,
-                "delta_pct": None,
-                "outcome": "TESTING",
-                "verdict": verdict,
-                "rationale_az": rationale,
-            }
+    # Open a new single-variable Challenger test if none is active
+    if active_test is None:
+        nxt = _pick_next_challenger(
+            champion=champion,
+            last_dimension=niche_state.get("last_dimension"),
+            cooldowns=cooldowns,
+            utc_now=utc_now,
         )
-        history = history[-30:]
+        active_test = {
+            "started_at": utc_now.isoformat(),
+            "dimension": nxt["dimension"],
+            "challenger_value": nxt["challenger_value"],
+        }
+        if verdict == "MONITORING":
+            verdict = "TEST_STARTED"
+            rationale = (
+                f"Yeni sınaq başladı ({nxt['dimension']}): "
+                f"Qalib {champion[nxt['dimension']]} vs Rəqib {nxt['challenger_value']}."
+            )
+
+    # Interleaved 70/30 assignment: every 3rd render in the niche gets the Challenger
+    is_challenger = (render_count % 3 == 0) and active_test is not None
+    selected_hook = champion["hook_type"]
+    selected_dur = champion["duration_bucket"]
+    if is_challenger and active_test is not None:
+        if active_test["dimension"] == "hook_type":
+            selected_hook = active_test["challenger_value"]
+        elif active_test["dimension"] == "duration_bucket":
+            selected_dur = active_test["challenger_value"]
+
+    arm_role = "CHALLENGER" if is_challenger else "CHAMPION"
+    ctx = _derive_deterministic_context(niche=niche, hook_type=selected_hook)
 
     niche_state.update(
         {
-            "hook_type": champion_hook,
-            "duration_bucket": champion_dur,
-            "micro_style": micro_style,
-            "info_focus": info_focus,
-            "narrative_format": narrative_format,
-            "last_tier": tier,
+            "champion": champion,
+            "hook_type": champion["hook_type"],
+            "duration_bucket": champion["duration_bucket"],
+            "micro_style": ctx["micro_style"],
+            "info_focus": ctx["info_focus"],
+            "narrative_format": ctx["narrative_format"],
+            "active_test": active_test,
+            "cooldowns": cooldowns,
+            "render_count": render_count,
+            "last_tier": arm_role,
             "last_verdict": verdict,
             "last_rationale": rationale,
-            "render_count": render_count,
             "history": history,
             "updated_at": utc_now.isoformat(),
         }
@@ -416,12 +391,12 @@ def compute_adaptive_selection(
     state[niche] = niche_state
 
     return {
-        "hook_type": champion_hook,
-        "duration_bucket": champion_dur,
-        "micro_style": micro_style,
-        "info_focus": info_focus,
-        "narrative_format": narrative_format,
-        "evolution_tier": tier,
+        "hook_type": selected_hook,
+        "duration_bucket": selected_dur,
+        "micro_style": ctx["micro_style"],
+        "info_focus": ctx["info_focus"],
+        "narrative_format": ctx["narrative_format"],
+        "evolution_tier": arm_role,
         "verdict": verdict,
         "rationale_az": rationale,
         "history": history,

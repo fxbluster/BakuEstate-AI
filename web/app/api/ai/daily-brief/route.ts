@@ -227,11 +227,11 @@ function formatAdaptiveEvolutionForPrompt(raw: unknown): string {
         ? String((history[history.length - 1] as Record<string, unknown>).outcome ?? "")
         : "";
     const outcomeText =
-      lastOutcome === "IMPROVED"
-        ? "son sınaq müsbət nəticə verib"
-        : lastOutcome === "DROPPED"
-          ? "son sınaqda düşüş olub"
-          : "izləmədədir";
+      lastOutcome === "PROMOTED" || lastOutcome === "IMPROVED"
+        ? "son sınaqda yeni qalib seçilib"
+        : lastOutcome === "KEPT_CHAMPION" || lastOutcome === "DROPPED"
+          ? "son sınaqda əvvəlki qalib qorunub"
+          : "48 saatlıq yetişmə və 5+3 sınaq dövründədir";
     lines.push(`${label}: hazırda ${hook}, ${dur} formatı (${outcomeText}). ${rationale}`.trim());
   }
   return lines.length > 0 ? lines.join(" | ") : "Hələ aktiv ssenari/video təcrübəsi qeydə alınmayıb.";
