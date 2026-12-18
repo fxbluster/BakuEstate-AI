@@ -329,6 +329,7 @@ export function DashboardClient({
         throw new Error(json.error || "İş növbəyə atıla bilmədi.");
       }
 
+      let completedCleanly = !json.job_id;
       if (json.job_id) {
         const deadline = Date.now() + 90_000;
         while (Date.now() < deadline) {
@@ -355,13 +356,17 @@ export function DashboardClient({
               setLastRenderError(
                 `#${firstFail.bina_id || "?"} render xətası: ${firstFail.error || "Naməlum xəta"}`
               );
+            } else {
+              completedCleanly = true;
             }
             break;
           }
         }
       }
 
-      setJustCompletedRender(true);
+      if (completedCleanly) {
+        setJustCompletedRender(true);
+      }
       router.refresh();
       setFeedback({
         type: "ok",
