@@ -330,6 +330,26 @@ def _extract_visual_profile_data(visual_profile: Optional[Any]) -> Optional[Dict
     return None
 
 
+def _build_adaptive_opening_hook(
+    normalized_angle: str,
+    listing: Dict[str, Any],
+    loc_intro: str,
+    spoken_price: str,
+) -> Optional[str]:
+    """Returns adaptive opening hook sentence driven by the 3-tier optimizer angle."""
+    if normalized_angle == "urgent" or "urgent_cta" in normalized_angle or listing.get("is_urgent"):
+        return "Təcili satış fürsəti! Bazar dəyərindən aşağı qiymətlə əla təklif!"
+    if "location_first" in normalized_angle:
+        return f"Diqqət: {loc_intro} ən çox axtarılan ərazidə yeni fürsət!"
+    if "story_hook" in normalized_angle:
+        return "Bu evi görəndə niyə tez satıldığını özünüz anlayacaqsınız."
+    if "luxury_lifestyle" in normalized_angle:
+        return f"{loc_intro} premium səviyyəli özəl yaşam təklifi."
+    if "price_first" in normalized_angle and spoken_price:
+        return f"Cəmi {spoken_price}! Bu qiymətə belə təklif nadir tapılır."
+    return None
+
+
 def generate_azerbaijani_script(
     listing: Dict[str, Any],
     archetype: Optional[str] = None,
@@ -350,33 +370,27 @@ def generate_azerbaijani_script(
 
     vp_data = _extract_visual_profile_data(visual_profile or listing.get("visual_profile"))
 
+    raw_loc = listing.get("location") or listing.get("address") or "Bakı"
+    loc_clean = canonicalize_location_phrase(raw_loc)
+    loc_intro = format_location_intro(loc_clean)
+    spoken_price = verbalize_baku_price(listing.get("price"))
+
     price_drop_hook = build_price_drop_opening(price_drop_info)
+    adaptive_hook = _build_adaptive_opening_hook(normalized_angle, listing, loc_intro, spoken_price)
     if price_drop_hook:
         parts.append(price_drop_hook)
-    elif normalized_angle == "urgent" or "urgent_cta" in normalized_angle or listing.get("is_urgent"):
-        parts.append("Təcili satış fürsəti! Bazar dəyərindən aşağı qiymətlə əla təklif!")
-    elif "location_first" in normalized_angle:
-        loc_preview = format_location_intro(canonicalize_location_phrase(listing.get("location") or listing.get("address") or "Bakı"))
-        parts.append(f"Diqqət: {loc_preview} ən çox axtarılan ərazidə yeni fürsət!")
-    elif "story_hook" in normalized_angle:
-        parts.append("Bu evi görəndə niyə tez satıldığını özünüz anlayacaqsınız.")
-    elif "price_first" in normalized_angle and listing.get("price"):
-        parts.append(f"Cəmi {verbalize_baku_price(listing.get('price'))}! Bu qiymətə belə təklif nadir tapılır.")
+    elif adaptive_hook:
+        parts.append(adaptive_hook)
     elif vp_data and vp_data.get("hook_sentence_az"):
         hook_txt = (vp_data.get("hook_sentence_az") or "").strip()
         if hook_txt:
             parts.append(hook_txt if hook_txt.endswith((".", "!")) else f"{hook_txt}!")
-
-    raw_loc = listing.get("location") or listing.get("address") or "Bakı"
-    loc_clean = canonicalize_location_phrase(raw_loc)
-    loc_intro = format_location_intro(loc_clean)
 
     rooms = listing.get("rooms")
     area = listing.get("area")
     floor = listing.get("floor")
     floors = listing.get("floors")
     price = listing.get("price")
-    spoken_price = verbalize_baku_price(price)
     has_kupca = listing.get("has_bill_of_sale", True)
 
     desc_lower = (str(listing.get("description", "")) + " " + str(listing.get("title", ""))).lower()
@@ -501,10 +515,11 @@ def generate_photo_synced_script(
     # Segment 0 (Montage): Punchy 3-4s scroll-stopping hook (Where + Type/Specs + Price right away!)
     opening_parts: List[str] = []
     price_drop_hook = build_price_drop_opening(price_drop_info)
+    adaptive_hook = _build_adaptive_opening_hook(normalized_angle, listing, loc_intro, spoken_price)
     if price_drop_hook:
         opening_parts.append(_ensure_period(price_drop_hook))
-    elif normalized_angle == "urgent" or listing.get("is_urgent"):
-        opening_parts.append("Təcili satış fürsəti!")
+    elif adaptive_hook:
+        opening_parts.append(_ensure_period(adaptive_hook))
     elif listing.get("is_owner"):
         opening_parts.append("Sahibindən, komissiyasız təklif!")
     elif has_kupca:
