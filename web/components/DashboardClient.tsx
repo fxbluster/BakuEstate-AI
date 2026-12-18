@@ -1533,13 +1533,51 @@ export function DashboardClient({
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {slot.is_info_day ? null : draft ? (
-                        <Link
-                          href={`/listings/${draft.bina_id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
-                        >
-                          <span>Videoya Bax</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
+                        <>
+                          <Link
+                            href={`/listings/${draft.bina_id}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                          >
+                            <span>Videoya Bax</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                          {!isTicked && (
+                            <>
+                              <a
+                                href="https://www.tiktok.com/tiktokstudio/upload"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => {
+                                  const txt = `📍 ${draft.title}${draft.price_azn ? `\n💰 Qiymət: ${draft.price_azn.toLocaleString()} AZN` : ""}\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`;
+                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                    void navigator.clipboard.writeText(txt).catch(() => {});
+                                  }
+                                }}
+                                title="TikTok Studio yükləmə səhifəsini aç və mətni kopyala"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
+                              >
+                                <span>TT Yüklə</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                              <a
+                                href="https://business.facebook.com/latest/composer"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => {
+                                  const txt = `📍 ${draft.title}${draft.price_azn ? `\n💰 Qiymət: ${draft.price_azn.toLocaleString()} AZN` : ""}\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`;
+                                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                    void navigator.clipboard.writeText(txt).catch(() => {});
+                                  }
+                                }}
+                                title="Meta Business Suite paylaşım səhifəsini aç və mətni kopyala"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
+                              >
+                                <span>IG Yüklə</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </>
+                          )}
+                        </>
                       ) : (
                         <Link
                           href={`/listings?niche=${slot.niche}`}
