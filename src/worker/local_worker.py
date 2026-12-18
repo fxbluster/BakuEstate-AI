@@ -1185,6 +1185,65 @@ class BakuLocalWorker:
 
         return None
 
+    def _resolve_adaptive_params(
+        self,
+        listing: Dict[str, Any],
+        *,
+        channel_niche: str,
+        version_num: int,
+        params: Dict[str, Any],
+    ) -> Optional[Dict[str, Any]]:
+        """Runs 3-tier adaptive optimization once before script/video generation."""
+        if isinstance(params.get("_adaptive_selection"), dict):
+            return params["_adaptive_selection"]
+        try:
+            from src.worker.adaptive_optimizer import compute_adaptive_selection
+
+            agency_id = str(listing.get("agency_id") or "").strip() or None
+            settings_row = (
+                self.repo.get_agency_settings(agency_id)
+                if (self.repo.is_configured() and hasattr(self.repo, "get_agency_settings"))
+                else None
+            )
+            niche_rules = dict((settings_row or {}).get("niche_rules_json") or {})
+            prev_evo = (
+                niche_rules.get("adaptive_evolution")
+                if isinstance(niche_rules.get("adaptive_evolution"), dict)
+                else {}
+            )
+            recent_pubs: List[Dict[str, Any]] = []
+            if self.repo.is_configured():
+                try:
+                    p_resp = self.repo.session.get(
+                        self.repo._rest_url("publications"),
+                        headers=self.repo._headers(),
+                        params={
+                            "select": "channel_niche,status,published_at,views_count,avg_watch_sec,ner_score,render_versions(hook_type,duration_bucket)",
+                            "status": "eq.PUBLISHED",
+                            "order": "published_at.desc",
+                            "limit": "40",
+                        },
+                        timeout=self.repo.timeout,
+                    )
+                    if p_resp.status_code == 200:
+                        recent_pubs = p_resp.json() or []
+                except Exception:
+                    recent_pubs = []
+
+            adaptive_sel = compute_adaptive_selection(
+                recent_pubs,
+                channel_niche=str(channel_niche),
+                version_num=version_num,
+                prev_state=prev_evo,
+            )
+            if self.repo.is_configured() and agency_id and hasattr(self.repo, "upsert_agency_settings"):
+                niche_rules["adaptive_evolution"] = adaptive_sel["updated_state"]
+                self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": niche_rules})
+            return adaptive_sel
+        except Exception as exc:
+            logger.debug("Adaptive optimizer fallback to default A/B: %s", exc)
+            return None
+
     def _tag_render_ab_and_create_draft_publication(
         self,
         listing: Dict[str, Any],
@@ -1231,42 +1290,13 @@ class BakuLocalWorker:
         channel_niche = route_info.get("channel_niche") or "GENERAL"
 
         adaptive_meta: Dict[str, Any] = {}
-        try:
-            from src.worker.adaptive_optimizer import compute_adaptive_selection
-
-            agency_id = str(listing.get("agency_id") or "").strip() or None
-            settings_row = (
-                self.repo.get_agency_settings(agency_id)
-                if (self.repo.is_configured() and hasattr(self.repo, "get_agency_settings"))
-                else None
-            )
-            niche_rules = dict((settings_row or {}).get("niche_rules_json") or {})
-            prev_evo = niche_rules.get("adaptive_evolution") if isinstance(niche_rules.get("adaptive_evolution"), dict) else {}
-            recent_pubs: List[Dict[str, Any]] = []
-            if self.repo.is_configured():
-                try:
-                    p_resp = self.repo.session.get(
-                        self.repo._rest_url("publications"),
-                        headers=self.repo._headers(),
-                        params={
-                            "select": "channel_niche,status,published_at,views_count,avg_watch_sec,ner_score,render_versions(hook_type,duration_bucket)",
-                            "status": "eq.PUBLISHED",
-                            "order": "published_at.desc",
-                            "limit": "40",
-                        },
-                        timeout=self.repo.timeout,
-                    )
-                    if p_resp.status_code == 200:
-                        recent_pubs = p_resp.json() or []
-                except Exception:
-                    recent_pubs = []
-
-            adaptive_sel = compute_adaptive_selection(
-                recent_pubs,
-                channel_niche=str(channel_niche),
-                version_num=version_num,
-                prev_state=prev_evo,
-            )
+        adaptive_sel = self._resolve_adaptive_params(
+            listing,
+            channel_niche=str(channel_niche),
+            version_num=version_num,
+            params=params,
+        )
+        if adaptive_sel:
             if not params.get("hook_type"):
                 hook_type = adaptive_sel["hook_type"]
             if not params.get("duration_bucket") and not (duration and isinstance(duration, (int, float))):
@@ -1277,11 +1307,6 @@ class BakuLocalWorker:
                 "evolution_verdict": adaptive_sel["verdict"],
                 "evolution_rationale": adaptive_sel["rationale_az"],
             }
-            if self.repo.is_configured() and agency_id and hasattr(self.repo, "upsert_agency_settings"):
-                niche_rules["adaptive_evolution"] = adaptive_sel["updated_state"]
-                self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": niche_rules})
-        except Exception as exc:
-            logger.debug("Adaptive optimizer fallback to default A/B: %s", exc)
 
         res = render_result or {}
         tts_engine_used = res.get("tts_engine_used") or route_info.get("voice_engine")
@@ -1424,12 +1449,27 @@ class BakuLocalWorker:
                     "version_num": latest.get("version_num"),
                 }
 
-        niche_route = str(listing.get("canonical_niche") or "GENERAL").upper()
+        niche_route = str(route_info.get("channel_niche") or listing.get("canonical_niche") or "GENERAL").upper()
         self._set_live_flow("SCRIPT_TTS", niche=niche_route, listing=listing)
+
+        next_ver = self.repo.get_next_render_version_num(listing_id) if (listing_id and self.repo.is_configured()) else 1
+        adaptive_sel = self._resolve_adaptive_params(
+            listing,
+            channel_niche=niche_route,
+            version_num=next_ver,
+            params=params,
+        )
+        effective_params = dict(params)
+        if adaptive_sel:
+            effective_params["_adaptive_selection"] = adaptive_sel
+        effective_script_angle = params.get("script_angle") or (
+            f"{adaptive_sel['hook_type']} ({adaptive_sel['micro_style']})"
+            if adaptive_sel
+            else None
+        )
 
         render_version = None
         if listing_id and self.repo.is_configured():
-            next_ver = self.repo.get_next_render_version_num(listing_id)
             render_version = self.repo.create_render_version(
                 listing_id=listing_id,
                 version_num=next_ver,
@@ -1438,7 +1478,7 @@ class BakuLocalWorker:
                 trigger_reason="AUTO_INITIAL",
                 voice_engine=voice_engine,
                 voice_id=voice_id,
-                script_angle=params.get("script_angle"),
+                script_angle=effective_script_angle,
                 model_id=params.get("model_id"),
             )
 
@@ -1448,7 +1488,7 @@ class BakuLocalWorker:
             listing,
             voice_engine=voice_engine,
             voice_id=voice_id,
-            script_angle=params.get("script_angle"),
+            script_angle=effective_script_angle,
             model_id=params.get("model_id"),
             trigger_reason="AUTO_INITIAL",
             skip_telegram_dispatch=True,
@@ -1469,7 +1509,7 @@ class BakuLocalWorker:
             res["version_num"] = render_version.get("version_num")
 
         niche_route = str(listing.get("canonical_niche") or "GENERAL").upper()
-        self._tag_render_ab_and_create_draft_publication(listing, res, params, route_info=route_info)
+        self._tag_render_ab_and_create_draft_publication(listing, res, effective_params, route_info=route_info)
         self._set_live_flow("READY", niche=niche_route, listing=listing)
         return res
 
@@ -1546,7 +1586,7 @@ class BakuLocalWorker:
             res["version_num"] = render_version.get("version_num")
 
         niche_route = str(listing.get("canonical_niche") or "GENERAL").upper()
-        self._tag_render_ab_and_create_draft_publication(listing, res, params, route_info=route_info)
+        self._tag_render_ab_and_create_draft_publication(listing, res, effective_params, route_info=route_info)
         self._set_live_flow("READY", niche=niche_route, listing=listing)
         return res
 
