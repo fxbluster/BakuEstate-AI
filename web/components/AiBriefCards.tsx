@@ -50,7 +50,7 @@ export function AiBriefCards({
       const cacheKey = `bakuestate_ai_brief_${scope}_v3`;
       if (!force && typeof window !== "undefined") {
         try {
-          const raw = window.sessionStorage.getItem(cacheKey);
+          const raw = window.localStorage.getItem(cacheKey);
           if (raw) {
             const cached = JSON.parse(raw) as {
               key?: string;
@@ -93,7 +93,7 @@ export function AiBriefCards({
         setState({ loading: false, data: json.data });
         if (typeof window !== "undefined") {
           try {
-            window.sessionStorage.setItem(
+            window.localStorage.setItem(
               cacheKey,
               JSON.stringify({ key: snapshotKey, data: json.data })
             );

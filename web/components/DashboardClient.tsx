@@ -578,7 +578,7 @@ export function DashboardClient({
       const cacheKey = "bakuestate_ai_liveness_v2";
       if (!force && typeof window !== "undefined") {
         try {
-          const raw = window.sessionStorage.getItem(cacheKey);
+          const raw = window.localStorage.getItem(cacheKey);
           if (raw) {
             const cached = JSON.parse(raw) as {
               key?: string;
@@ -635,7 +635,7 @@ export function DashboardClient({
         setLivenessAi({ loading: false, ...json.data.liveness });
         if (typeof window !== "undefined") {
           try {
-            window.sessionStorage.setItem(
+            window.localStorage.setItem(
               cacheKey,
               JSON.stringify({
                 key: livenessFingerprint,
@@ -799,7 +799,7 @@ export function DashboardClient({
       const cacheKey = "bakuestate_ai_render_report_v2";
       if (!force && typeof window !== "undefined") {
         try {
-          const raw = window.sessionStorage.getItem(cacheKey);
+          const raw = window.localStorage.getItem(cacheKey);
           if (raw) {
             const cached = JSON.parse(raw) as {
               key?: string;
@@ -855,7 +855,7 @@ export function DashboardClient({
         setRenderReportAi({ loading: false, ...json.data.liveness });
         if (typeof window !== "undefined") {
           try {
-            window.sessionStorage.setItem(
+            window.localStorage.setItem(
               cacheKey,
               JSON.stringify({
                 key: renderReportFingerprint,
@@ -909,7 +909,7 @@ export function DashboardClient({
         throw new Error(json.error || "Yoxlama başladıla bilmədi.");
       }
 
-      const deadline = Date.now() + 45_000;
+      const deadline = Date.now() + 120_000;
       let finishedStatus = "QUEUED";
       let finishedAt: string | null = null;
       let errMsg: string | null = null;

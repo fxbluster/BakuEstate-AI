@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { WorkerStatusBadge, WorkerStatusProvider } from "./WorkerStatusBadge";
 import { CockpitCardHUD } from "./CockpitCardHUD";
+import { AutoRefreshWatcher } from "./AutoRefreshWatcher";
 import { CopilotProvider, useCopilot } from "@/lib/copilot-context";
 import { createClient } from "@/lib/supabase/client";
 import { AgentHubDrawer } from "./hub/AgentHubDrawer";
@@ -255,6 +256,7 @@ function AppShellContent({
 
       {/* Main Content Area */}
       <main className="flex-1 md:pl-64 pb-20 md:pb-8">
+        <AutoRefreshWatcher />
         <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
           {pathname === "/" && <CockpitCardHUD agencyId={member?.agency_id} />}
           {children}
