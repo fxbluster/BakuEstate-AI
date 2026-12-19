@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Award,
   CheckCircle2,
@@ -9,8 +9,10 @@ import {
   FlaskConical,
   Hourglass,
   PauseCircle,
+  Play,
   Sparkles,
   TrendingUp,
+  X,
 } from "lucide-react";
 import type { EnrichedPublication } from "./AnalyticsClient";
 
@@ -238,6 +240,8 @@ export function AdaptiveEvolutionPanel({
 }) {
   const nowMs = Date.now();
   const maturationMs = 48 * 60 * 60 * 1000;
+  const [previewRender, setPreviewRender] = useState<RecentCreativeRender | null>(null);
+  const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
 
   const nicheCards = useMemo(() => {
     return NICHE_META.map((meta) => {
@@ -639,7 +643,11 @@ export function AdaptiveEvolutionPanel({
                   : tags?.pacing_profile === "calm"
                     ? "Sakit temp"
                     : "Balanslı temp";
-              const thumb = rv.thumbnail_url || rv.ab_metadata?.cover_cdn_url || null;
+              const hasCover = Boolean(rv.ab_metadata?.cover_cdn_url || rv.thumbnail_url);
+              const thumb = hasCover
+                ? `/api/media/render/${encodeURIComponent(rv.id)}?kind=cover`
+                : null;
+              const isThumbBroken = Boolean(brokenThumbs[rv.id]);
               const priceLabel =
                 typeof rv.price_azn === "number" && rv.price_azn > 0
                   ? `${Math.round(rv.price_azn).toLocaleString("en-US")} ₼`
@@ -658,17 +666,30 @@ export function AdaptiveEvolutionPanel({
                   className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-3.5 space-y-3"
                 >
                   <div className="flex items-start gap-3">
-                    {thumb ? (
-                      <img
-                        src={thumb}
-                        alt={rv.title || "Video"}
-                        className="h-16 w-12 shrink-0 rounded-lg border border-slate-700/80 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-16 w-12 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-[10px] text-slate-500">
-                        Video
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRender(rv)}
+                      title="Videonu izlə"
+                      className="group relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-700/80 bg-slate-900 focus:outline-none focus:ring-2 focus:ring-gold-400/50"
+                    >
+                      {thumb && !isThumbBroken ? (
+                        <img
+                          src={thumb}
+                          alt={rv.title || "Video"}
+                          onError={() =>
+                            setBrokenThumbs((prev) => ({ ...prev, [rv.id]: true }))
+                          }
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-slate-900 text-gold-300">
+                          <Play className="h-4 w-4 fill-gold-300/20" />
+                        </div>
+                      )}
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition group-hover:opacity-100">
+                        <Play className="h-4 w-4 text-white fill-white/80" />
+                      </span>
+                    </button>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 text-[11px] min-w-0">
@@ -691,12 +712,21 @@ export function AdaptiveEvolutionPanel({
                           {typeof rv.duration_seconds === "number" ? ` · ${rv.duration_seconds.toFixed(0)} san` : ""}
                         </span>
                         {rv.bina_id && (
-                          <Link
-                            href={`/listings/${rv.bina_id}`}
-                            className="shrink-0 font-medium text-gold-300 hover:underline"
-                          >
-                            Elana bax →
-                          </Link>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewRender(rv)}
+                              className="inline-flex items-center gap-1 font-medium text-sky-300 hover:underline"
+                            >
+                              <Play className="h-3 w-3" /> İzlə
+                            </button>
+                            <Link
+                              href={`/listings/${rv.bina_id}`}
+                              className="font-medium text-gold-300 hover:underline"
+                            >
+                              Elana bax →
+                            </Link>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -854,6 +884,48 @@ export function AdaptiveEvolutionPanel({
           </div>
         )}
       </div>
+
+      {/* In-Page Video Preview Modal */}
+      {previewRender && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewRender(null)}
+        >
+          <div
+            className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-slate-700 bg-obsidian-950 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-gold-300">
+                  {previewRender.ab_metadata?.target_account_handle || "@bakuestate.official"}
+                  {previewRender.bina_id ? ` · #${previewRender.bina_id}` : ""}
+                </div>
+                <div className="truncate text-xs text-slate-200">
+                  {previewRender.title || "Video"}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewRender(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                aria-label="Bağla"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="bg-black">
+              <video
+                src={`/api/media/render/${encodeURIComponent(previewRender.id)}`}
+                controls
+                autoPlay
+                playsInline
+                className="aspect-[9/16] max-h-[75vh] w-full object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
