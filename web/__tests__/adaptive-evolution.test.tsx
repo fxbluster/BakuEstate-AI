@@ -41,6 +41,26 @@ describe("AdaptiveEvolutionPanel Creative Playbook & Replication", () => {
             },
           ],
         }}
+        recentRenders={[
+          {
+            id: "rv-1",
+            version_num: 1,
+            duration_seconds: 17,
+            bina_id: "6712345",
+            title: "Dəniz mənzərəli torpaq",
+            ab_metadata: {
+              target_account_handle: "@bakuestate.premium",
+              explore_mode: "EXPLORE",
+              creative_tags: {
+                opener_type: "scenic_view",
+                pacing_profile: "calm",
+                has_visual_insert: true,
+                has_interactive_cta: true,
+                concept_summary_az: "Dəniz mənzərəsini önə çıxaran video.",
+              },
+            },
+          },
+        ]}
         publications={[]}
       />
     );
@@ -50,5 +70,8 @@ describe("AdaptiveEvolutionPanel Creative Playbook & Replication", () => {
     expect(screen.getAllByText(/1\.7x/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Çapraz Hesab Yoxlamaları/i)).toBeTruthy();
     expect(screen.getByText(/Qonaq otağı \+ qiymət sualı/i)).toBeTruthy();
+    expect(screen.getByText(/Son Hazırlanan Videolar/i)).toBeTruthy();
+    expect(screen.getByText(/Dəniz mənzərəsini önə çıxaran video\./i)).toBeTruthy();
+    expect(screen.getByText(/Ekran kartı: Var/i)).toBeTruthy();
   });
 });

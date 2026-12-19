@@ -8,7 +8,11 @@ import {
   type NicheFilter,
 } from "@/components/AnalyticsClient";
 import { loadAgencyGrowthRoadmap } from "@/lib/growth-roadmap-server";
-import type { AdaptiveEvolutionMap, CreativePlaybook } from "@/components/AdaptiveEvolutionPanel";
+import type {
+  AdaptiveEvolutionMap,
+  CreativePlaybook,
+  RecentCreativeRender,
+} from "@/components/AdaptiveEvolutionPanel";
 import type {
   ChannelNiche,
   GrowthRoadmapPayload,
@@ -112,7 +116,7 @@ export default async function AnalyticsPage({
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  const [summaryRes, pubsRes, settingsRes] = await Promise.all([
+  const [summaryRes, pubsRes, settingsRes, recentRendersRes] = await Promise.all([
     supabase.rpc("get_analytics_summary", { p_days: days }),
     pubsQuery.range(from, to),
     member?.agency_id
@@ -122,6 +126,17 @@ export default async function AnalyticsPage({
           .eq("agency_id", member.agency_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    member?.agency_id
+      ? supabase
+          .from("render_versions")
+          .select(
+            "id, listing_id, version_num, status, duration_seconds, created_at, ab_metadata, listings!inner(bina_id, title, agency_id)"
+          )
+          .eq("listings.agency_id", member.agency_id)
+          .eq("status", "COMPLETED")
+          .order("created_at", { ascending: false })
+          .limit(12)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   const nicheRulesObj = (
@@ -248,6 +263,28 @@ export default async function AnalyticsPage({
     hasNextPage: from + enrichedPublications.length < totalCount,
   };
 
+  const recentRenders: RecentCreativeRender[] = (
+    (recentRendersRes.data as Array<{
+      id: string;
+      version_num?: number | null;
+      duration_seconds?: number | string | null;
+      created_at?: string | null;
+      ab_metadata?: Record<string, unknown> | null;
+      listings?: { bina_id?: string | null; title?: string | null } | Array<{ bina_id?: string | null; title?: string | null }> | null;
+    }> | null) ?? []
+  ).map((r) => {
+    const l = Array.isArray(r.listings) ? r.listings[0] : r.listings;
+    return {
+      id: r.id,
+      version_num: r.version_num ?? 1,
+      duration_seconds: r.duration_seconds != null ? Number(r.duration_seconds) : null,
+      created_at: r.created_at ?? null,
+      bina_id: l?.bina_id ?? null,
+      title: l?.title ?? null,
+      ab_metadata: (r.ab_metadata as RecentCreativeRender["ab_metadata"]) ?? null,
+    };
+  });
+
   return (
     <AnalyticsClient
       publications={enrichedPublications}
@@ -262,6 +299,7 @@ export default async function AnalyticsPage({
       initialRoadmap={initialRoadmap}
       adaptiveEvolution={adaptiveEvolution}
       creativePlaybook={creativePlaybook}
+      recentRenders={recentRenders}
       memberRole={member?.role ?? null}
     />
   );

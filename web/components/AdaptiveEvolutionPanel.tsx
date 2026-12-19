@@ -80,6 +80,27 @@ export interface CreativePlaybook {
   replication_queue?: CreativeReplicationItem[];
 }
 
+export interface RecentCreativeRender {
+  id: string;
+  version_num?: number | null;
+  duration_seconds?: number | null;
+  created_at?: string | null;
+  bina_id?: string | null;
+  title?: string | null;
+  ab_metadata?: {
+    target_account_handle?: string;
+    channel_niche?: string;
+    explore_mode?: string;
+    creative_tags?: {
+      opener_type?: string;
+      pacing_profile?: string;
+      has_interactive_cta?: boolean;
+      has_visual_insert?: boolean;
+      concept_summary_az?: string;
+    };
+  } | null;
+}
+
 export type AdaptiveEvolutionMap = Record<string, AdaptiveNicheState>;
 
 const NICHE_META: Array<{
@@ -173,10 +194,12 @@ function OutcomeBadge({ outcome }: { outcome?: string }) {
 export function AdaptiveEvolutionPanel({
   evolution,
   creativePlaybook = null,
+  recentRenders = [],
   publications,
 }: {
   evolution: AdaptiveEvolutionMap | null;
   creativePlaybook?: CreativePlaybook | null;
+  recentRenders?: RecentCreativeRender[];
   publications: EnrichedPublication[];
 }) {
   const nowMs = Date.now();
@@ -527,6 +550,107 @@ export function AdaptiveEvolutionPanel({
             </div>
           )}
         </div>
+      </div>
+
+      {/* Recent Videos — What AI Changed */}
+      <div className="exec-card p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-100">
+              Son Hazırlanan Videolar — AI Nəyi Dəyişib?
+            </h3>
+            <p className="text-xs text-slate-400">
+              Hər yeni videoda AI-ın seçdiyi giriş, temp, ekran kartı və sual detalları
+            </p>
+          </div>
+          <span className="text-xs text-slate-500">{recentRenders.length} video</span>
+        </div>
+
+        {recentRenders.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-5 text-center text-xs text-slate-400">
+            Hələ yeni video qeydə alınmayıb.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {recentRenders.map((rv) => {
+              const tags = rv.ab_metadata?.creative_tags;
+              const mode = String(rv.ab_metadata?.explore_mode ?? "EXPLOIT").toUpperCase();
+              const modeLabel =
+                mode === "EXPLORE"
+                  ? "Yeni Kəşf"
+                  : mode === "REPLICATE"
+                    ? "Çapraz Yoxlama"
+                    : "Əsas Strategiya";
+              const modeCls =
+                mode === "EXPLORE"
+                  ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                  : mode === "REPLICATE"
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border-slate-700 bg-slate-800/70 text-slate-300";
+              const pacingLabel =
+                tags?.pacing_profile === "fast"
+                  ? "Sürətli temp"
+                  : tags?.pacing_profile === "calm"
+                    ? "Sakit temp"
+                    : "Balanslı temp";
+
+              return (
+                <div
+                  key={rv.id}
+                  className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 text-[11px]">
+                        <span className="font-semibold text-gold-300">
+                          {rv.ab_metadata?.target_account_handle || "@bakuestate.official"}
+                        </span>
+                        {rv.bina_id && <span className="text-slate-500">#{rv.bina_id}</span>}
+                        {typeof rv.duration_seconds === "number" && (
+                          <span className="text-slate-500">· {rv.duration_seconds.toFixed(0)}s</span>
+                        )}
+                      </div>
+                      <div className="text-xs font-medium text-slate-100 truncate">
+                        {rv.title || "Əmlak videosu"}
+                      </div>
+                    </div>
+                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${modeCls}`}>
+                      {modeLabel}
+                    </span>
+                  </div>
+
+                  {tags ? (
+                    <>
+                      <div className="text-xs text-slate-300">
+                        {tags.concept_summary_az || "Kreativ ssenari tətbiq olunub."}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 text-[10px]">
+                        {tags.opener_type && (
+                          <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                            Giriş: {tags.opener_type}
+                          </span>
+                        )}
+                        <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                          {pacingLabel}
+                        </span>
+                        <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                          {tags.has_visual_insert ? "Ekran kartı: Var" : "Ekran kartı: Yoxdur"}
+                        </span>
+                        <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                          {tags.has_interactive_cta ? "Son sual: Var" : "Standart CTA"}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-[11px] text-slate-500">
+                      Standart şablonla hazırlanıb (kreativ teq yoxdur).
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Experiment History */}
