@@ -77,10 +77,16 @@ class PropertyVisualProfile:
     hook_sentence_az: str = ""            # 1-sentence punchy Azerbaijani marketing hook for video script
     standout_features: list[str] = field(default_factory=list)
     photo_plan: list[dict[str, Any]] = field(default_factory=list)
+    creative_plan: Any = None
     is_fallback: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         """Serializes visual profile to a dictionary."""
+        cp_dict = (
+            self.creative_plan.model_dump()
+            if hasattr(self.creative_plan, "model_dump")
+            else (self.creative_plan if isinstance(self.creative_plan, dict) else None)
+        )
         return {
             "renovation_quality": self.renovation_quality,
             "floor_and_ceiling": self.floor_and_ceiling,
@@ -89,6 +95,7 @@ class PropertyVisualProfile:
             "hook_sentence_az": self.hook_sentence_az,
             "standout_features": list(self.standout_features),
             "photo_plan": list(self.photo_plan),
+            "creative_plan": cp_dict,
             "is_fallback": self.is_fallback,
         }
 
@@ -384,6 +391,11 @@ def analyze_listing_photos(
     image_paths: Sequence[Path | str],
     api_key: str | None = None,
     timeout: float = DEFAULT_VISION_TIMEOUT,
+    *,
+    listing: dict[str, Any] | None = None,
+    creative_playbook: dict[str, Any] | None = None,
+    explore_mode: str = "EXPLOIT",
+    replication_blueprint: dict[str, Any] | None = None,
 ) -> PropertyVisualProfile:
     """Analyzes listing photos via Google Gemini Vision API.
 
@@ -414,9 +426,34 @@ def analyze_listing_photos(
         logger.warning("None of the selected images could be encoded; returning fallback PropertyVisualProfile.")
         return PropertyVisualProfile(is_fallback=True)
 
+    listing_ctx = ""
+    if isinstance(listing, dict) and listing:
+        listing_ctx = (
+            f"\nELAN MƏLUMATLARI: Başlıq={listing.get('title', '')}, "
+            f"Qiymət={listing.get('price', '')} AZN, Ünvan={listing.get('location') or listing.get('address') or 'Bakı'}, "
+            f"Otaq={listing.get('rooms', '')}, Sahə={listing.get('area', '')} m², "
+            f"Kupça={'Bəli' if listing.get('has_bill_of_sale', True) else 'Qeyd edilməyib'}.\n"
+        )
+
+    playbook_ctx = ""
+    if isinstance(creative_playbook, dict):
+        proven = [r.get("rule_text") for r in (creative_playbook.get("proven_rules") or []) if isinstance(r, dict) and r.get("rule_text")]
+        anti = [r.get("rule_text") for r in (creative_playbook.get("anti_patterns") or []) if isinstance(r, dict) and r.get("rule_text")]
+        if proven or anti:
+            playbook_ctx = f"\nPLAYBOOK QAYDALARI: İşləyənlər={proven[:5]} | İşləməyənlər={anti[:3]}\n"
+
+    mode_upper = str(explore_mode or "EXPLOIT").upper()
+    if mode_upper == "REPLICATE" and isinstance(replication_blueprint, dict):
+        mode_ctx = f"\nREJİM: REPLICATE — Bu uğurlu konsepti yeni elanın fotolarına uyğunlaşdır: {replication_blueprint}\n"
+    elif mode_upper == "EXPLORE":
+        mode_ctx = "\nREJİM: EXPLORE — Şablonlara ilişmə, tamamilə təzə kreativ açılış, sürət, sual və vizual kart ideyası yarat!\n"
+    else:
+        mode_ctx = "\nREJİM: EXPLOIT — Playbook-dakı sübut olunmuş güclü qaydaları tətbiq et.\n"
+
     prompt_text = (
-        "Sən Bakı əmlak bazarında çalışan peşəkar daşınmaz əmlak eksperti və Reels video kopirayterisən.\n"
+        "Sən Bakı əmlak bazarında çalışan peşəkar daşınmaz əmlak eksperti, Reels rejissoru və kopirayterisən.\n"
         f"Sənə 0-dan {len(encoded_images) - 1}-ə qədər nömrələnmiş {len(encoded_images)} əmlak fotosu göndərilib.\n"
+        f"{listing_ctx}{playbook_ctx}{mode_ctx}"
         "Fotoları diqqətlə analiz et və YALNIZ aşağıdakı sxemdə etibarlı JSON obyekti qaytar:\n"
         "{\n"
         '  "renovation_quality": "euro" | "modern_luxury" | "scandinavian" | "classic" | "needs_repair" | "standard",\n'
@@ -433,13 +470,20 @@ def analyze_listing_photos(
         '      "quality_score": 8,\n'
         '      "caption_az": "Bu konkret şəkildə real görünən detal haqqında 1 qısa, təbii Azərbaycan cümləsi"\n'
         "    }\n"
-        "  ]\n"
+        "  ],\n"
+        '  "creative_plan": {\n'
+        '    "transition_duration": 0.5,\n'
+        '    "slides": [{"photo_index": 0, "motion_profile": "push_in"|"push_out"|"pan_left_to_right"|"pan_right_to_left"|"tilt_up"|"tilt_down", "transition_to_next": "smoothleft"|"smoothright"|"fade"|"zoomin", "spoken_text": "Azərbaycanca səsləndirmə cümləsi"}],\n'
+        '    "badge_overrides": {"hero": {"enabled": true, "hook_text": "Qısa başlıq", "end_time": 3.2}, "top_pill": {"enabled": true, "text": ""}, "cta": {"enabled": true, "line1": "", "line2": "", "start_sec_before_end": 6.0}},\n'
+        '    "subtitle_style": {"margin_v": 540, "font_size": 52, "primary_color": "#FFFFFF", "accent_color": "#FFD43B", "extra_highlight_words": []},\n'
+        '    "visual_inserts": [{"type": "location_card"|"price_compare_card", "title": "Başlıq", "body": "Qısa məlumat", "at_slide_index": 1, "y_pos": 360}],\n'
+        '    "creative_tags": {"opener_type": "snake_case_tag", "pacing_profile": "fast"|"balanced"|"calm", "has_interactive_cta": true, "has_visual_insert": false, "concept_summary_az": "1 cümləlik kreativ izah"}\n'
+        "  }\n"
         "}\n"
         "QAYDALAR:\n"
         "- Hər foto üçün `photos` siyahısında uyğun `index` daxil et.\n"
-        "- Eyni otağın və ya bucağın demək olar ki eyni təkrarıdırsa `is_duplicate: true` qeyd et.\n"
-        "- `caption_az` yalnız həmin fotoda görünəni təsvir etsin (başqa otaqdan və ya kupçadan bəhs etmə).\n"
-        "- Fotolarda görünməyən heç bir detalı uydurma.\n"
+        "- `creative_plan.slides` minimum 2, maksimum 8 slayddan ibarət olsun; ən cəlbedici şəkli 1-ci qoy.\n"
+        "- Fotolarda görünməyən heç bir detalı uydurma, kupça yoxdursa kupçalı yazma.\n"
         "- Yalnız düzgün JSON qaytar."
     )
 
@@ -509,6 +553,18 @@ def analyze_listing_photos(
             candidate_list,
             parsed_dict.get("photos") if isinstance(parsed_dict, dict) else None,
         )
+        raw_creative = parsed_dict.get("creative_plan") if isinstance(parsed_dict, dict) else None
+        if isinstance(raw_creative, dict):
+            from src.ai.creative_spec import validate_and_clamp_creative_spec
+
+            validated_cp = validate_and_clamp_creative_spec(
+                raw_creative,
+                num_candidate_images=len(candidate_list),
+            )
+            if validated_cp is not None:
+                for slide in validated_cp.slides:
+                    slide.photo_path = str(candidate_list[slide.photo_index])
+                profile.creative_plan = validated_cp
         profile.is_fallback = False
         return profile
 

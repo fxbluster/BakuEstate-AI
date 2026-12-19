@@ -118,3 +118,57 @@ def test_kinetic_subtitles_custom_colors_and_extra_highlights(tmp_path):
     content = ass.read_text(encoding="utf-8")
     assert "&H00EAEAEA&" in content
     assert "&H00112233&" in content
+
+
+def test_vision_analyzer_resolves_creative_plan(tmp_path, monkeypatch):
+    import json
+    from PIL import Image
+    from src.ai import vision_analyzer
+
+    img1 = tmp_path / "p1.jpg"
+    img2 = tmp_path / "p2.jpg"
+    im1 = Image.new("RGB", (64, 64), (10, 20, 30))
+    for y in range(0, 64, 8):
+        for x in range(64):
+            im1.putpixel((x, y), (240, 240, 240))
+    im1.save(img1)
+    im2 = Image.new("RGB", (64, 64), (200, 180, 150))
+    for x in range(0, 64, 8):
+        for y in range(64):
+            im2.putpixel((x, y), (20, 20, 20))
+    im2.save(img2)
+
+    mock_json = {
+        "renovation_quality": "euro",
+        "hook_sentence_az": "Əla fürsət!",
+        "photos": [
+            {"index": 0, "room_type": "exterior", "quality_score": 7, "caption_az": "Bina."},
+            {"index": 1, "room_type": "living_room", "quality_score": 9, "caption_az": "Qonaq otağı."},
+        ],
+        "creative_plan": {
+            "transition_duration": 0.6,
+            "slides": [
+                {"photo_index": 1, "motion_profile": "push_in", "transition_to_next": "zoomin", "spoken_text": "Bu işıqlı qonaq otağına baxın!"},
+                {"photo_index": 0, "motion_profile": "pan_left_to_right", "transition_to_next": "fade", "spoken_text": "Sizcə bu ev qiymətinə dəyərmi?"},
+            ],
+            "badge_overrides": {"hero": {"enabled": True, "hook_text": "Sizcə dəyərmi?", "end_time": 3.0}},
+            "creative_tags": {"opener_type": "best_interior_question", "pacing_profile": "fast", "has_interactive_cta": True, "has_visual_insert": False, "concept_summary_az": "Best room opener"},
+        },
+    }
+
+    class FakeResp:
+        status_code = 200
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": json.dumps(mock_json)}]}}]}
+
+    monkeypatch.setattr(vision_analyzer.requests, "post", lambda *a, **kw: FakeResp())
+    profile = vision_analyzer.analyze_listing_photos(
+        [img1, img2],
+        api_key="test-key",
+        listing={"title": "2 otaqlı", "price": 120000, "location": "Yasamal"},
+        explore_mode="EXPLORE",
+    )
+    assert profile.creative_plan is not None
+    assert profile.creative_plan.slides[0].photo_path == str(img2)
+    assert profile.creative_plan.slides[1].photo_path == str(img1)
+    assert profile.creative_plan.badge_overrides.hero.hook_text == "Sizcə dəyərmi?"
