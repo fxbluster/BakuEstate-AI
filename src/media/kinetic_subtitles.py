@@ -79,22 +79,29 @@ def escape_ffmpeg_path(path: Path) -> str:
     return posix_path
 
 
-def highlight_keywords_in_text(text: str) -> str:
+def highlight_keywords_in_text(
+    text: str,
+    *,
+    primary_color: str = COLOR_BASE,
+    accent_color: str = COLOR_GOLD,
+    extra_highlight_words: Optional[List[str]] = None,
+) -> str:
     """
-    Scans words in the chunk. If a word stem matches Gold or Mint categories,
-    wraps it in color override tags. Numbers / prices are highlighted in Gold.
+    Scans words in the chunk. If a word stem matches Gold, Mint, or extra highlight stems,
+    wraps it in color override tags. Numbers / prices are highlighted in accent_color.
     """
     words = text.split()
     styled_words = []
+    extra_stems = [az_lower(w) for w in (extra_highlight_words or []) if w]
 
     for w in words:
         clean = az_lower(re.sub(r'[^a-zA-Z0-9əöğçşıüƏÖĞÇŞIÜ]', '', w))
         has_digit = any(char.isdigit() for char in w)
 
         if any(clean.startswith(stem) for stem in MINT_STEMS):
-            styled_words.append(f"{{\\c{COLOR_MINT}}}{w}{{\\c{COLOR_BASE}}}")
-        elif has_digit or any(clean.startswith(stem) for stem in GOLD_STEMS):
-            styled_words.append(f"{{\\c{COLOR_GOLD}}}{w}{{\\c{COLOR_BASE}}}")
+            styled_words.append(f"{{\\c{COLOR_MINT}}}{w}{{\\c{primary_color}}}")
+        elif has_digit or any(clean.startswith(stem) for stem in GOLD_STEMS) or any(clean.startswith(stem) for stem in extra_stems):
+            styled_words.append(f"{{\\c{accent_color}}}{w}{{\\c{primary_color}}}")
         else:
             styled_words.append(w)
 
@@ -172,7 +179,10 @@ def convert_srt_to_kinetic_ass(
     margin_v: int = 540,
     margin_v_cta: int = 540,
     cta_start_time: Optional[float] = None,
-    font_size: int = 52
+    font_size: int = 52,
+    primary_color: str = COLOR_BASE,
+    accent_color: str = COLOR_GOLD,
+    extra_highlight_words: Optional[List[str]] = None,
 ) -> Path:
     """
     Converts an SRT file into modern kinetic ASS subtitles with:
@@ -194,8 +204,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: KineticSub,{font_name},{font_size},{COLOR_BASE},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1.2,0,1,2.8,3.4,2,60,60,{margin_v},1
-Style: KineticSubCTA,{font_name},{font_size},{COLOR_BASE},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1.2,0,1,2.8,3.4,2,60,60,{margin_v_cta},1
+Style: KineticSub,{font_name},{font_size},{primary_color},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1.2,0,1,2.8,3.4,2,60,60,{margin_v},1
+Style: KineticSubCTA,{font_name},{font_size},{primary_color},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1.2,0,1,2.8,3.4,2,60,60,{margin_v_cta},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -228,7 +238,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                             style_name = "KineticSubCTA"
 
                         # Add micro-bounce spring effect + keyword styling
-                        styled_body = highlight_keywords_in_text(chunk_text)
+                        styled_body = highlight_keywords_in_text(
+                            chunk_text,
+                            primary_color=primary_color,
+                            accent_color=accent_color,
+                            extra_highlight_words=extra_highlight_words,
+                        )
                         kinetic_line = f"{{\\t(0,90,\\fscx108\\fscy108)\\t(90,180,\\fscx100\\fscy100)}}{styled_body}"
                         dialogues.append(f"Dialogue: 0,{ass_start},{ass_end},{style_name},,0,0,0,,{kinetic_line}")
 
@@ -263,8 +278,8 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: KineticSub,{font_name},{font_size},{COLOR_BASE},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1.2,0,1,2.8,3.4,2,60,60,{margin_v},1
-Style: KineticSubCTA,{font_name},{font_size},{COLOR_BASE},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1.2,0,1,2.8,3.4,2,60,60,{margin_v_cta},1
+Style: KineticSub,{font_name},{font_size},{primary_color},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1.2,0,1,2.8,3.4,2,60,60,{margin_v},1
+Style: KineticSubCTA,{font_name},{font_size},{primary_color},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,1.2,0,1,2.8,3.4,2,60,60,{margin_v_cta},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

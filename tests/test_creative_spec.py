@@ -72,3 +72,49 @@ def test_validate_returns_none_when_fewer_than_two_slides_or_empty_speech():
         )
         is None
     )
+
+
+def test_glass_badge_hook_text_and_info_insert_card(tmp_path):
+    from PIL import Image
+    from src.media.glass_badge import create_hero_badge, create_info_insert_card
+
+    hero_out = tmp_path / "hero.png"
+    create_hero_badge(
+        {"price": 120000, "location": "Yasamal", "rooms": 3, "area": 95},
+        output_path=hero_out,
+        hook_text="Diqqət: Bu qiymətə nadir təklif!",
+    )
+    with Image.open(hero_out) as im:
+        assert im.size == (940, 280)
+    create_hero_badge(
+        {"price": 120000, "location": "Yasamal"},
+        output_path=hero_out,
+        width=920,
+        height=220,
+        hook_text="Diqqət!",
+    )
+    with Image.open(hero_out) as im:
+        assert im.size == (920, 260)
+
+    ins_out = tmp_path / "insert.png"
+    create_info_insert_card("İnşaatçılar m.", "Piyada 4 dəqiqə məsafə", ins_out, card_type="location_card", y_pos=360)
+    with Image.open(ins_out) as im:
+        assert im.size == (1080, 1920)
+
+
+def test_kinetic_subtitles_custom_colors_and_extra_highlights(tmp_path):
+    from src.media.kinetic_subtitles import convert_srt_to_kinetic_ass
+
+    srt = tmp_path / "in.srt"
+    srt.write_text("1\n00:00:00,000 --> 00:00:02,000\nMetroya yaxın ev\n", encoding="utf-8")
+    ass = tmp_path / "out.ass"
+    convert_srt_to_kinetic_ass(
+        srt,
+        ass,
+        primary_color="&H00EAEAEA&",
+        accent_color="&H00112233&",
+        extra_highlight_words=["metroya"],
+    )
+    content = ass.read_text(encoding="utf-8")
+    assert "&H00EAEAEA&" in content
+    assert "&H00112233&" in content

@@ -118,6 +118,9 @@ def create_hero_badge(
     """
     style_key = archetype.lower() if archetype.lower() in ARCHETYPE_STYLES else "budget"
     style = ARCHETYPE_STYLES[style_key]
+    clean_hook = str(hook_text or "").strip()
+    if clean_hook and height < 260:
+        height = 260
 
     accent_map = {
         "budget": (255, 212, 59, 255),      # Vibrant Gold
@@ -196,8 +199,13 @@ def create_hero_badge(
             specs_parts.append(f"{area} m²")
     specs_display = "  |  ".join(specs_parts)
 
-    y_specs = max(108, int(height * 0.70))
+    y_specs = max(108, int(height * 0.58)) if clean_hook else max(108, int(height * 0.70))
     draw.text((x_text, y_specs), specs_display, font=font_specs, fill=accent_color)
+
+    if clean_hook:
+        font_hook = get_best_font(size=24, bold=True)
+        hook_display = clean_hook if len(clean_hook) <= 68 else clean_hook[:65].rstrip() + "..."
+        draw.text((x_text, max(180, int(height * 0.78))), hook_display, font=font_hook, fill=(226, 232, 240, 255))
 
     if not output_path:
         output_path = Path("data/output/hero_badge.png")
@@ -213,6 +221,7 @@ def create_persistent_top_pill(
     width: int = 840,
     height: int = 84,
     archetype: str = "budget",
+    text_override: Optional[str] = None,
 ) -> Path:
     """Prominent persistent top info bar shown after the intro card fades out."""
     style_key = archetype.lower() if archetype.lower() in ARCHETYPE_STYLES else "budget"
@@ -252,7 +261,7 @@ def create_persistent_top_pill(
             parts.append(f"{int(float(listing['area']))} m²")
         except Exception:
             parts.append(f"{listing['area']} m²")
-    text = "  ·  ".join(parts)
+    text = str(text_override).strip() if (text_override and str(text_override).strip()) else "  ·  ".join(parts)
 
     font = get_best_font(size=32, bold=True)
     bbox = draw.textbbox((0, 0), text, font=font)
@@ -328,7 +337,9 @@ def create_cta_badge(
     listing: Optional[Dict[str, Any]] = None,
     output_path: Optional[Path] = None,
     width: int = 920,
-    height: int = 140
+    height: int = 140,
+    line1_override: Optional[str] = None,
+    line2_override: Optional[str] = None,
 ) -> Path:
     """
     Renders a sleek, mobile safe-zone Call-to-Action badge for the final 3.5 seconds.
@@ -377,8 +388,8 @@ def create_cta_badge(
     font_sub = get_best_font(size=24, bold=True)
     font_phone = get_best_font(size=22, bold=True)
 
-    line1 = "DƏQİQ ÜNVAN VƏ BAXIŞ ÜÇÜN"
-    line2 = "ŞƏRHƏ 'EV' YAZIN VƏ YA DM GÖNDƏRİN"
+    line1 = str(line1_override).strip() if (line1_override and str(line1_override).strip()) else "DƏQİQ ÜNVAN VƏ BAXIŞ ÜÇÜN"
+    line2 = str(line2_override).strip() if (line2_override and str(line2_override).strip()) else "ŞƏRHƏ 'EV' YAZIN VƏ YA DM GÖNDƏRİN"
     line3 = f"WHATSAPP: {formatted_phone}"
 
     # Center text lines
@@ -399,6 +410,53 @@ def create_cta_badge(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(str(output_path), "PNG")
     logger.info(f"Created standardized kinetic CTA badge: {output_path} ({width}x{height})")
+    return output_path
+
+
+def create_info_insert_card(
+    title: str,
+    body: str,
+    output_path: Optional[Path] = None,
+    *,
+    card_type: str = "location_card",
+    y_pos: int = 360,
+    width: int = 1080,
+    height: int = 1920,
+) -> Path:
+    """Renders a 1080x1920 transparent safe-zone info card overlay (`y_pos` clamped [220, 1150])."""
+    y_clamped = max(220, min(1150, int(y_pos)))
+    card_w = 880
+    card_h = 148
+    card_x = (width - card_w) // 2
+
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    accent = (56, 189, 248, 230) if card_type == "location_card" else (255, 212, 59, 230)
+    draw.rounded_rectangle(
+        [card_x, y_clamped, card_x + card_w, y_clamped + card_h],
+        radius=22,
+        fill=(10, 14, 24, 224),
+        outline=accent,
+        width=3,
+    )
+    draw.rounded_rectangle(
+        [card_x + 14, y_clamped + 22, card_x + 22, y_clamped + card_h - 22],
+        radius=4,
+        fill=accent,
+    )
+
+    font_title = get_best_font(size=32, bold=True)
+    font_body = get_best_font(size=24, bold=False)
+    clean_title = (title or "").strip()[:45]
+    clean_body = (body or "").strip()[:80]
+    draw.text((card_x + 42, y_clamped + 28), clean_title, font=font_title, fill=accent)
+    draw.text((card_x + 42, y_clamped + 82), clean_body, font=font_body, fill=(241, 245, 249, 255))
+
+    if not output_path:
+        output_path = Path("data/output/info_insert_card.png")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(str(output_path), "PNG")
     return output_path
 
 
