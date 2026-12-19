@@ -265,6 +265,26 @@ class SupabaseRepo:
             logger.error("Exception in get_agency_settings: %s", exc)
         return None
 
+    def upsert_agency_settings(self, agency_id: str, patch: Dict[str, Any]) -> bool:
+        """Updates or inserts public.agency_settings row for an agency UUID (service_role)."""
+        if not self.enabled or not agency_id or not _is_valid_uuid(agency_id) or not isinstance(patch, dict):
+            return False
+        try:
+            payload = {"agency_id": str(agency_id).strip(), **patch}
+            resp = self.session.post(
+                self._rest_url("agency_settings"),
+                headers=self._headers(prefer="resolution=merge-duplicates,return=minimal"),
+                params={"on_conflict": "agency_id"},
+                json=payload,
+                timeout=self.timeout,
+            )
+            if resp.status_code in (200, 201, 204):
+                return True
+            logger.error("upsert_agency_settings failed (%s): %s", resp.status_code, resp.text[:300])
+        except Exception as exc:
+            logger.error("Exception in upsert_agency_settings: %s", exc)
+        return False
+
     def is_configured(self) -> bool:
         """Returns True when cloud repo is enabled and has non-empty URL and key."""
         return self.enabled
