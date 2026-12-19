@@ -267,3 +267,38 @@ def test_tts_build_segment_specs_from_creative_plan_and_sync(tmp_path):
     )
     assert len(tl_paths) == 2
     assert tl_durs is not None and len(tl_durs) == 2
+
+
+def test_local_worker_merges_creative_tags_into_ab_metadata():
+    from src.worker.local_worker import BakuLocalWorker
+
+    captured = {}
+
+    class FakeRepo:
+        def is_configured(self):
+            return True
+        def update_render_version(self, rv_id, patch):
+            captured["rv_patch"] = patch
+        def create_or_update_publication(self, **kw):
+            captured["pub"] = kw
+
+    worker = BakuLocalWorker.__new__(BakuLocalWorker)
+    worker.repo = FakeRepo()
+
+    worker._tag_render_ab_and_create_draft_publication(
+        listing={"id": "list-1", "price": 120000, "canonical_niche": "GENERAL"},
+        render_result={
+            "render_version_id": "rv-1",
+            "version_num": 1,
+            "duration": 28.0,
+            "creative_tags": {"opener_type": "best_room", "pacing_profile": "fast"},
+            "explore_mode": "EXPLORE",
+            "replication_task_id": "rep-99",
+        },
+        params={"_adaptive_selection": {"hook_type": "PRICE_FIRST", "duration_bucket": "SHORT_25_30", "evolution_tier": "CHAMPION", "micro_style": "TRUST_KUPCA_FIRST", "verdict": "TESTING", "rationale_az": "Test"}},
+        route_info={"target_account_handle": "@bakuestate.official", "channel_niche": "GENERAL"},
+    )
+    ab_meta = captured["rv_patch"]["ab_metadata"]
+    assert ab_meta["creative_tags"]["opener_type"] == "best_room"
+    assert ab_meta["explore_mode"] == "EXPLORE"
+    assert ab_meta["replication_task_id"] == "rep-99"

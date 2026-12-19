@@ -1215,11 +1215,10 @@ class BakuLocalWorker:
             if self.repo.is_configured():
                 try:
                     query_params: Dict[str, str] = {
-                        "select": "channel,channel_niche,status,published_at,views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,ner_score,render_versions(hook_type,duration_bucket,created_at,ab_metadata)",
+                        "select": "channel,channel_niche,status,published_at,views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,ner_score,render_version_id,render_versions(hook_type,duration_bucket,created_at,ab_metadata)",
                         "status": "eq.PUBLISHED",
-                        "channel_niche": f"eq.{str(channel_niche or 'GENERAL').upper()}",
                         "order": "published_at.desc",
-                        "limit": "60",
+                        "limit": "120",
                     }
                     if agency_id:
                         query_params["agency_id"] = f"eq.{agency_id}"
@@ -1248,6 +1247,8 @@ class BakuLocalWorker:
                 )
                 merged_rules = dict((fresh_settings or {}).get("niche_rules_json") or niche_rules)
                 merged_rules["adaptive_evolution"] = adaptive_sel["updated_state"]
+                if isinstance(adaptive_sel.get("creative_playbook"), dict):
+                    merged_rules["creative_playbook"] = adaptive_sel["creative_playbook"]
                 self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": merged_rules})
             return adaptive_sel
         except Exception as exc:
@@ -1348,6 +1349,12 @@ class BakuLocalWorker:
             ab_metadata["cover_object_path"] = res.get("cover_object_path")
         if res.get("cover_cdn_url"):
             ab_metadata["cover_cdn_url"] = res.get("cover_cdn_url")
+        if res.get("creative_tags"):
+            ab_metadata["creative_tags"] = res.get("creative_tags")
+        if res.get("explore_mode"):
+            ab_metadata["explore_mode"] = res.get("explore_mode")
+        if res.get("replication_task_id"):
+            ab_metadata["replication_task_id"] = res.get("replication_task_id")
 
         if render_version_id and self.repo.is_configured():
             try:
@@ -1504,6 +1511,7 @@ class BakuLocalWorker:
 
         self._set_live_flow("RENDERING", niche=niche_route, listing=listing)
         # Silent video staging: no automatic Telegram dispatch (do not call self.telegram.dispatch_video_lead)
+        rep_task = (adaptive_sel or {}).get("replication_task") if isinstance(adaptive_sel, dict) else None
         res = self.pipeline.process_listing_video_and_dispatch(
             listing,
             voice_engine=voice_engine,
@@ -1517,6 +1525,10 @@ class BakuLocalWorker:
             custom_script_text=params.get("custom_script_text"),
             agency_settings=agency_settings,
             cancel_check_cb=cancel_check_cb,
+            creative_playbook=(adaptive_sel or {}).get("creative_playbook") if isinstance(adaptive_sel, dict) else None,
+            explore_mode=str((adaptive_sel or {}).get("explore_mode") or "EXPLOIT") if isinstance(adaptive_sel, dict) else "EXPLOIT",
+            replication_blueprint=rep_task.get("blueprint_spec_summary") if isinstance(rep_task, dict) else None,
+            replication_task_id=rep_task.get("id") if isinstance(rep_task, dict) else None,
         )
         if res.get("status") == "CANCELLED":
             return res
@@ -1608,6 +1620,7 @@ class BakuLocalWorker:
             )
 
         # Silent video staging: no automatic Telegram dispatch (do not call self.telegram.dispatch_video_lead)
+        rep_task = (adaptive_sel or {}).get("replication_task") if isinstance(adaptive_sel, dict) else None
         res = self.pipeline.process_listing_video_and_dispatch(
             listing,
             voice_engine=voice_engine,
@@ -1622,6 +1635,10 @@ class BakuLocalWorker:
             custom_script_text=params.get("custom_script_text"),
             agency_settings=agency_settings,
             cancel_check_cb=cancel_check_cb,
+            creative_playbook=(adaptive_sel or {}).get("creative_playbook") if isinstance(adaptive_sel, dict) else None,
+            explore_mode=str((adaptive_sel or {}).get("explore_mode") or "EXPLOIT") if isinstance(adaptive_sel, dict) else "EXPLOIT",
+            replication_blueprint=rep_task.get("blueprint_spec_summary") if isinstance(rep_task, dict) else None,
+            replication_task_id=rep_task.get("id") if isinstance(rep_task, dict) else None,
         )
         if res.get("status") == "CANCELLED":
             return res

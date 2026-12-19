@@ -912,6 +912,10 @@ class BakuEstatePipeline:
         custom_script_text: Optional[str] = None,
         agency_settings: Optional[Dict[str, Any]] = None,
         cancel_check_cb: Optional[Callable[[], bool]] = None,
+        creative_playbook: Optional[Dict[str, Any]] = None,
+        explore_mode: str = "EXPLOIT",
+        replication_blueprint: Optional[Dict[str, Any]] = None,
+        replication_task_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Runs the full pipeline for a single listing:
@@ -1114,7 +1118,13 @@ class BakuEstatePipeline:
                         bina_id,
                     )
                     _photo_paths = [Path(p) if isinstance(p, str) else p for p in downloaded_photos]
-                    visual_profile = analyze_listing_photos(_photo_paths)
+                    visual_profile = analyze_listing_photos(
+                        _photo_paths,
+                        listing=working_listing,
+                        creative_playbook=creative_playbook,
+                        explore_mode=explore_mode,
+                        replication_blueprint=replication_blueprint,
+                    )
                     ordered_photos, photo_plan = order_photos_from_visual_profile(
                         downloaded_photos,
                         visual_profile,
@@ -1175,6 +1185,23 @@ class BakuEstatePipeline:
                 else:
                     logger.info("Google AI Pro pool not active. Using built-in high-quality script generator.")
 
+            creative_plan = (
+                getattr(visual_profile, "creative_plan", None)
+                if (visual_profile is not None and not getattr(visual_profile, "is_fallback", True))
+                else None
+            )
+            if custom_script is None and creative_plan is not None and getattr(creative_plan, "slides", None):
+                try:
+                    from src.media.tts_service import build_segment_specs_from_creative_plan
+                    custom_script, segment_specs = build_segment_specs_from_creative_plan(
+                        creative_plan,
+                        ordered_photos,
+                    )
+                except Exception as _cp_script_exc:
+                    logger.warning("CreativeSpec script builder failed, falling back: %s", _cp_script_exc)
+                    creative_plan = None
+                    segment_specs = []
+
             if custom_script is None and photo_plan:
                 try:
                     from src.media.tts_service import generate_photo_synced_script
@@ -1224,14 +1251,34 @@ class BakuEstatePipeline:
             )
             timeline_photos = ordered_photos
             slide_durations = None
+            if creative_plan is not None and getattr(creative_plan, "slides", None):
+                try:
+                    from src.ai.creative_spec import validate_and_clamp_creative_spec
+                    creative_plan = validate_and_clamp_creative_spec(
+                        creative_plan,
+                        num_candidate_images=max(1, len(ordered_photos)),
+                        total_audio_sec=float(duration or 30.0),
+                    )
+                    if creative_plan is not None:
+                        timeline_photos = [
+                            s.photo_path or ordered_photos[min(s.photo_index, len(ordered_photos) - 1)]
+                            for s in creative_plan.slides
+                        ]
+                except Exception as _cp_val_exc:
+                    logger.warning("CreativeSpec post-TTS validation failed, falling back: %s", _cp_val_exc)
+                    creative_plan = None
+
             if segment_specs and srt_path:
                 try:
                     from src.media.tts_service import build_synced_timeline
+                    cp_trans = float(getattr(creative_plan, "transition_duration", 0.4)) if creative_plan is not None else 0.4
                     timeline_photos, slide_durations = build_synced_timeline(
                         srt_path=srt_path,
                         segment_specs=segment_specs,
-                        ordered_photos=ordered_photos,
+                        ordered_photos=timeline_photos,
                         total_duration=float(duration or 30.0),
+                        trans_duration=cp_trans,
+                        disable_montage_expansion=bool(creative_plan is not None),
                     )
                 except Exception as _dur_exc:
                     logger.warning("Slide duration sync fallback to uniform pacing: %s", _dur_exc)
@@ -1247,6 +1294,7 @@ class BakuEstatePipeline:
                 bg_music_path=self.bg_music_path,
                 duration=duration,
                 slide_durations=slide_durations,
+                creative_plan=creative_plan,
             )
 
             # Phase boundary 5: After FFmpeg render / before <= 18 MB 2-pass cap
@@ -1349,6 +1397,12 @@ class BakuEstatePipeline:
                             _ab_meta["visual_profile"] = visual_profile.to_dict()
                         except Exception:
                             pass
+                    if creative_plan is not None and hasattr(creative_plan, "creative_tags"):
+                        _ab_meta["creative_tags"] = creative_plan.creative_tags.model_dump()
+                    if explore_mode:
+                        _ab_meta["explore_mode"] = explore_mode
+                    if replication_task_id:
+                        _ab_meta["replication_task_id"] = replication_task_id
                     if cover_object_path or cover_cdn_url:
                         _ab_meta["cover_object_path"] = cover_object_path
                         _ab_meta["cover_cdn_url"] = cover_cdn_url
@@ -1560,6 +1614,9 @@ class BakuEstatePipeline:
                 "target_account_handle": target_handle,
                 "channel_niche": channel_niche,
                 "visual_profile": visual_profile.to_dict() if visual_profile and hasattr(visual_profile, "to_dict") else None,
+                "creative_tags": creative_plan.creative_tags.model_dump() if (creative_plan is not None and hasattr(creative_plan, "creative_tags")) else None,
+                "explore_mode": explore_mode,
+                "replication_task_id": replication_task_id,
             }
         except PipelineCancelledError as cancel_exc:
             logger.info("Pipeline cancelled cooperatively for listing %s: %s", bina_id, cancel_exc)
