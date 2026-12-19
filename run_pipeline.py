@@ -1171,6 +1171,23 @@ class BakuEstatePipeline:
             )
             custom_script = validated_custom_script
             segment_specs: list[dict[str, Any]] = []
+            creative_plan = (
+                getattr(visual_profile, "creative_plan", None)
+                if (visual_profile is not None and not getattr(visual_profile, "is_fallback", True))
+                else None
+            )
+            if custom_script is None and not price_drop_info and creative_plan is not None and getattr(creative_plan, "slides", None):
+                try:
+                    from src.media.tts_service import build_segment_specs_from_creative_plan
+                    custom_script, segment_specs = build_segment_specs_from_creative_plan(
+                        creative_plan,
+                        ordered_photos,
+                    )
+                except Exception as _cp_script_exc:
+                    logger.warning("CreativeSpec script builder failed, falling back: %s", _cp_script_exc)
+                    creative_plan = None
+                    segment_specs = []
+
             if custom_script is None and self.use_gemini and not price_drop_info:
                 if not self.gemini_client.is_connected():
                     logger.info("Google AI Pro hovuzu yoxlanılır...")
@@ -1184,23 +1201,6 @@ class BakuEstatePipeline:
                     )
                 else:
                     logger.info("Google AI Pro pool not active. Using built-in high-quality script generator.")
-
-            creative_plan = (
-                getattr(visual_profile, "creative_plan", None)
-                if (visual_profile is not None and not getattr(visual_profile, "is_fallback", True))
-                else None
-            )
-            if custom_script is None and creative_plan is not None and getattr(creative_plan, "slides", None):
-                try:
-                    from src.media.tts_service import build_segment_specs_from_creative_plan
-                    custom_script, segment_specs = build_segment_specs_from_creative_plan(
-                        creative_plan,
-                        ordered_photos,
-                    )
-                except Exception as _cp_script_exc:
-                    logger.warning("CreativeSpec script builder failed, falling back: %s", _cp_script_exc)
-                    creative_plan = None
-                    segment_specs = []
 
             if custom_script is None and photo_plan:
                 try:

@@ -472,17 +472,20 @@ def analyze_listing_photos(
         "    }\n"
         "  ],\n"
         '  "creative_plan": {\n'
-        '    "transition_duration": 0.5,\n'
-        '    "slides": [{"photo_index": 0, "motion_profile": "push_in"|"push_out"|"pan_left_to_right"|"pan_right_to_left"|"tilt_up"|"tilt_down", "transition_to_next": "smoothleft"|"smoothright"|"fade"|"zoomin", "spoken_text": "Azərbaycanca səsləndirmə cümləsi"}],\n'
-        '    "badge_overrides": {"hero": {"enabled": true, "hook_text": "Qısa başlıq", "end_time": 3.2}, "top_pill": {"enabled": true, "text": ""}, "cta": {"enabled": true, "line1": "", "line2": "", "start_sec_before_end": 6.0}},\n'
-        '    "subtitle_style": {"margin_v": 540, "font_size": 52, "primary_color": "#FFFFFF", "accent_color": "#FFD43B", "extra_highlight_words": []},\n'
-        '    "visual_inserts": [{"type": "location_card"|"price_compare_card", "title": "Başlıq", "body": "Qısa məlumat", "at_slide_index": 1, "y_pos": 360}],\n'
-        '    "creative_tags": {"opener_type": "snake_case_tag", "pacing_profile": "fast"|"balanced"|"calm", "has_interactive_cta": true, "has_visual_insert": false, "concept_summary_az": "1 cümləlik kreativ izah"}\n'
+        '    "transition_duration": "<0.3 ile 0.8 arasinda sec>",\n'
+        '    "slides": [{"photo_index": "<0..N-1>", "motion_profile": "push_in"|"push_out"|"pan_left_to_right"|"pan_right_to_left"|"tilt_up"|"tilt_down", "transition_to_next": "smoothleft"|"smoothright"|"fade"|"zoomin", "spoken_text": "Bu kadra uyğun təbii Azərbaycan səsləndirmə cümlələri"}],\n'
+        '    "badge_overrides": {"hero": {"enabled": true, "hook_text": "<kreativ qisa giris basligi>", "end_time": "<1.8 ile 4.5 arasinda>"}, "top_pill": {"enabled": true, "text": "<qisa melumat ve ya bos>"}, "cta": {"enabled": true, "line1": "<qisa cagirish 1>", "line2": "<qisa cagirish 2>", "start_sec_before_end": "<4.0 ile 8.0 arasinda>"}},\n'
+        '    "subtitle_style": {"margin_v": "<520 ile 640 arasinda>", "font_size": "<44 ile 58 arasinda>", "primary_color": "<#RRGGBB>", "accent_color": "<elan ruhuna uygun #RRGGBB>", "extra_highlight_words": []},\n'
+        '    "visual_inserts": [],\n'
+        '    "creative_tags": {"opener_type": "<unikal snake_case tag>", "pacing_profile": "fast"|"balanced"|"calm", "has_interactive_cta": "<true|false>", "has_visual_insert": "<true|false>", "concept_summary_az": "1 cümləlik kreativ izah"}\n'
         "  }\n"
         "}\n"
         "QAYDALAR:\n"
         "- Hər foto üçün `photos` siyahısında uyğun `index` daxil et.\n"
-        "- `creative_plan.slides` minimum 2, maksimum 8 slayddan ibarət olsun; ən cəlbedici şəkli 1-ci qoy.\n"
+        "- `creative_plan.slides` minimum 3, maksimum 8 slayddan ibarət olsun; ən cəlbedici şəkli 1-ci qoy.\n"
+        "- Ümumi səsləndirmə təbii templə təxminən **22–38 saniyə** tutacaq qədər zəngin və dolğun olsun (15s kimi çox qısa olmasın).\n"
+        "- `visual_inserts` default olaraq BOŞ `[]` qalsın! Yalnız yuxarıdakı və aşağıdakı kartlarda olmayan əlavə faydalı fakt (məsələn, qiymət müqayisəsi və ya metro məsafəsi) göstərmək lazım olanda maksimum 1 kart əlavə et — hər videoya eyni 'Ünvan' qutusu qoyma.\n"
+        "- `transition_duration`, `font_size`, `accent_color`, `margin_v`, `motion_profile` və `transition_to_next` dəyərlərini şablon kimi təkrarlama, hər elanın xarakterinə uyğun özün seç.\n"
         "- Fotolarda görünməyən heç bir detalı uydurma, kupça yoxdursa kupçalı yazma.\n"
         "- Yalnız düzgün JSON qaytar."
     )
@@ -508,7 +511,7 @@ def analyze_listing_photos(
         ],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "temperature": 0.2,
+            "temperature": 0.85 if mode_upper == "EXPLORE" else 0.65,
             "maxOutputTokens": 2048,
             "thinkingConfig": {"thinkingBudget": 0},
         },
