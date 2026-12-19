@@ -212,9 +212,9 @@ export function AdaptiveEvolutionPanel({
       const champDur = st.champion?.duration_bucket ?? st.duration_bucket ?? "SHORT_25_30";
       const activeTest = st.active_test ?? null;
 
-      let champMatured = 0;
-      let challMatured = 0;
-      let immatureWaiting = 0;
+      const champSet = new Set<string>();
+      const challSet = new Set<string>();
+      const immatureSet = new Set<string>();
 
       if (activeTest?.started_at && activeTest.dimension && activeTest.challenger_value) {
         const startMs = new Date(activeTest.started_at).getTime();
@@ -234,19 +234,23 @@ export function AdaptiveEvolutionPanel({
             if (!Number.isNaN(rvMs) && rvMs < startMs - 5 * 60 * 1000) continue;
           }
 
+          const uniqueKey = String(p.render_version_id || p.listing_id || p.id);
           if (nowMs - pubMs < maturationMs) {
-            immatureWaiting += 1;
+            immatureSet.add(uniqueKey);
             continue;
           }
 
           const armVal = dim === "hook_type" ? rv?.hook_type : rv?.duration_bucket;
           if (armVal === challVal) {
-            challMatured += 1;
+            challSet.add(uniqueKey);
           } else if (armVal === champVal) {
-            champMatured += 1;
+            champSet.add(uniqueKey);
           }
         }
       }
+      const champMatured = champSet.size;
+      const challMatured = challSet.size;
+      const immatureWaiting = immatureSet.size;
 
       const activeCooldowns = Object.entries(st.cooldowns ?? {})
         .filter(([, untilIso]) => {
