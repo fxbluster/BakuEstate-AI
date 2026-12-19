@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useMemo } from "react";
 import {
   Award,
@@ -87,16 +88,49 @@ export interface RecentCreativeRender {
   created_at?: string | null;
   bina_id?: string | null;
   title?: string | null;
+  price_azn?: number | null;
+  location?: string | null;
+  thumbnail_url?: string | null;
   ab_metadata?: {
     target_account_handle?: string;
     channel_niche?: string;
     explore_mode?: string;
+    cover_cdn_url?: string;
     creative_tags?: {
       opener_type?: string;
       pacing_profile?: string;
       has_interactive_cta?: boolean;
       has_visual_insert?: boolean;
       concept_summary_az?: string;
+    };
+    visual_profile?: {
+      creative_plan?: {
+        transition_duration?: number;
+        slides?: Array<{
+          photo_index?: number;
+          motion_profile?: string;
+          transition_to_next?: string;
+          spoken_text?: string;
+        }>;
+        badge_overrides?: {
+          hero?: { enabled?: boolean; hook_text?: string; end_time?: number };
+          top_pill?: { enabled?: boolean; text?: string };
+          cta?: { enabled?: boolean; line1?: string; line2?: string };
+        };
+        subtitle_style?: {
+          margin_v?: number;
+          font_size?: number;
+          primary_color?: string;
+          accent_color?: string;
+          extra_highlight_words?: string[];
+        };
+        visual_inserts?: Array<{
+          type?: string;
+          title?: string;
+          body?: string;
+          at_slide_index?: number;
+        }>;
+      };
     };
   } | null;
 }
@@ -578,6 +612,14 @@ export function AdaptiveEvolutionPanel({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {recentRenders.map((rv) => {
               const tags = rv.ab_metadata?.creative_tags;
+              const cp = rv.ab_metadata?.visual_profile?.creative_plan;
+              const heroHook = cp?.badge_overrides?.hero?.hook_text;
+              const ctaLine = [cp?.badge_overrides?.cta?.line1, cp?.badge_overrides?.cta?.line2]
+                .filter(Boolean)
+                .join(" — ");
+              const insertCard = cp?.visual_inserts?.[0];
+              const subStyle = cp?.subtitle_style;
+              const slides = cp?.slides ?? [];
               const mode = String(rv.ab_metadata?.explore_mode ?? "EXPLOIT").toUpperCase();
               const modeLabel =
                 mode === "EXPLORE"
@@ -597,57 +639,149 @@ export function AdaptiveEvolutionPanel({
                   : tags?.pacing_profile === "calm"
                     ? "Sakit temp"
                     : "Balanslı temp";
+              const thumb = rv.thumbnail_url || rv.ab_metadata?.cover_cdn_url || null;
+              const priceLabel =
+                typeof rv.price_azn === "number" && rv.price_azn > 0
+                  ? `${Math.round(rv.price_azn).toLocaleString("en-US")} ₼`
+                  : null;
+              const openerAz: Record<string, string> = {
+                scenic_view: "Mənzərə girişi",
+                land_opportunity: "Torpaq fürsəti",
+                direct_offer: "Birbaşa təklif",
+                best_interior_question: "İnteryer + sual",
+                price_shock: "Qiymət vurğusu",
+              };
 
               return (
                 <div
                   key={rv.id}
-                  className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-3.5 space-y-2.5"
+                  className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-3.5 space-y-3"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-[11px]">
-                        <span className="font-semibold text-gold-300">
-                          {rv.ab_metadata?.target_account_handle || "@bakuestate.official"}
+                  <div className="flex items-start gap-3">
+                    {thumb ? (
+                      <img
+                        src={thumb}
+                        alt={rv.title || "Video"}
+                        className="h-16 w-12 shrink-0 rounded-lg border border-slate-700/80 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-12 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-[10px] text-slate-500">
+                        Video
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-[11px] min-w-0">
+                          <span className="font-semibold text-gold-300 truncate">
+                            {rv.ab_metadata?.target_account_handle || "@bakuestate.official"}
+                          </span>
+                          {rv.bina_id && <span className="text-slate-500">#{rv.bina_id}</span>}
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${modeCls}`}>
+                          {modeLabel}
                         </span>
-                        {rv.bina_id && <span className="text-slate-500">#{rv.bina_id}</span>}
-                        {typeof rv.duration_seconds === "number" && (
-                          <span className="text-slate-500">· {rv.duration_seconds.toFixed(0)}s</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-100">
+                        <span className="truncate">{rv.title || "Əmlak videosu"}</span>
+                        {priceLabel && <span className="shrink-0 text-emerald-300">{priceLabel}</span>}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                        <span className="truncate">
+                          {rv.location || "Bakı"}
+                          {typeof rv.duration_seconds === "number" ? ` · ${rv.duration_seconds.toFixed(0)} san` : ""}
+                        </span>
+                        {rv.bina_id && (
+                          <Link
+                            href={`/listings/${rv.bina_id}`}
+                            className="shrink-0 font-medium text-gold-300 hover:underline"
+                          >
+                            Elana bax →
+                          </Link>
                         )}
                       </div>
-                      <div className="text-xs font-medium text-slate-100 truncate">
-                        {rv.title || "Əmlak videosu"}
-                      </div>
                     </div>
-                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${modeCls}`}>
-                      {modeLabel}
-                    </span>
                   </div>
 
                   {tags ? (
-                    <>
-                      <div className="text-xs text-slate-300">
+                    <div className="space-y-2 border-t border-slate-800/70 pt-2.5">
+                      <div className="text-xs text-slate-200">
                         {tags.concept_summary_az || "Kreativ ssenari tətbiq olunub."}
                       </div>
-                      <div className="flex flex-wrap gap-1.5 text-[10px]">
+
+                      <div className="grid grid-cols-1 gap-1.5 text-[11px]">
+                        {heroHook && (
+                          <div className="rounded-lg bg-slate-900/80 px-2.5 py-1.5 text-slate-300">
+                            <span className="text-slate-500">Giriş yazısı: </span>
+                            <span className="font-medium text-gold-200">{heroHook}</span>
+                          </div>
+                        )}
+                        {insertCard && (insertCard.title || insertCard.body) && (
+                          <div className="rounded-lg bg-slate-900/80 px-2.5 py-1.5 text-slate-300">
+                            <span className="text-slate-500">
+                              {insertCard.type === "location_card" ? "Lokasiya kartı: " : "Qiymət kartı: "}
+                            </span>
+                            <span className="font-medium text-sky-300">{insertCard.title}</span>
+                            {insertCard.body ? ` — ${insertCard.body}` : ""}
+                          </div>
+                        )}
+                        {ctaLine && (
+                          <div className="rounded-lg bg-slate-900/80 px-2.5 py-1.5 text-slate-300">
+                            <span className="text-slate-500">Son çağırış: </span>
+                            <span className="font-medium text-emerald-300">{ctaLine}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                         {tags.opener_type && (
                           <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
-                            Giriş: {tags.opener_type}
+                            Giriş: {openerAz[tags.opener_type] ?? tags.opener_type}
                           </span>
                         )}
                         <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
                           {pacingLabel}
                         </span>
-                        <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
-                          {tags.has_visual_insert ? "Ekran kartı: Var" : "Ekran kartı: Yoxdur"}
-                        </span>
-                        <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
-                          {tags.has_interactive_cta ? "Son sual: Var" : "Standart CTA"}
-                        </span>
+                        {subStyle?.font_size && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                            Yazı: {subStyle.font_size}px
+                            {subStyle.accent_color && (
+                              <span
+                                className="inline-block h-2.5 w-2.5 rounded-full border border-white/30"
+                                style={{ backgroundColor: subStyle.accent_color }}
+                              />
+                            )}
+                          </span>
+                        )}
+                        {typeof cp?.transition_duration === "number" && (
+                          <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                            Keçid: {cp.transition_duration}s
+                          </span>
+                        )}
                       </div>
-                    </>
+
+                      {slides.length > 0 && (
+                        <details className="rounded-lg border border-slate-800/80 bg-obsidian-900/50 px-2.5 py-1.5 text-[11px] text-slate-400">
+                          <summary className="cursor-pointer font-medium text-slate-300">
+                            Ssenari və kadr ardıcıllığı ({slides.length} kadr)
+                          </summary>
+                          <div className="mt-2 space-y-1.5 border-t border-slate-800 pt-2">
+                            {slides.map((sl, si) => (
+                              <div key={si} className="text-[11px] leading-snug">
+                                <span className="font-semibold text-gold-300">Kadr {si + 1}</span>
+                                <span className="text-slate-500">
+                                  {" "}
+                                  ({sl.motion_profile || "push_in"} → {sl.transition_to_next || "smoothleft"}):{" "}
+                                </span>
+                                <span className="text-slate-300">{sl.spoken_text}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </details>
+                      )}
+                    </div>
                   ) : (
-                    <div className="text-[11px] text-slate-500">
-                      Standart şablonla hazırlanıb (kreativ teq yoxdur).
+                    <div className="border-t border-slate-800/70 pt-2 text-[11px] text-slate-500">
+                      Standart şablonla hazırlanıb (kreativ plan yoxdur).
                     </div>
                   )}
                 </div>

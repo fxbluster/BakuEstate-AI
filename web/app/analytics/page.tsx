@@ -130,7 +130,7 @@ export default async function AnalyticsPage({
       ? supabase
           .from("render_versions")
           .select(
-            "id, listing_id, version_num, status, duration_seconds, created_at, ab_metadata, listings!inner(bina_id, title, agency_id)"
+            "id, listing_id, version_num, status, duration_seconds, created_at, ab_metadata, listings!inner(bina_id, title, price_azn_normalized, location, photo_urls, agency_id)"
           )
           .eq("listings.agency_id", member.agency_id)
           .eq("status", "COMPLETED")
@@ -270,10 +270,27 @@ export default async function AnalyticsPage({
       duration_seconds?: number | string | null;
       created_at?: string | null;
       ab_metadata?: Record<string, unknown> | null;
-      listings?: { bina_id?: string | null; title?: string | null } | Array<{ bina_id?: string | null; title?: string | null }> | null;
+      listings?:
+        | {
+            bina_id?: string | null;
+            title?: string | null;
+            price_azn_normalized?: number | string | null;
+            location?: string | null;
+            photo_urls?: string[] | null;
+          }
+        | Array<{
+            bina_id?: string | null;
+            title?: string | null;
+            price_azn_normalized?: number | string | null;
+            location?: string | null;
+            photo_urls?: string[] | null;
+          }>
+        | null;
     }> | null) ?? []
   ).map((r) => {
     const l = Array.isArray(r.listings) ? r.listings[0] : r.listings;
+    const ab = (r.ab_metadata as Record<string, unknown> | null) ?? null;
+    const fallbackPhoto = Array.isArray(l?.photo_urls) && l.photo_urls[0] ? String(l.photo_urls[0]) : null;
     return {
       id: r.id,
       version_num: r.version_num ?? 1,
@@ -281,6 +298,9 @@ export default async function AnalyticsPage({
       created_at: r.created_at ?? null,
       bina_id: l?.bina_id ?? null,
       title: l?.title ?? null,
+      price_azn: l?.price_azn_normalized != null ? Number(l.price_azn_normalized) : null,
+      location: l?.location ?? null,
+      thumbnail_url: (typeof ab?.cover_cdn_url === "string" && ab.cover_cdn_url) || fallbackPhoto,
       ab_metadata: (r.ab_metadata as RecentCreativeRender["ab_metadata"]) ?? null,
     };
   });

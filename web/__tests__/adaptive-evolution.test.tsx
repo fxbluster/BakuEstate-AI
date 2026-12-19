@@ -72,6 +72,6 @@ describe("AdaptiveEvolutionPanel Creative Playbook & Replication", () => {
     expect(screen.getByText(/Qonaq otağı \+ qiymət sualı/i)).toBeTruthy();
     expect(screen.getByText(/Son Hazırlanan Videolar/i)).toBeTruthy();
     expect(screen.getByText(/Dəniz mənzərəsini önə çıxaran video\./i)).toBeTruthy();
-    expect(screen.getByText(/Ekran kartı: Var/i)).toBeTruthy();
+    expect(screen.getByText(/Sakit temp/i)).toBeTruthy();
   });
 });
