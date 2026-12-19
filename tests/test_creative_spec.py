@@ -235,3 +235,35 @@ def test_ffmpeg_compositor_accepts_creative_plan_and_tracks_dynamic_indices(tmp_
     fc = captured_cmds[0][captured_cmds[0].index("-filter_complex") + 1]
     # Insert PNG takes index 6, so audio_path is at [7:a] instead of hardcoded [6:a]
     assert "[7:a]asplit=2" in fc or "7:a" in captured_cmds[0]
+
+
+def test_tts_build_segment_specs_from_creative_plan_and_sync(tmp_path):
+    from src.media.tts_service import build_segment_specs_from_creative_plan, build_synced_timeline
+
+    spec = validate_and_clamp_creative_spec(
+        {
+            "transition_duration": 0.6,
+            "slides": [
+                {"photo_index": 1, "spoken_text": "Bu işıqlı qonaq otağıdır."},
+                {"photo_index": 0, "spoken_text": "Sizcə bu mənzil qiymətinə dəyərmi?"},
+            ],
+        },
+        num_candidate_images=2,
+    )
+    paths = [str(tmp_path / "a.jpg"), str(tmp_path / "b.jpg")]
+    full_text, segs = build_segment_specs_from_creative_plan(spec, paths)
+    assert len(segs) == 2
+    assert segs[0]["path"] == paths[1]
+    assert segs[1]["path"] == paths[0]
+    assert "qonaq otağıdır" in full_text
+
+    tl_paths, tl_durs = build_synced_timeline(
+        srt_path=None,
+        segment_specs=segs,
+        ordered_photos=paths,
+        total_duration=8.0,
+        trans_duration=0.6,
+        disable_montage_expansion=True,
+    )
+    assert len(tl_paths) == 2
+    assert tl_durs is not None and len(tl_durs) == 2

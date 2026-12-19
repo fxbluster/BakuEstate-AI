@@ -744,6 +744,29 @@ def compute_slide_durations_from_srt(
     return [round(d, 3) for d in durations]
 
 
+def build_segment_specs_from_creative_plan(
+    creative_plan: Any,
+    slide_photo_paths: List[str],
+) -> tuple[str, List[Dict[str, Any]]]:
+    """Builds aligned (full_script_text, segment_specs) directly from a CreativeSpec."""
+    segments: List[Dict[str, Any]] = []
+    slides = getattr(creative_plan, "slides", None) or []
+    for idx, slide in enumerate(slides):
+        p = getattr(slide, "photo_path", None)
+        if not p and slide_photo_paths:
+            p_idx = max(0, min(len(slide_photo_paths) - 1, int(getattr(slide, "photo_index", 0))))
+            p = slide_photo_paths[p_idx]
+        spoken = normalize_azerbaijani_phonetics(str(getattr(slide, "spoken_text", "") or "").strip())
+        segments.append({
+            "type": "slide",
+            "slide_index": idx,
+            "path": str(p) if p else "",
+            "text": spoken,
+        })
+    full_text = " ".join(s["text"] for s in segments if s.get("text")).strip()
+    return full_text, segments
+
+
 def build_synced_timeline(
     srt_path: str | Path | None,
     segment_specs: List[Dict[str, Any]],
@@ -751,6 +774,7 @@ def build_synced_timeline(
     total_duration: float,
     trans_duration: float = 0.4,
     montage_clip_target_sec: float = 1.6,
+    disable_montage_expansion: bool = False,
 ) -> tuple[List[str], Optional[List[float]]]:
     """Expands montage intro + room-synced segments into (image_paths, slide_durations).
 
@@ -775,7 +799,7 @@ def build_synced_timeline(
     safe_min_clip = max(1.3, trans_duration + 0.6)
 
     for seg, seg_dur in zip(segment_specs, seg_durations):
-        if seg.get("type") == "montage":
+        if seg.get("type") == "montage" and not disable_montage_expansion:
             # Expand intro duration into fast-paced diverse photo cuts (~1.6s each, up to 6 cuts)
             n_montage = min(6, max(2, int(round(seg_dur / montage_clip_target_sec))))
             # Total display slot for this montage block = seg_dur - trans_duration (one xfade into next block)
