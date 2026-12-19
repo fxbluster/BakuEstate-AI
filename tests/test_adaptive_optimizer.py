@@ -215,3 +215,93 @@ def test_tts_duration_bucket_and_hook_priority():
     )
     assert len(long_txt) > len(short_txt)
     assert "axtarılan ərazidə" in short_txt
+
+
+def test_compute_creative_lift_guards_low_views_and_zero_medians():
+    from src.worker.adaptive_optimizer import compute_creative_lift
+
+    # 1. views < 50 must exclude rate ratios (no 60x spike on 3 views + 1 share)
+    medians = {"views_count": 200.0, "shares_per_1k": 5.0, "comments_per_1k": 0.0, "saves_per_1k": 10.0}
+    low_view_row = {"channel": "TIKTOK", "views_count": 3, "shares_count": 1, "comments_count": 1}
+    lift_low = compute_creative_lift(low_view_row, medians)
+    assert lift_low is not None and lift_low < 0.1
+
+    # 2. IG Reels with >= 50 views includes saves_per_1k and omits 0.0 comment median without ZeroDivisionError
+    ig_row = {"channel": "INSTAGRAM_REELS", "views_count": 400, "shares_count": 4, "comments_count": 2, "saves_count": 8}
+    lift_ig = compute_creative_lift(ig_row, medians)
+    # views_ratio=2.0, shares_ratio=10/5=2.0, saves_ratio=20/10=2.0 -> median=2.0
+    assert lift_ig == 2.0
+
+
+def test_replication_queue_explore_only_ttl_and_playbook_refresh():
+    from src.worker.adaptive_optimizer import update_creative_playbook
+
+    now = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+    # 15 matured publications (3 niches, including an EXPLORE winner >= 1.5x lift)
+    pubs = []
+    for i in range(14):
+        pubs.append(
+            {
+                "channel": "TIKTOK",
+                "channel_niche": "AFFORDABLE" if i % 2 == 0 else "GENERAL",
+                "status": "PUBLISHED",
+                "published_at": (now - timedelta(days=3 + (i % 5))).isoformat(),
+                "views_count": 100,
+                "shares_count": 1,
+                "comments_count": 1,
+                "render_version_id": f"rv-base-{i}",
+                "render_versions": {"ab_metadata": {"explore_mode": "EXPLOIT", "creative_tags": {"opener_type": "standard", "pacing_profile": "balanced", "concept_summary_az": "Base"}}},
+            }
+        )
+    # Winning EXPLORE video on AFFORDABLE (300 views vs 100 median = 3.0x)
+    pubs.append(
+        {
+            "channel": "TIKTOK",
+            "channel_niche": "AFFORDABLE",
+            "status": "PUBLISHED",
+            "published_at": (now - timedelta(hours=50)).isoformat(),
+            "views_count": 300,
+            "shares_count": 6,
+            "comments_count": 4,
+            "render_version_id": "rv-win-1",
+            "render_versions": {
+                "ab_metadata": {
+                    "explore_mode": "EXPLORE",
+                    "creative_tags": {
+                        "opener_type": "best_interior_question",
+                        "pacing_profile": "fast",
+                        "has_interactive_cta": True,
+                        "concept_summary_az": "Qonaq otağı + interaktiv sual",
+                    },
+                }
+            },
+        }
+    )
+
+    prev_pb = {
+        "version": 1,
+        "matured_videos_at_refresh": 0,
+        "replication_queue": [
+            {
+                "id": "expired-1",
+                "source_render_id": "rv-old",
+                "source_niche": "GENERAL",
+                "target_niche": "LUXURY",
+                "status": "IN_PROGRESS",
+                "created_at": (now - timedelta(days=5)).isoformat(),
+                "expires_at": (now - timedelta(hours=1)).isoformat(),
+            }
+        ],
+        "replicated_source_ids": [],
+    }
+    pb = update_creative_playbook(pubs, prev_playbook=prev_pb, now=now)
+    # Expired IN_PROGRESS task marked EXPIRED
+    expired_tasks = [t for t in pb["replication_queue"] if t["id"] == "expired-1"]
+    assert expired_tasks and expired_tasks[0]["status"] == "EXPIRED"
+    # New replication tasks queued for GENERAL & LUXURY
+    pending_targets = {t["target_niche"] for t in pb["replication_queue"] if t["status"] == "PENDING"}
+    assert pending_targets == {"GENERAL", "LUXURY"}
+    assert "rv-win-1" in pb["replicated_source_ids"]
+    # 15 matured videos triggered Playbook refresh
+    assert pb["matured_videos_at_refresh"] == 15
+    assert len(pb["proven_rules"]) >= 1

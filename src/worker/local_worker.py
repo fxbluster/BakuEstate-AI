@@ -1238,6 +1238,7 @@ class BakuLocalWorker:
                 channel_niche=str(channel_niche),
                 version_num=version_num,
                 prev_state=prev_evo,
+                prev_playbook=niche_rules.get("creative_playbook") if isinstance(niche_rules.get("creative_playbook"), dict) else None,
             )
             if self.repo.is_configured() and agency_id and hasattr(self.repo, "upsert_agency_settings"):
                 fresh_settings = (

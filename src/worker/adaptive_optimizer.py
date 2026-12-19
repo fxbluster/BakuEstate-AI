@@ -50,6 +50,8 @@ PROMOTE_LIFT_PCT = 15.0
 REJECT_DROP_PCT = -10.0
 COOLDOWN_REJECT_DAYS = 21
 COOLDOWN_NEUTRAL_DAYS = 14
+MIN_VIEWS_FOR_RATE = 50
+ALL_NICHES = ("AFFORDABLE", "GENERAL", "LUXURY")
 
 
 def sort_candidates_commission_first(
@@ -176,12 +178,245 @@ def _pick_next_challenger(
     return {"dimension": fallback_dim, "challenger_value": next_val}
 
 
+def compute_creative_lift(
+    row: Dict[str, Any],
+    medians: Dict[str, float],
+) -> Optional[float]:
+    """
+    Computes normalized Creative Lift for a single publication row against
+    its account+channel 30-day medians.
+    - Excludes rate ratios when views_count < MIN_VIEWS_FOR_RATE (50).
+    - Omits any ratio whose denominator median <= 0 (never divides by 0 or pads 1.0).
+    - Includes saves_per_1k on INSTAGRAM_REELS when available.
+    """
+    views = _safe_float(row.get("views_count"))
+    ratios: List[float] = []
+
+    views_med = _safe_float(medians.get("views_count"))
+    if views_med > 0:
+        ratios.append(views / views_med)
+
+    if views >= MIN_VIEWS_FOR_RATE:
+        shares = _safe_float(row.get("shares_count"))
+        shares_per_1k = (shares * 1000.0) / views
+        shares_med = _safe_float(medians.get("shares_per_1k"))
+        if shares_med > 0:
+            ratios.append(shares_per_1k / shares_med)
+
+        comments = _safe_float(row.get("comments_count"))
+        comments_per_1k = (comments * 1000.0) / views
+        comments_med = _safe_float(medians.get("comments_per_1k"))
+        if comments_med > 0:
+            ratios.append(comments_per_1k / comments_med)
+
+        if str(row.get("channel") or "").upper() == "INSTAGRAM_REELS" and row.get("saves_count") is not None:
+            saves = _safe_float(row.get("saves_count"))
+            saves_per_1k = (saves * 1000.0) / views
+            saves_med = _safe_float(medians.get("saves_per_1k"))
+            if saves_med > 0:
+                ratios.append(saves_per_1k / saves_med)
+
+    if not ratios:
+        return None
+    return round(float(statistics.median(ratios)), 3)
+
+
+def update_creative_playbook(
+    publications: List[Dict[str, Any]],
+    *,
+    prev_playbook: Optional[Dict[str, Any]] = None,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Updates cross-account CreativePlaybook:
+    1. Expires stale PENDING/IN_PROGRESS replication_queue tasks past expires_at.
+    2. Computes per-channel Creative Lift on >= 48h matured publications.
+    3. Enqueues 72h ReplicationTasks for the other 2 niches when EXPLORE lift >= 1.5x.
+    4. Refreshes proven_rules (max 8) & anti_patterns (max 5) every >= 15 matured videos.
+    """
+    utc_now = now or datetime.now(timezone.utc)
+    pb = dict(prev_playbook or {})
+    version = int(pb.get("version") or 1)
+    matured_at_refresh = int(pb.get("matured_videos_at_refresh") or 0)
+    proven_rules = [dict(r) for r in (pb.get("proven_rules") or []) if isinstance(r, dict)]
+    anti_patterns = [dict(r) for r in (pb.get("anti_patterns") or []) if isinstance(r, dict)]
+    rep_queue = [dict(t) for t in (pb.get("replication_queue") or []) if isinstance(t, dict)]
+    replicated_ids = [str(x) for x in (pb.get("replicated_source_ids") or []) if x]
+
+    # 1. Expire stale PENDING or IN_PROGRESS replication tasks past expires_at
+    for task in rep_queue:
+        if task.get("status") in ("PENDING", "IN_PROGRESS"):
+            exp_dt = _parse_iso(task.get("expires_at"))
+            if exp_dt is not None and exp_dt <= utc_now:
+                task["status"] = "EXPIRED"
+
+    maturation_cutoff = utc_now - timedelta(hours=MATURATION_HOURS)
+    cutoff_30d = utc_now - timedelta(days=30)
+
+    # 2. Collect matured publications & compute 30d medians per (niche, channel)
+    matured_all: List[Dict[str, Any]] = []
+    buckets: Dict[tuple[str, str], List[Dict[str, Any]]] = {}
+
+    for p in (publications or []):
+        if str(p.get("status") or "").upper() != "PUBLISHED":
+            continue
+        pub_dt = _parse_iso(p.get("published_at"))
+        if pub_dt is None or pub_dt > maturation_cutoff:
+            continue
+        matured_all.append(p)
+        if pub_dt >= cutoff_30d:
+            niche = str(p.get("channel_niche") or "GENERAL").upper()
+            ch = str(p.get("channel") or "TIKTOK").upper()
+            buckets.setdefault((niche, ch), []).append(p)
+
+    medians_map: Dict[tuple[str, str], Dict[str, float]] = {}
+    for key, rows in buckets.items():
+        if len(rows) < 2:
+            continue
+        v_list = [_safe_float(r.get("views_count")) for r in rows]
+        rate_rows = [r for r in rows if _safe_float(r.get("views_count")) >= MIN_VIEWS_FOR_RATE]
+        s_list = [(_safe_float(r.get("shares_count")) * 1000.0) / _safe_float(r.get("views_count")) for r in rate_rows]
+        c_list = [(_safe_float(r.get("comments_count")) * 1000.0) / _safe_float(r.get("views_count")) for r in rate_rows]
+        sv_list = [
+            (_safe_float(r.get("saves_count")) * 1000.0) / _safe_float(r.get("views_count"))
+            for r in rate_rows
+            if r.get("saves_count") is not None
+        ]
+        medians_map[key] = {
+            "views_count": float(statistics.median(v_list)) if v_list else 0.0,
+            "shares_per_1k": float(statistics.median(s_list)) if s_list else 0.0,
+            "comments_per_1k": float(statistics.median(c_list)) if c_list else 0.0,
+            "saves_per_1k": float(statistics.median(sv_list)) if sv_list else 0.0,
+        }
+
+    # 3. Score each matured publication & detect EXPLORE winners >= 1.5x
+    scored_rows: List[Dict[str, Any]] = []
+    render_lifts: Dict[str, Dict[str, Any]] = {}
+
+    for p in matured_all:
+        niche = str(p.get("channel_niche") or "GENERAL").upper()
+        ch = str(p.get("channel") or "TIKTOK").upper()
+        meds = medians_map.get((niche, ch))
+        if not meds:
+            continue
+        lift = compute_creative_lift(p, meds)
+        if lift is None:
+            continue
+        rv = p.get("render_versions") if isinstance(p.get("render_versions"), dict) else {}
+        ab = rv.get("ab_metadata") if isinstance(rv.get("ab_metadata"), dict) else {}
+        mode = str(ab.get("explore_mode") or "EXPLOIT").upper()
+        tags = ab.get("creative_tags") if isinstance(ab.get("creative_tags"), dict) else {}
+        rv_id = str(p.get("render_version_id") or "")
+
+        scored_rows.append({"row": p, "niche": niche, "lift": lift, "mode": mode, "tags": tags, "rv_id": rv_id})
+        if rv_id:
+            cur = render_lifts.setdefault(rv_id, {"max_lift": lift, "niche": niche, "mode": mode, "tags": tags})
+            if lift > cur["max_lift"]:
+                cur["max_lift"] = lift
+
+    # Enqueue cross-account ReplicationTasks only for EXPLORE winners >= 1.5x
+    for rv_id, info in render_lifts.items():
+        if info["mode"] != "EXPLORE" or info["max_lift"] < 1.5 or rv_id in replicated_ids:
+            continue
+        src_niche = info["niche"]
+        for tgt in ALL_NICHES:
+            if tgt == src_niche:
+                continue
+            pending_for_tgt = [t for t in rep_queue if t.get("target_niche") == tgt and t.get("status") == "PENDING"]
+            if len(pending_for_tgt) >= 3:
+                continue
+            rep_queue.append(
+                {
+                    "id": f"rep_{rv_id[:8]}_{tgt.lower()}",
+                    "source_render_id": rv_id,
+                    "source_niche": src_niche,
+                    "target_niche": tgt,
+                    "status": "PENDING",
+                    "blueprint_tags": info["tags"],
+                    "blueprint_spec_summary": {
+                        "opener_type": info["tags"].get("opener_type"),
+                        "pacing_profile": info["tags"].get("pacing_profile"),
+                        "concept_summary_az": info["tags"].get("concept_summary_az"),
+                        "source_lift": info["max_lift"],
+                    },
+                    "created_at": utc_now.isoformat(),
+                    "expires_at": (utc_now + timedelta(days=3)).isoformat(),
+                }
+            )
+        replicated_ids.append(rv_id)
+
+    replicated_ids = replicated_ids[-50:]
+    rep_queue = rep_queue[-30:]
+
+    # 4. Playbook refresh every >= 15 matured videos
+    if len(scored_rows) >= 15 and (len(scored_rows) - matured_at_refresh >= 15 or matured_at_refresh == 0):
+        by_opener: Dict[str, Dict[str, Any]] = {}
+        for item in scored_rows:
+            opener = str(item["tags"].get("opener_type") or "").strip()
+            if not opener:
+                continue
+            ent = by_opener.setdefault(
+                opener,
+                {
+                    "lifts": [],
+                    "niches": set(),
+                    "pacing": item["tags"].get("pacing_profile") or "balanced",
+                    "summary": item["tags"].get("concept_summary_az") or opener,
+                },
+            )
+            ent["lifts"].append(item["lift"])
+            ent["niches"].add(item["niche"])
+
+        new_proven: List[Dict[str, Any]] = []
+        new_anti: List[Dict[str, Any]] = []
+        for opener, ent in by_opener.items():
+            avg_l = round(sum(ent["lifts"]) / len(ent["lifts"]), 2)
+            if avg_l >= 1.2:
+                new_proven.append(
+                    {
+                        "id": f"rule_{opener}",
+                        "rule_text": str(ent["summary"]),
+                        "opener_type": opener,
+                        "pacing_profile": ent["pacing"],
+                        "avg_lift": avg_l,
+                        "accounts_validated": len(ent["niches"]),
+                        "sample_count": len(ent["lifts"]),
+                        "promoted_at": utc_now.isoformat(),
+                    }
+                )
+            elif avg_l <= 0.75 and len(ent["lifts"]) >= 2:
+                new_anti.append({"rule_text": str(ent["summary"]), "avg_lift": avg_l})
+
+        new_proven.sort(key=lambda r: r.get("avg_lift", 0), reverse=True)
+        new_anti.sort(key=lambda r: r.get("avg_lift", 1))
+        if new_proven:
+            proven_rules = new_proven[:8]
+        if new_anti:
+            anti_patterns = new_anti[:5]
+        matured_at_refresh = len(scored_rows)
+        version += 1
+        pb["last_refreshed_at"] = utc_now.isoformat()
+
+    pb.update(
+        {
+            "version": version,
+            "matured_videos_at_refresh": matured_at_refresh,
+            "proven_rules": proven_rules[:8],
+            "anti_patterns": anti_patterns[:5],
+            "replication_queue": rep_queue,
+            "replicated_source_ids": replicated_ids,
+        }
+    )
+    return pb
+
+
 def compute_adaptive_selection(
     publications: List[Dict[str, Any]],
     *,
     channel_niche: str,
     version_num: int = 1,
     prev_state: Optional[Dict[str, Any]] = None,
+    prev_playbook: Optional[Dict[str, Any]] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """
@@ -390,6 +625,25 @@ def compute_adaptive_selection(
     )
     state[niche] = niche_state
 
+    updated_playbook = update_creative_playbook(
+        publications,
+        prev_playbook=prev_playbook,
+        now=utc_now,
+    )
+    claimed_rep_task: Optional[Dict[str, Any]] = None
+    for task in updated_playbook.get("replication_queue") or []:
+        if task.get("target_niche") == niche and task.get("status") == "PENDING":
+            task["status"] = "IN_PROGRESS"
+            claimed_rep_task = dict(task)
+            break
+
+    if claimed_rep_task is not None:
+        explore_mode = "REPLICATE"
+    elif render_count % 5 == 0:
+        explore_mode = "EXPLORE"
+    else:
+        explore_mode = "EXPLOIT"
+
     return {
         "hook_type": selected_hook,
         "duration_bucket": selected_dur,
@@ -401,4 +655,7 @@ def compute_adaptive_selection(
         "rationale_az": rationale,
         "history": history,
         "updated_state": state,
+        "explore_mode": explore_mode,
+        "replication_task": claimed_rep_task,
+        "creative_playbook": updated_playbook,
     }
