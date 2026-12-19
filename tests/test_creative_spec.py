@@ -172,3 +172,66 @@ def test_vision_analyzer_resolves_creative_plan(tmp_path, monkeypatch):
     assert profile.creative_plan.slides[0].photo_path == str(img2)
     assert profile.creative_plan.slides[1].photo_path == str(img1)
     assert profile.creative_plan.badge_overrides.hero.hook_text == "Sizcə dəyərmi?"
+
+
+def test_ffmpeg_compositor_accepts_creative_plan_and_tracks_dynamic_indices(tmp_path, monkeypatch):
+    import inspect
+    from src.media.ffmpeg_compositor import VideoCompositor
+
+    sig = inspect.signature(VideoCompositor.build_cinematic_video)
+    for param in ("motion_sequence", "transitions", "transition_duration", "ai_video_clips", "creative_plan"):
+        assert param in sig.parameters
+
+    comp = VideoCompositor(ffmpeg_path="ffmpeg")
+    captured_cmds = []
+
+    monkeypatch.setattr("src.media.motion_engine.render_cinematic_walkthrough", lambda **kw: {"video_path": tmp_path / "raw.mp4", "transitions": []})
+    monkeypatch.setattr(comp, "_probe_audio_duration", lambda p: 12.0)
+
+    class FakeRes:
+        returncode = 0
+        stderr = ""
+
+    def fake_run(cmd, **kw):
+        captured_cmds.append(cmd)
+        out = Path(cmd[-1])
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(b"mp4")
+        return FakeRes()
+
+    from pathlib import Path
+    import subprocess
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    raw_mp4 = tmp_path / "raw.mp4"
+    raw_mp4.write_bytes(b"raw")
+    srt = tmp_path / "sub.srt"
+    srt.write_text("1\n00:00:00,000 --> 00:00:02,000\nSalam\n", encoding="utf-8")
+    aud = tmp_path / "aud.mp3"
+    aud.write_bytes(b"mp3")
+
+    spec = validate_and_clamp_creative_spec(
+        {
+            "slides": [
+                {"photo_index": 0, "spoken_text": "Bir."},
+                {"photo_index": 1, "spoken_text": "İki."},
+                {"photo_index": 0, "spoken_text": "Üç."},
+            ],
+            "visual_inserts": [{"type": "location_card", "title": "Metro", "body": "2 dəq", "at_slide_index": 1, "y_pos": 360}],
+        },
+        num_candidate_images=2,
+    )
+    comp.build_cinematic_video(
+        listing={"price": 100000, "location": "Bakı"},
+        image_paths=[str(tmp_path / "a.jpg"), str(tmp_path / "b.jpg")],
+        audio_path=str(aud),
+        srt_path=str(srt),
+        output_video_path=tmp_path / "final.mp4",
+        duration=12.0,
+        slide_durations=[4.0, 4.0, 4.0],
+        creative_plan=spec,
+    )
+    assert captured_cmds
+    fc = captured_cmds[0][captured_cmds[0].index("-filter_complex") + 1]
+    # Insert PNG takes index 6, so audio_path is at [7:a] instead of hardcoded [6:a]
+    assert "[7:a]asplit=2" in fc or "7:a" in captured_cmds[0]

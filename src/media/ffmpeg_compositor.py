@@ -473,6 +473,11 @@ class VideoCompositor:
         duration: Optional[float] = None,
         framing_mode: str = "cinematic_fill",
         slide_durations: Optional[List[float]] = None,
+        motion_sequence: Optional[List[Any]] = None,
+        transitions: Optional[List[str]] = None,
+        transition_duration: Optional[float] = None,
+        ai_video_clips: Optional[Dict[int, Path]] = None,
+        creative_plan: Optional[Any] = None,
     ) -> Path:
         """
         Next-generation cinematic video compositor:
@@ -495,8 +500,10 @@ class VideoCompositor:
             create_cta_badge,
             create_bottom_scrim_png,
             create_logo_watermark,
+            create_info_insert_card,
         )
-        from src.media.kinetic_subtitles import convert_srt_to_kinetic_ass
+        from src.media.kinetic_subtitles import convert_srt_to_kinetic_ass, COLOR_BASE, COLOR_GOLD
+        from src.ai.creative_spec import hex_to_ass_color
 
         if not image_paths:
             raise ValueError("At least one image path is required to compose video.")
@@ -518,14 +525,26 @@ class VideoCompositor:
             )
 
             # 1. Optional ElevenLabs Veo 3.1 AI Image-to-Video intro clip (graceful fallback)
-            ai_clips: Dict[int, Path] = {}
-            try:
-                from src.media.elevenlabs_video import generate_ai_intro_clips
-                ai_clips = generate_ai_intro_clips(image_paths, temp_dir, listing, max_clips=1)
-                if ai_clips:
-                    logger.info("Using %d ElevenLabs AI video clip(s) for cinematic intro.", len(ai_clips))
-            except Exception as _ai_vid_exc:
-                logger.warning("AI intro video skipped (fallback to Ken Burns): %s", _ai_vid_exc)
+            ai_clips: Dict[int, Path] = dict(ai_video_clips) if ai_video_clips is not None else {}
+            if ai_video_clips is None:
+                try:
+                    from src.media.elevenlabs_video import generate_ai_intro_clips
+                    ai_clips = generate_ai_intro_clips(image_paths, temp_dir, listing, max_clips=1)
+                    if ai_clips:
+                        logger.info("Using %d ElevenLabs AI video clip(s) for cinematic intro.", len(ai_clips))
+                except Exception as _ai_vid_exc:
+                    logger.warning("AI intro video skipped (fallback to Ken Burns): %s", _ai_vid_exc)
+
+            eff_motion_seq = motion_sequence
+            eff_transitions = transitions
+            eff_trans_dur = transition_duration
+            if creative_plan is not None and getattr(creative_plan, "slides", None):
+                if eff_motion_seq is None:
+                    eff_motion_seq = [s.motion_profile for s in creative_plan.slides]
+                if eff_transitions is None and len(creative_plan.slides) > 1:
+                    eff_transitions = [s.transition_to_next for s in creative_plan.slides[:-1]]
+                if eff_trans_dur is None:
+                    eff_trans_dur = float(getattr(creative_plan, "transition_duration", 0.5))
 
             # 2. Render motion walkthrough via render_cinematic_walkthrough
             walkthrough_output = temp_dir / "walkthrough_raw.mp4"
@@ -538,54 +557,147 @@ class VideoCompositor:
                 ffmpeg_exe=self.ffmpeg_exe,
                 ai_video_clips=ai_clips or None,
                 slide_durations=slide_durations,
+                motion_sequence=eff_motion_seq,
+                transitions=eff_transitions,
+                transition_duration=eff_trans_dur,
             )
             walkthrough_raw = walkthrough_res["video_path"]
             transitions = walkthrough_res.get("transitions", [])
+
+            badges_cfg = getattr(creative_plan, "badge_overrides", None)
+            hero_cfg = getattr(badges_cfg, "hero", None)
+            pill_cfg = getattr(badges_cfg, "top_pill", None)
+            cta_cfg = getattr(badges_cfg, "cta", None)
+
+            hero_enabled = bool(getattr(hero_cfg, "enabled", True))
+            pill_enabled = bool(getattr(pill_cfg, "enabled", True))
+            cta_enabled = bool(getattr(cta_cfg, "enabled", True))
 
             # 2. Generate bottom gradient scrim for crisp subtitle readability over bright rooms
             bottom_scrim_path = temp_dir / "bottom_scrim.png"
             create_bottom_scrim_png(bottom_scrim_path)
 
-            # 3. Generate clean editorial intro card (instant t=0 to t=3.8s) + persistent top pill (t>=3.8s)
+            # 3. Generate clean editorial intro card + persistent top pill
             hero_badge_path = temp_dir / "hero_badge.png"
-            create_hero_badge(listing, hero_badge_path, width=920, height=220, archetype=archetype)
+            create_hero_badge(
+                listing,
+                hero_badge_path,
+                width=920,
+                height=220,
+                archetype=archetype,
+                hook_text=getattr(hero_cfg, "hook_text", None) or None,
+            )
 
             top_pill_path = temp_dir / "top_info_pill.png"
-            create_persistent_top_pill(listing, top_pill_path, width=840, height=84, archetype=archetype)
+            create_persistent_top_pill(
+                listing,
+                top_pill_path,
+                width=840,
+                height=84,
+                archetype=archetype,
+                text_override=getattr(pill_cfg, "text", None) or None,
+            )
 
             # 4. Generate safe-zone CTA badge
             cta_badge_path = temp_dir / "cta_badge.png"
-            create_cta_badge(listing, cta_badge_path)
+            create_cta_badge(
+                listing,
+                cta_badge_path,
+                line1_override=getattr(cta_cfg, "line1", None) or None,
+                line2_override=getattr(cta_cfg, "line2", None) or None,
+            )
 
             # 5. Generate large circular brand logo watermark (top-right, no side text)
             logo_watermark_path = temp_dir / "logo_watermark.png"
             create_logo_watermark(logo_watermark_path, width=128, height=128, opacity=0.95)
 
-            # Build video filtergraph timings
-            hero_end_time = min(3.8, max(1.8, total_duration - 1.5))
-            cta_start_time = max(0.5, total_duration - 6.5)
+            # Build video filtergraph timings (Hero & CTA never overlap)
+            raw_hero_end = float(getattr(hero_cfg, "end_time", 3.8))
+            hero_end_time = min(raw_hero_end, max(1.8, total_duration - 1.5))
+            raw_cta_before = float(getattr(cta_cfg, "start_sec_before_end", 6.5))
+            cta_start_time = max(hero_end_time + 0.5, total_duration - raw_cta_before)
 
-            # 6. Convert subtitles to kinetic ASS (safe-zone baseline y=1380px, stationary safe zone)
+            # Optional visual insert card (at_slide_index >= 1, y_pos in [220, 1150])
+            insert_overlays: List[Tuple[Path, float, float]] = []
+            raw_inserts = getattr(creative_plan, "visual_inserts", None) or []
+            if raw_inserts and slide_durations:
+                for ins in raw_inserts[:1]:
+                    try:
+                        ins_idx = max(1, min(len(slide_durations) - 1, int(ins.at_slide_index)))
+                        slide_start = sum(slide_durations[:ins_idx])
+                        slide_dur = float(slide_durations[ins_idx])
+                        t_start = max(hero_end_time + 0.2, slide_start)
+                        t_end = min(cta_start_time - 0.2, slide_start + min(slide_dur, 3.0))
+                        if t_end > t_start + 0.4:
+                            ins_path = temp_dir / f"visual_insert_{ins_idx}.png"
+                            create_info_insert_card(
+                                ins.title,
+                                ins.body,
+                                ins_path,
+                                card_type=ins.type,
+                                y_pos=ins.y_pos,
+                            )
+                            insert_overlays.append((ins_path, t_start, t_end))
+                    except Exception as _ins_exc:
+                        logger.warning("Visual insert skipped: %s", _ins_exc)
+
+            # 6. Convert subtitles to kinetic ASS
+            sub_cfg = getattr(creative_plan, "subtitle_style", None)
+            sub_margin_v = int(getattr(sub_cfg, "margin_v", 540))
+            sub_font_size = int(getattr(sub_cfg, "font_size", 52))
+            sub_primary = hex_to_ass_color(getattr(sub_cfg, "primary_color", "#FFFFFF"), COLOR_BASE)
+            sub_accent = hex_to_ass_color(getattr(sub_cfg, "accent_color", "#FFD43B"), COLOR_GOLD)
+            sub_extra_words = list(getattr(sub_cfg, "extra_highlight_words", []) or [])
+
             ass_path = temp_dir / "subtitles_kinetic.ass"
             convert_srt_to_kinetic_ass(
                 Path(srt_path),
                 ass_path,
-                margin_v=540,
-                margin_v_cta=540,
+                margin_v=sub_margin_v,
+                margin_v_cta=sub_margin_v,
                 cta_start_time=cta_start_time,
-                font_size=52,
+                font_size=sub_font_size,
+                primary_color=sub_primary,
+                accent_color=sub_accent,
+                extra_highlight_words=sub_extra_words,
             )
             escaped_ass = escape_ffmpeg_path(ass_path)
 
             v_filters = [
                 f"[0:v][1:v]overlay=0:0:format=auto[v_scrim]",
                 f"[v_scrim][4:v]overlay=x=W-w-36:y=36:format=auto[v_brand]",
-                f"[2:v]fade=out:st={max(0.5, hero_end_time - 0.35):.2f}:d=0.35:alpha=1[v_hero_faded]",
-                f"[v_brand][v_hero_faded]overlay=x=(W-w)/2:y=240:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]",
-                f"[v_hero][5:v]overlay=x=36:y=54:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]",
-                f"[v_top][3:v]overlay=x=(W-w)/2:y=1540:enable='gte(t,{cta_start_time:.2f})':format=auto[v_cta]",
-                f"[v_cta]subtitles='{escaped_ass}'[v_out]"
             ]
+            cur_v = "v_brand"
+            if hero_enabled:
+                v_filters.append(f"[2:v]fade=out:st={max(0.5, hero_end_time - 0.35):.2f}:d=0.35:alpha=1[v_hero_faded]")
+                v_filters.append(f"[{cur_v}][v_hero_faded]overlay=x=(W-w)/2:y=240:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]")
+                cur_v = "v_hero"
+            if pill_enabled:
+                v_filters.append(f"[{cur_v}][5:v]overlay=x=36:y=54:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]")
+                cur_v = "v_top"
+            if cta_enabled:
+                v_filters.append(f"[{cur_v}][3:v]overlay=x=(W-w)/2:y=1540:enable='gte(t,{cta_start_time:.2f})':format=auto[v_cta]")
+                cur_v = "v_cta"
+
+            cmd = [
+                self.ffmpeg_exe, "-y",
+                "-i", str(walkthrough_raw),
+                "-i", str(bottom_scrim_path),
+                "-i", str(hero_badge_path),
+                "-i", str(cta_badge_path),
+                "-i", str(logo_watermark_path),
+                "-i", str(top_pill_path),
+            ]
+            next_in = 6
+            for idx_i, (ins_path, t_s, t_e) in enumerate(insert_overlays):
+                cmd.extend(["-i", str(ins_path)])
+                v_filters.append(
+                    f"[{cur_v}][{next_in}:v]overlay=0:0:enable='between(t,{t_s:.2f},{t_e:.2f})':format=auto[v_ins_{idx_i}]"
+                )
+                cur_v = f"v_ins_{idx_i}"
+                next_in += 1
+
+            v_filters.append(f"[{cur_v}]subtitles='{escaped_ass}'[v_out]")
             filter_complex_v = ";".join(v_filters)
 
             # 7. Background music and SFX configuration with fallback to luxury_beat.mp3
@@ -611,27 +723,21 @@ class VideoCompositor:
             chime_sfx = Path(__file__).resolve().parent.parent.parent / "assets" / "sfx" / "chime.mp3"
             whoosh_sfx = Path(__file__).resolve().parent.parent.parent / "assets" / "sfx" / "whoosh.mp3"
 
-            cmd = [
-                self.ffmpeg_exe, "-y",
-                "-i", str(walkthrough_raw),
-                "-i", str(bottom_scrim_path),
-                "-i", str(hero_badge_path),
-                "-i", str(cta_badge_path),
-                "-i", str(logo_watermark_path),
-                "-i", str(top_pill_path),
-                "-i", str(audio_path)
-            ]
+            vo_idx = next_in
+            cmd.extend(["-i", str(audio_path)])
+            next_in += 1
 
             if resolved_bg_music and Path(resolved_bg_music).exists():
+                bg_idx = next_in
                 cmd.extend(["-stream_loop", "-1", "-i", str(resolved_bg_music)])
-                next_in = 8
+                next_in += 1
                 has_chime = chime_sfx.exists()
                 has_whoosh = whoosh_sfx.exists() and len(transitions) > 0
 
                 a_chains = [
-                    f"[6:a]asplit=2[vo_sc][vo_raw]",
+                    f"[{vo_idx}:a]asplit=2[vo_sc][vo_raw]",
                     f"[vo_raw]volume=1.65,acompressor=threshold=-16dB:ratio=3:attack=10:release=150[vo_boost]",
-                    f"[7:a]volume=0.10[bg_pre]",
+                    f"[{bg_idx}:a]volume=0.10[bg_pre]",
                     f"[bg_pre][vo_sc]sidechaincompress=threshold=0.04:ratio=6:attack=20:release=250[ducked_bg]"
                 ]
                 mix_sources = ["[ducked_bg]", "[vo_boost]"]
@@ -671,7 +777,7 @@ class VideoCompositor:
                 cmd.extend([
                     "-filter_complex", filter_complex_v,
                     "-map", "[v_out]",
-                    "-map", "6:a"
+                    "-map", f"{vo_idx}:a"
                 ])
 
             cmd.extend([
