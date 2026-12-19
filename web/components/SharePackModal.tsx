@@ -121,10 +121,10 @@ export function SharePackModal({
   const ttTargetUrl = "https://www.tiktok.com/tiktokstudio/upload";
   const igTargetUrl =
     target.niche === "AFFORDABLE"
-      ? "https://business.facebook.com/latest/composer?asset_id=1484385501425918&business_id=1715476346711521"
+      ? "https://business.facebook.com/latest/reels_composer/?asset_id=1484385501425918&business_id=1715476346711521&ir_qe_exposed=1&context_ref=CONTENT_CALENDAR"
       : target.niche === "LUXURY"
-        ? "https://business.facebook.com/latest/composer?asset_id=1544937168698724&business_id=1074790555641424"
-        : "https://business.facebook.com/latest/composer?asset_id=1496506846880387&business_id=4704110889812284";
+        ? "https://business.facebook.com/latest/reels_composer/?asset_id=1544937168698724&business_id=1074790555641424&ir_qe_exposed=1&context_ref=CONTENT_CALENDAR"
+        : "https://business.facebook.com/latest/reels_composer/?asset_id=1496506846880387&business_id=4704110889812284&ir_qe_exposed=1&context_ref=CONTENT_CALENDAR";
   const bothHref = profileDir
     ? `bakuestate-open://open?profile=${encodeURIComponent(profileDir)}&url=${encodeURIComponent(ttTargetUrl)}&url2=${encodeURIComponent(igTargetUrl)}`
     : ttTargetUrl;
