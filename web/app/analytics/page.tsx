@@ -8,7 +8,7 @@ import {
   type NicheFilter,
 } from "@/components/AnalyticsClient";
 import { loadAgencyGrowthRoadmap } from "@/lib/growth-roadmap-server";
-import type { AdaptiveEvolutionMap } from "@/components/AdaptiveEvolutionPanel";
+import type { AdaptiveEvolutionMap, CreativePlaybook } from "@/components/AdaptiveEvolutionPanel";
 import type {
   ChannelNiche,
   GrowthRoadmapPayload,
@@ -129,6 +129,7 @@ export default async function AnalyticsPage({
       | {
           channels?: Partial<Record<ChannelNiche, { handle?: string; url?: string; tiktok_url?: string }>>;
           adaptive_evolution?: AdaptiveEvolutionMap;
+          creative_playbook?: CreativePlaybook;
         }
       | null
       | undefined
@@ -139,6 +140,10 @@ export default async function AnalyticsPage({
   const adaptiveEvolution =
     nicheRulesObj?.adaptive_evolution && typeof nicheRulesObj.adaptive_evolution === "object"
       ? nicheRulesObj.adaptive_evolution
+      : null;
+  const creativePlaybook =
+    nicheRulesObj?.creative_playbook && typeof nicheRulesObj.creative_playbook === "object"
+      ? nicheRulesObj.creative_playbook
       : null;
 
   const rawSummary = summaryRes.data as
@@ -180,7 +185,7 @@ export default async function AnalyticsPage({
         ? supabase
             .from("render_versions")
             .select(
-              "id, listing_id, version_num, status, hook_type, duration_bucket, duration_seconds, video_cdn_url, created_at"
+              "id, listing_id, version_num, status, hook_type, duration_bucket, duration_seconds, video_cdn_url, created_at, ab_metadata"
             )
             .in("id", pageRenderIds)
         : Promise.resolve({ data: [], error: null }),
@@ -256,6 +261,7 @@ export default async function AnalyticsPage({
       initialTab={initialTab}
       initialRoadmap={initialRoadmap}
       adaptiveEvolution={adaptiveEvolution}
+      creativePlaybook={creativePlaybook}
       memberRole={member?.role ?? null}
     />
   );

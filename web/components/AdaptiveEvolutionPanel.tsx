@@ -49,6 +49,37 @@ export interface AdaptiveNicheState {
   updated_at?: string;
 }
 
+export interface CreativePlaybookRule {
+  id?: string;
+  rule_text?: string;
+  opener_type?: string;
+  pacing_profile?: string;
+  avg_lift?: number;
+  accounts_validated?: number;
+  sample_count?: number;
+}
+
+export interface CreativeReplicationItem {
+  id?: string;
+  source_niche?: string;
+  target_niche?: string;
+  status?: string;
+  blueprint_spec_summary?: {
+    concept_summary_az?: string;
+    source_lift?: number;
+  };
+  expires_at?: string;
+}
+
+export interface CreativePlaybook {
+  version?: number;
+  last_refreshed_at?: string;
+  matured_videos_at_refresh?: number;
+  proven_rules?: CreativePlaybookRule[];
+  anti_patterns?: Array<{ rule_text?: string; avg_lift?: number }>;
+  replication_queue?: CreativeReplicationItem[];
+}
+
 export type AdaptiveEvolutionMap = Record<string, AdaptiveNicheState>;
 
 const NICHE_META: Array<{
@@ -141,9 +172,11 @@ function OutcomeBadge({ outcome }: { outcome?: string }) {
 
 export function AdaptiveEvolutionPanel({
   evolution,
+  creativePlaybook = null,
   publications,
 }: {
   evolution: AdaptiveEvolutionMap | null;
+  creativePlaybook?: CreativePlaybook | null;
   publications: EnrichedPublication[];
 }) {
   const nowMs = Date.now();
@@ -414,6 +447,86 @@ export function AdaptiveEvolutionPanel({
             </div>
           );
         })}
+      </div>
+
+      {/* Creative Playbook & Cross-Account Replications */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="exec-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-100">Kreativ Playbook</h3>
+            <span className="text-[11px] text-slate-400">
+              v{creativePlaybook?.version ?? 1} · {creativePlaybook?.matured_videos_at_refresh ?? 0} yetişmiş video
+            </span>
+          </div>
+          {(creativePlaybook?.proven_rules?.length ?? 0) > 0 ? (
+            <div className="space-y-2">
+              {creativePlaybook!.proven_rules!.map((rule, idx) => (
+                <div
+                  key={rule.id ?? idx}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs"
+                >
+                  <div className="text-slate-200">{rule.rule_text}</div>
+                  <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                    {typeof rule.avg_lift === "number" ? `${rule.avg_lift}x` : "—"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-4 text-xs text-slate-400">
+              İlk 15 yetişmiş video tamamlandıqda sübut olunmuş kreativ qaydalar burada görünəcək.
+            </div>
+          )}
+          {(creativePlaybook?.anti_patterns?.length ?? 0) > 0 && (
+            <div className="space-y-1.5 pt-1">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">Uzaq durulanlar</div>
+              {creativePlaybook!.anti_patterns!.map((ap, i) => (
+                <div key={i} className="flex items-center justify-between rounded-lg bg-rose-500/5 px-3 py-1.5 text-[11px] text-rose-200">
+                  <span>{ap.rule_text}</span>
+                  <span className="text-rose-300 font-semibold">{typeof ap.avg_lift === "number" ? `${ap.avg_lift}x` : ""}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="exec-card p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-100">Çapraz Hesab Yoxlamaları</h3>
+            <span className="text-[11px] text-slate-400">
+              {(creativePlaybook?.replication_queue ?? []).filter((r) => r.status === "PENDING" || r.status === "IN_PROGRESS").length} aktiv
+            </span>
+          </div>
+          {(creativePlaybook?.replication_queue?.length ?? 0) > 0 ? (
+            <div className="space-y-2">
+              {creativePlaybook!.replication_queue!.slice(0, 6).map((rep, idx) => (
+                <div
+                  key={rep.id ?? idx}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-obsidian-950/60 px-3 py-2 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <div className="font-medium text-slate-200">
+                      {rep.blueprint_spec_summary?.concept_summary_az || "Yeni kreativ konsept"}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {rep.source_niche} → {rep.target_niche}
+                      {typeof rep.blueprint_spec_summary?.source_lift === "number"
+                        ? ` (${rep.blueprint_spec_summary.source_lift}x)`
+                        : ""}
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                    {rep.status ?? "PENDING"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-4 text-xs text-slate-400">
+              Bir hesabda 1.5x+ nəticə verən yeni ideya çıxanda digər 2 hesaba avtomatik yoxlama növbəsi burada yaranacaq.
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Experiment History */}

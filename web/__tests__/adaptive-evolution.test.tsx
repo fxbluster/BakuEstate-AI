@@ -1,0 +1,54 @@
+import React from "react";
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { AdaptiveEvolutionPanel } from "@/components/AdaptiveEvolutionPanel";
+
+describe("AdaptiveEvolutionPanel Creative Playbook & Replication", () => {
+  it("renders proven Playbook rules and cross-account replication queue items", () => {
+    render(
+      <AdaptiveEvolutionPanel
+        evolution={null}
+        creativePlaybook={{
+          version: 2,
+          matured_videos_at_refresh: 18,
+          proven_rules: [
+            {
+              id: "rule_best_room",
+              rule_text: "İlk kadrda qonaq otağı + interaktiv sual 1.7x baxış gətirir.",
+              opener_type: "best_interior_question",
+              pacing_profile: "fast",
+              avg_lift: 1.7,
+              accounts_validated: 2,
+              sample_count: 5,
+            },
+          ],
+          anti_patterns: [
+            {
+              rule_text: "Uzun 50s sakit girişdə baxış 0.6x düşür.",
+              avg_lift: 0.6,
+            },
+          ],
+          replication_queue: [
+            {
+              id: "rep-1",
+              source_niche: "AFFORDABLE",
+              target_niche: "GENERAL",
+              status: "PENDING",
+              blueprint_spec_summary: {
+                concept_summary_az: "Qonaq otağı + qiymət sualı",
+                source_lift: 1.85,
+              },
+            },
+          ],
+        }}
+        publications={[]}
+      />
+    );
+
+    expect(screen.getByText(/Kreativ Playbook/i)).toBeTruthy();
+    expect(screen.getByText(/İlk kadrda qonaq otağı/i)).toBeTruthy();
+    expect(screen.getAllByText(/1\.7x/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Çapraz Hesab Yoxlamaları/i)).toBeTruthy();
+    expect(screen.getByText(/Qonaq otağı \+ qiymət sualı/i)).toBeTruthy();
+  });
+});

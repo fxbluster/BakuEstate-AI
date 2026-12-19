@@ -40,6 +40,7 @@ import { GrowthRoadmapPanel } from "./GrowthRoadmapPanel";
 import {
   AdaptiveEvolutionPanel,
   type AdaptiveEvolutionMap,
+  type CreativePlaybook,
 } from "./AdaptiveEvolutionPanel";
 import {
   DURATION_BUCKET_LABELS,
@@ -183,6 +184,7 @@ export interface AnalyticsClientProps {
   initialTab?: "analytics" | "roadmap" | "evolution";
   initialRoadmap?: GrowthRoadmapPayload | null;
   adaptiveEvolution?: AdaptiveEvolutionMap | null;
+  creativePlaybook?: CreativePlaybook | null;
   memberRole?: AgencyRole | null;
 }
 
@@ -248,6 +250,7 @@ export function AnalyticsClient({
   initialTab = "analytics",
   initialRoadmap = null,
   adaptiveEvolution = null,
+  creativePlaybook = null,
   memberRole = "ADMIN",
 }: AnalyticsClientProps) {
   const router = useRouter();
@@ -1411,6 +1414,7 @@ export function AnalyticsClient({
       {activeView === "evolution" && (
         <AdaptiveEvolutionPanel
           evolution={adaptiveEvolution}
+          creativePlaybook={creativePlaybook}
           publications={publications}
         />
       )}
