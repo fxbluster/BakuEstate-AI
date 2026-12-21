@@ -37,6 +37,7 @@ MAX_INPUT_DIMENSION = 1280
 # - 4s silent 720p veo-3.1-fast-generate-001 = 4,000 credits
 CREDIT_COST_VIDEO_4S = 4000
 DEFAULT_DAILY_ACCOUNT_BUDGET = 10000
+DEFAULT_MIN_ACCOUNT_SPEND = 8000
 
 
 def _encode_photo_base64(image_path: Path, max_dimension: int = MAX_INPUT_DIMENSION) -> Optional[str]:
@@ -311,6 +312,15 @@ def get_daily_account_budget() -> int:
         return DEFAULT_DAILY_ACCOUNT_BUDGET
 
 
+def get_min_account_spend(budget: Optional[int] = None) -> int:
+    cap = get_daily_account_budget() if budget is None else max(0, int(budget))
+    try:
+        raw = int(os.getenv("ELEVENLABS_AI_MIN_SPEND", str(DEFAULT_MIN_ACCOUNT_SPEND)))
+    except ValueError:
+        raw = DEFAULT_MIN_ACCOUNT_SPEND
+    return max(0, min(raw, cap))
+
+
 def generate_ai_intro_clips(
     image_paths: Sequence[str | Path],
     output_dir: Path,
@@ -393,6 +403,38 @@ def generate_ai_intro_clips(
             spent += CREDIT_COST_VIDEO_4S
             clip_meta.append({"slide_index": r_idx, "mode": r_mode, "credits": CREDIT_COST_VIDEO_4S})
             logger.info("AI extra clip #%d ready (mode=%s, spent=%d/%d credits).", r_idx, r_mode, spent, budget)
+
+    # 3. MINIMUM SPEND FLOOR (default: 8,000 credits = at least 2 clips per video)
+    min_spend = get_min_account_spend(budget)
+    if spent < min_spend and spent + CREDIT_COST_VIDEO_4S <= budget:
+        for fallback_idx in range(1, len(image_paths)):
+            if spent >= min_spend or spent + CREDIT_COST_VIDEO_4S > budget:
+                break
+            if fallback_idx in clips:
+                continue
+            out_fb = output_dir / f"ai_clip_{fallback_idx:02d}.mp4"
+            fb_prompt = build_real_estate_motion_prompt(listing, slide_index=fallback_idx)
+            res_fb = animate_photo_to_video(
+                image_path=image_paths[fallback_idx],
+                output_path=out_fb,
+                prompt=fb_prompt,
+            )
+            if res_fb and res_fb.is_file():
+                clips[fallback_idx] = res_fb
+                spent += CREDIT_COST_VIDEO_4S
+                clip_meta.append({
+                    "slide_index": fallback_idx,
+                    "mode": "i2v",
+                    "credits": CREDIT_COST_VIDEO_4S,
+                    "fallback_min_spend": True,
+                })
+                logger.info(
+                    "AI min-spend fallback clip #%d ready (spent=%d/%d credits, min=%d).",
+                    fallback_idx,
+                    spent,
+                    budget,
+                    min_spend,
+                )
 
     if usage_out is not None:
         usage_out.update({
