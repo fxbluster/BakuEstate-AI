@@ -105,6 +105,12 @@ export interface RecentCreativeRender {
       has_visual_insert?: boolean;
       concept_summary_az?: string;
     };
+    ai_video_usage?: {
+      credits_spent?: number;
+      budget_credits?: number;
+      clips_count?: number;
+      clips?: Array<{ slide_index?: number; mode?: string; credits?: number }>;
+    };
     visual_profile?: {
       creative_plan?: {
         transition_duration?: number;
@@ -787,6 +793,16 @@ export function AdaptiveEvolutionPanel({
                             Keçid: {cp.transition_duration}s
                           </span>
                         )}
+                        {typeof rv.ab_metadata?.ai_video_usage?.credits_spent === "number" && (
+                          <span className="rounded-md border border-gold-500/35 bg-gold-500/10 px-2 py-0.5 font-medium text-gold-200">
+                            AI klip:{" "}
+                            {rv.ab_metadata.ai_video_usage.credits_spent.toLocaleString("en-US")} /{" "}
+                            {(rv.ab_metadata.ai_video_usage.budget_credits ?? 10000).toLocaleString("en-US")} kredit
+                            {typeof rv.ab_metadata.ai_video_usage.clips_count === "number"
+                              ? ` (${rv.ab_metadata.ai_video_usage.clips_count} klip)`
+                              : ""}
+                          </span>
+                        )}
                       </div>
 
                       {slides.length > 0 && (
@@ -810,8 +826,15 @@ export function AdaptiveEvolutionPanel({
                       )}
                     </div>
                   ) : (
-                    <div className="border-t border-slate-800/70 pt-2 text-[11px] text-slate-500">
-                      Standart şablonla hazırlanıb (kreativ plan yoxdur).
+                    <div className="border-t border-slate-800/70 pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <span>Standart şablonla hazırlanıb (kreativ plan yoxdur).</span>
+                      {typeof rv.ab_metadata?.ai_video_usage?.credits_spent === "number" && (
+                        <span className="rounded-md border border-gold-500/35 bg-gold-500/10 px-2 py-0.5 text-[10px] font-medium text-gold-200">
+                          AI klip:{" "}
+                          {rv.ab_metadata.ai_video_usage.credits_spent.toLocaleString("en-US")} /{" "}
+                          {(rv.ab_metadata.ai_video_usage.budget_credits ?? 10000).toLocaleString("en-US")} kredit
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

@@ -45,15 +45,20 @@ def test_mandatory_hero_and_strict_10k_budget_cap(tmp_path, monkeypatch):
         },
         num_candidate_images=3,
     )
+    usage = {}
     clips = elevenlabs_video.generate_ai_intro_clips(
         imgs,
         tmp_path,
         {"location": "Yasamal", "rooms": 3},
         creative_plan=spec,
+        usage_out=usage,
     )
     assert set(clips.keys()) == {0, 2}
     assert calls[0] == ("i2v", "p0.jpg", "Hero drone push-in.")
     assert calls[1] == ("t2v", None, "Baku sunset aerial.")
+    assert usage["credits_spent"] == 8000
+    assert usage["budget_credits"] == 10000
+    assert usage["clips_count"] == 2
 
 
 def test_mandatory_hero_runs_even_without_ai_video_requests(tmp_path, monkeypatch):

@@ -1296,6 +1296,7 @@ class BakuEstatePipeline:
                 slide_durations=slide_durations,
                 creative_plan=creative_plan,
             )
+            ai_video_usage = getattr(self.compositor, "last_ai_video_usage", None)
 
             # Phase boundary 5: After FFmpeg render / before <= 18 MB 2-pass cap
             _check_cancelled("before_size_cap")
@@ -1403,6 +1404,8 @@ class BakuEstatePipeline:
                         _ab_meta["explore_mode"] = explore_mode
                     if replication_task_id:
                         _ab_meta["replication_task_id"] = replication_task_id
+                    if isinstance(ai_video_usage, dict) and ai_video_usage:
+                        _ab_meta["ai_video_usage"] = ai_video_usage
                     if cover_object_path or cover_cdn_url:
                         _ab_meta["cover_object_path"] = cover_object_path
                         _ab_meta["cover_cdn_url"] = cover_cdn_url
@@ -1617,6 +1620,7 @@ class BakuEstatePipeline:
                 "creative_tags": creative_plan.creative_tags.model_dump() if (creative_plan is not None and hasattr(creative_plan, "creative_tags")) else None,
                 "explore_mode": explore_mode,
                 "replication_task_id": replication_task_id,
+                "ai_video_usage": ai_video_usage,
             }
         except PipelineCancelledError as cancel_exc:
             logger.info("Pipeline cancelled cooperatively for listing %s: %s", bina_id, cancel_exc)

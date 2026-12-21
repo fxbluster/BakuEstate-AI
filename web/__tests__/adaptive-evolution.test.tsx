@@ -58,6 +58,11 @@ describe("AdaptiveEvolutionPanel Creative Playbook & Replication", () => {
                 has_interactive_cta: true,
                 concept_summary_az: "Dəniz mənzərəsini önə çıxaran video.",
               },
+              ai_video_usage: {
+                credits_spent: 4000,
+                budget_credits: 10000,
+                clips_count: 1,
+              },
             },
           },
         ]}
@@ -73,5 +78,6 @@ describe("AdaptiveEvolutionPanel Creative Playbook & Replication", () => {
     expect(screen.getByText(/Son Hazırlanan Videolar/i)).toBeTruthy();
     expect(screen.getByText(/Dəniz mənzərəsini önə çıxaran video\./i)).toBeTruthy();
     expect(screen.getByText(/Sakit temp/i)).toBeTruthy();
+    expect(screen.getByText(/4,000 \/ 10,000 kredit/i)).toBeTruthy();
   });
 });

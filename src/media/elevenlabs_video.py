@@ -318,6 +318,7 @@ def generate_ai_intro_clips(
     max_clips: int = 1,
     creative_plan: Optional[Any] = None,
     budget_credits: Optional[int] = None,
+    usage_out: Optional[Dict[str, Any]] = None,
 ) -> Dict[int, Path]:
     """Generates AI video clips under a strict per-account daily credit budget.
 
@@ -328,10 +329,18 @@ def generate_ai_intro_clips(
        AI-requested clip(s) (I2V on another real slide or T2V b-roll, 4,000 credits each).
        Never exceeds `budget_credits`.
     """
+    budget = get_daily_account_budget() if budget_credits is None else max(0, int(budget_credits))
+    if usage_out is not None:
+        usage_out.clear()
+        usage_out.update({
+            "credits_spent": 0,
+            "budget_credits": budget,
+            "clips_count": 0,
+            "clips": [],
+        })
     if not is_ai_video_enabled() or not image_paths:
         return {}
 
-    budget = get_daily_account_budget() if budget_credits is None else max(0, int(budget_credits))
     if budget < CREDIT_COST_VIDEO_4S:
         logger.info("AI video budget %d < %d credits; skipping AI video.", budget, CREDIT_COST_VIDEO_4S)
         return {}
@@ -350,6 +359,7 @@ def generate_ai_intro_clips(
             extra_requests.append((r_mode, r_idx, r_prompt))
 
     clips: Dict[int, Path] = {}
+    clip_meta: List[Dict[str, Any]] = []
     spent = 0
 
     # 1. MANDATORY Clip #0 (opening hero photo, Image-to-Video)
@@ -362,6 +372,7 @@ def generate_ai_intro_clips(
     if res0 and res0.is_file():
         clips[0] = res0
         spent += CREDIT_COST_VIDEO_4S
+        clip_meta.append({"slide_index": 0, "mode": "i2v", "credits": CREDIT_COST_VIDEO_4S})
         logger.info("AI video hero clip ready (spent=%d/%d credits).", spent, budget)
 
     # 2. OPTIONAL extra AI-chosen clips within remaining budget (strict hard cap)
@@ -380,6 +391,15 @@ def generate_ai_intro_clips(
         if res_x and res_x.is_file():
             clips[r_idx] = res_x
             spent += CREDIT_COST_VIDEO_4S
+            clip_meta.append({"slide_index": r_idx, "mode": r_mode, "credits": CREDIT_COST_VIDEO_4S})
             logger.info("AI extra clip #%d ready (mode=%s, spent=%d/%d credits).", r_idx, r_mode, spent, budget)
+
+    if usage_out is not None:
+        usage_out.update({
+            "credits_spent": spent,
+            "budget_credits": budget,
+            "clips_count": len(clips),
+            "clips": clip_meta,
+        })
 
     return clips

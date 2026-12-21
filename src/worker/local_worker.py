@@ -1356,6 +1356,8 @@ class BakuLocalWorker:
             ab_metadata["explore_mode"] = res.get("explore_mode")
         if res.get("replication_task_id"):
             ab_metadata["replication_task_id"] = res.get("replication_task_id")
+        if isinstance(res.get("ai_video_usage"), dict) and res.get("ai_video_usage"):
+            ab_metadata["ai_video_usage"] = res.get("ai_video_usage")
 
         if render_version_id and self.repo.is_configured():
             try:

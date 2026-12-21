@@ -526,6 +526,8 @@ class VideoCompositor:
 
             # 1. Optional ElevenLabs Veo 3.1 AI Image-to-Video intro clip (graceful fallback)
             ai_clips: Dict[int, Path] = dict(ai_video_clips) if ai_video_clips is not None else {}
+            ai_usage: Dict[str, Any] = {}
+            self.last_ai_video_usage = None
             if ai_video_clips is None:
                 try:
                     from src.media.elevenlabs_video import generate_ai_intro_clips
@@ -535,9 +537,17 @@ class VideoCompositor:
                         listing,
                         max_clips=1,
                         creative_plan=creative_plan,
+                        usage_out=ai_usage,
                     )
+                    if ai_usage:
+                        self.last_ai_video_usage = ai_usage
                     if ai_clips:
-                        logger.info("Using %d ElevenLabs AI video clip(s) for cinematic video.", len(ai_clips))
+                        logger.info(
+                            "Using %d ElevenLabs AI video clip(s) (spent=%s/%s credits).",
+                            len(ai_clips),
+                            ai_usage.get("credits_spent", 0),
+                            ai_usage.get("budget_credits", 10000),
+                        )
                 except Exception as _ai_vid_exc:
                     logger.warning("AI intro video skipped (fallback to Ken Burns): %s", _ai_vid_exc)
 
