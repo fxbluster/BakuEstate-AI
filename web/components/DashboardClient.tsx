@@ -1349,7 +1349,7 @@ export function DashboardClient({
   return (
     <div className="2xl:grid 2xl:grid-cols-[216px_minmax(0,1fr)_224px] 2xl:gap-6 items-start">
       {/* Left Gutter: Followers */}
-      <aside className="hidden 2xl:block sticky top-5">
+      <aside className="hidden 2xl:block">
         <FollowersRailCard pulse={liveStatsPulse} />
       </aside>
 
@@ -2528,7 +2528,7 @@ export function DashboardClient({
       </div>
 
       {/* Right Gutter: Today's Videos */}
-      <aside className="hidden 2xl:block sticky top-5">
+      <aside className="hidden 2xl:block">
         <TodayVideosRailCard pulse={liveStatsPulse} />
       </aside>
 
