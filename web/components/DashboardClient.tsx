@@ -21,7 +21,12 @@ import {
 } from "lucide-react";
 import { AiBriefCards } from "@/components/AiBriefCards";
 import { LiveRenderPipeline, type LiveFlowData } from "@/components/LiveRenderPipeline";
-import { LiveStatsPulseWidget } from "@/components/LiveStatsPulseWidget";
+import {
+  FollowersRailCard,
+  LiveStatsPulseWidget,
+  TodayVideosRailCard,
+  useLiveStatsPulse,
+} from "@/components/LiveStatsPulseWidget";
 import { SharePackModal, type SharePackTarget } from "@/components/SharePackModal";
 import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { useOptionalCopilot } from "@/lib/copilot-context";
@@ -1338,8 +1343,17 @@ export function DashboardClient({
     }
   }
 
+  const liveStatsPulse = useLiveStatsPulse(initialRoadmap);
+
   return (
-    <div className="space-y-6">
+    <div className="2xl:grid 2xl:grid-cols-[235px_minmax(0,1fr)_245px] 2xl:gap-5 items-start">
+      {/* Left Gutter: Followers */}
+      <aside className="hidden 2xl:block sticky top-5">
+        <FollowersRailCard pulse={liveStatsPulse} />
+      </aside>
+
+      {/* Center: Main Dashboard Content */}
+      <div className="min-w-0 space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -2072,7 +2086,9 @@ export function DashboardClient({
         </div>
       </section>
 
-      <LiveStatsPulseWidget initialRoadmap={initialRoadmap} />
+      <div className="2xl:hidden">
+        <LiveStatsPulseWidget initialRoadmap={initialRoadmap} />
+      </div>
 
       {/* Main 2-column Layout */}
       <div className="grid gap-6 lg:grid-cols-3">
@@ -2508,6 +2524,12 @@ export function DashboardClient({
         target={sharePackTarget}
         onClose={() => setSharePackTarget(null)}
       />
+      </div>
+
+      {/* Right Gutter: Today's Videos */}
+      <aside className="hidden 2xl:block sticky top-5">
+        <TodayVideosRailCard pulse={liveStatsPulse} />
+      </aside>
     </div>
   );
 }

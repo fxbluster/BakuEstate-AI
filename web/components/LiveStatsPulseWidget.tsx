@@ -23,7 +23,7 @@ interface BaselineSnapshot {
   videoLikes: Record<string, number>;
 }
 
-interface StatDeltaNotice {
+export interface StatDeltaNotice {
   id: string;
   label: string;
   delta: number;
@@ -185,11 +185,7 @@ function DeltaPill({ delta }: { delta?: number }) {
   );
 }
 
-export function LiveStatsPulseWidget({
-  initialRoadmap,
-}: {
-  initialRoadmap: GrowthRoadmapPayload | null;
-}) {
+export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
   const [roadmap, setRoadmap] = useState<GrowthRoadmapPayload | null>(initialRoadmap);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string | null>(null);
@@ -283,8 +279,6 @@ export function LiveStatsPulseWidget({
         timeBaku: string;
         views: number;
         likes: number;
-        comments: number;
-        shares: number;
       }
     >();
     for (const v of raw) {
@@ -298,8 +292,6 @@ export function LiveStatsPulseWidget({
         timeBaku: v.time_baku,
         views: (prev?.views ?? 0) + Number(v.views || 0),
         likes: (prev?.likes ?? 0) + Number(v.likes || 0),
-        comments: (prev?.comments ?? 0) + Number(v.comments || 0),
-        shares: (prev?.shares ?? 0) + Number(v.shares || 0),
       });
     }
     return Array.from(grouped.values()).sort((a, b) =>
@@ -319,11 +311,324 @@ export function LiveStatsPulseWidget({
     [todayStats]
   );
 
+  return {
+    roadmap,
+    refreshing,
+    lastUpdatedLabel,
+    notices,
+    followerDeltas,
+    viewDeltas,
+    likeDeltas,
+    handleByNiche,
+    todayStats,
+    totals,
+    handleRefresh,
+    handleAcknowledgeNotices,
+  };
+}
+
+export function FollowersRailCard({
+  pulse,
+}: {
+  pulse: ReturnType<typeof useLiveStatsPulse>;
+}) {
+  const {
+    roadmap,
+    refreshing,
+    followerDeltas,
+    handleByNiche,
+    notices,
+    handleRefresh,
+    handleAcknowledgeNotices,
+  } = pulse;
+  if (!roadmap) return null;
+  const folNotices = notices.filter((n) => n.kind === "followers");
+
+  return (
+    <div className="exec-card border-slate-800/90 bg-obsidian-900/90 p-3.5 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Users className="h-3.5 w-3.5 shrink-0 text-gold-300" />
+          <h3 className="text-xs font-bold text-slate-100 truncate">Takipçilər</h3>
+        </div>
+        <button
+          type="button"
+          disabled={refreshing}
+          onClick={handleRefresh}
+          title="Yenilə (sıfır AI xərci)"
+          className="rounded-md border border-slate-700/80 bg-obsidian-950 p-1 text-slate-300 hover:border-gold-400/50 hover:text-gold-200 transition disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
+        </button>
+      </div>
+
+      {folNotices.length > 0 && (
+        <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2 space-y-1 text-[10px]">
+          <div className="flex items-center justify-between gap-1 text-emerald-300 font-bold">
+            <span className="inline-flex items-center gap-1">
+              <Bell className="h-2.5 w-2.5 animate-pulse" />
+              {folNotices.length} yenilik
+            </span>
+            <button
+              type="button"
+              onClick={handleAcknowledgeNotices}
+              className="text-slate-400 hover:text-slate-100"
+              title="Bildirişləri bağla"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+          {folNotices.slice(0, 3).map((n) => (
+            <div key={n.id} className="font-mono text-emerald-200 truncate">
+              {n.label}: {n.delta > 0 ? `+${n.delta}` : n.delta}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {ACCOUNT_META.map((meta) => {
+          const ig = roadmap.ig_account_insights?.[meta.niche];
+          const tt = roadmap.tiktok_account_insights?.[meta.niche];
+          const igDelta = followerDeltas[`${meta.niche}:IG`];
+          const ttDelta = followerDeltas[`${meta.niche}:TT`];
+          const igWeek = ig?.follows_7d ?? 0;
+
+          return (
+            <div
+              key={meta.niche}
+              className={`rounded-xl border p-2.5 space-y-1.5 transition ${
+                igDelta || ttDelta
+                  ? "border-emerald-500/45 bg-emerald-500/10"
+                  : "border-slate-800/80 bg-obsidian-950/75"
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold text-slate-100 leading-tight">
+                  {meta.label}
+                </div>
+                <div className="font-mono text-[10px] text-slate-500 truncate">
+                  {handleByNiche[meta.niche] ?? meta.defaultHandle}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-1 font-mono text-[11px]">
+                <span className="text-[10px] text-pink-300 font-semibold">IG</span>
+                <div className="flex items-center gap-1">
+                  <span className="font-bold text-slate-100">
+                    {typeof ig?.followers_count === "number"
+                      ? ig.followers_count.toLocaleString("en-US")
+                      : "—"}
+                  </span>
+                  {igDelta ? (
+                    <DeltaPill delta={igDelta} />
+                  ) : igWeek > 0 ? (
+                    <span className="text-[9px] text-emerald-300">+{igWeek}h</span>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-1 font-mono text-[11px]">
+                <span className="text-[10px] text-sky-300 font-semibold">TT</span>
+                <div className="flex items-center gap-1">
+                  <span className="font-bold text-slate-100">
+                    {typeof tt?.follower_count === "number"
+                      ? tt.follower_count.toLocaleString("en-US")
+                      : "—"}
+                  </span>
+                  <DeltaPill delta={ttDelta} />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <Link
+        href="/analytics"
+        className="block text-center text-[10px] font-semibold text-gold-300 hover:text-gold-200 pt-0.5"
+      >
+        Analitikada bax →
+      </Link>
+    </div>
+  );
+}
+
+export function TodayVideosRailCard({
+  pulse,
+}: {
+  pulse: ReturnType<typeof useLiveStatsPulse>;
+}) {
+  const {
+    roadmap,
+    refreshing,
+    lastUpdatedLabel,
+    todayStats,
+    totals,
+    viewDeltas,
+    likeDeltas,
+    notices,
+    handleRefresh,
+    handleAcknowledgeNotices,
+  } = pulse;
+  if (!roadmap) return null;
+  const vidNotices = notices.filter((n) => n.kind === "views" || n.kind === "likes");
+
+  return (
+    <div className="exec-card border-slate-800/90 bg-obsidian-900/90 p-3.5 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Eye className="h-3.5 w-3.5 shrink-0 text-gold-300" />
+          <h3 className="text-xs font-bold text-slate-100 truncate">
+            Bugünkü Videolar
+          </h3>
+        </div>
+        <button
+          type="button"
+          disabled={refreshing}
+          onClick={handleRefresh}
+          title="Yenilə (sıfır AI xərci)"
+          className="rounded-md border border-slate-700/80 bg-obsidian-950 p-1 text-slate-300 hover:border-gold-400/50 hover:text-gold-200 transition disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+        <div className="rounded-lg border border-slate-800/80 bg-obsidian-950/80 px-2 py-1.5 text-center">
+          <div className="text-[9px] uppercase text-slate-500">Baxış</div>
+          <div className="font-bold text-gold-200">
+            {totals.views.toLocaleString("en-US")}
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-800/80 bg-obsidian-950/80 px-2 py-1.5 text-center">
+          <div className="text-[9px] uppercase text-slate-500">Layk</div>
+          <div className="font-bold text-rose-300">
+            {totals.likes.toLocaleString("en-US")}
+          </div>
+        </div>
+      </div>
+
+      {vidNotices.length > 0 && (
+        <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2 space-y-1 text-[10px]">
+          <div className="flex items-center justify-between gap-1 text-emerald-300 font-bold">
+            <span className="inline-flex items-center gap-1">
+              <Bell className="h-2.5 w-2.5 animate-pulse" />
+              {vidNotices.length} yenilik
+            </span>
+            <button
+              type="button"
+              onClick={handleAcknowledgeNotices}
+              className="text-slate-400 hover:text-slate-100"
+              title="Bildirişləri bağla"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+          {vidNotices.slice(0, 4).map((n) => (
+            <div key={n.id} className="font-mono text-emerald-200 truncate">
+              {n.label}: {n.delta > 0 ? `+${n.delta}` : n.delta}{" "}
+              {n.kind === "views" ? "baxış" : "layk"}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {todayStats.length === 0 ? (
+        <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/75 p-2.5 text-[11px] text-slate-400 leading-relaxed">
+          Bu gün hələ video paylaşılmayıb. Video çıxanda baxış və layklar burada
+          canlı görünəcək.
+        </div>
+      ) : (
+        <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-0.5">
+          {todayStats.map((v) => {
+            const vwDelta = viewDeltas[v.key];
+            const lkDelta = likeDeltas[v.key];
+            return (
+              <div
+                key={v.key}
+                className={`rounded-xl border p-2.5 space-y-1.5 text-[11px] transition ${
+                  vwDelta || lkDelta
+                    ? "border-emerald-500/45 bg-emerald-500/10"
+                    : "border-slate-800/80 bg-obsidian-950/75"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                      v.platform === "TT"
+                        ? "bg-sky-500/20 text-sky-300 border border-sky-500/30"
+                        : "bg-pink-500/20 text-pink-300 border border-pink-500/30"
+                    }`}
+                  >
+                    {v.platform}
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-500">
+                    {v.timeBaku}
+                  </span>
+                </div>
+                <div className="font-mono text-[10px] font-semibold text-slate-200 truncate">
+                  {v.handle}
+                </div>
+                <div className="flex items-center justify-between gap-2 font-mono">
+                  <span className="inline-flex items-center gap-1 text-slate-100">
+                    <Eye className="h-3 w-3 text-gold-300" />
+                    <span className="font-bold">
+                      {v.views.toLocaleString("en-US")}
+                    </span>
+                    <DeltaPill delta={vwDelta} />
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-slate-100">
+                    <Heart className="h-3 w-3 text-rose-400" />
+                    <span className="font-bold">
+                      {v.likes.toLocaleString("en-US")}
+                    </span>
+                    <DeltaPill delta={lkDelta} />
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {lastUpdatedLabel && (
+        <div className="text-center font-mono text-[10px] text-slate-500">
+          Yeniləndi: {lastUpdatedLabel}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Compact combined widget kept for narrow viewports (< 2xl) and unit tests.
+ */
+export function LiveStatsPulseWidget({
+  initialRoadmap,
+}: {
+  initialRoadmap: GrowthRoadmapPayload | null;
+}) {
+  const pulse = useLiveStatsPulse(initialRoadmap);
+  const {
+    roadmap,
+    refreshing,
+    lastUpdatedLabel,
+    notices,
+    followerDeltas,
+    viewDeltas,
+    likeDeltas,
+    handleByNiche,
+    todayStats,
+    totals,
+    handleRefresh,
+    handleAcknowledgeNotices,
+  } = pulse;
+
   if (!roadmap) return null;
 
   return (
     <section className="exec-card border-slate-800/90 bg-gradient-to-br from-obsidian-900/95 via-obsidian-900 to-obsidian-950 p-4 sm:p-5 space-y-4">
-      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-gold-500/35 bg-gold-500/15 text-gold-300">
@@ -364,7 +669,6 @@ export function LiveStatsPulseWidget({
         </div>
       </div>
 
-      {/* Interactive delta notifications strip */}
       {notices.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px]">
           <Bell className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
@@ -393,9 +697,6 @@ export function LiveStatsPulseWidget({
                 </span>
               );
             })}
-            {notices.length > 6 && (
-              <span className="text-slate-400">+{notices.length - 6} digər</span>
-            )}
           </div>
           <button
             type="button"
@@ -409,9 +710,7 @@ export function LiveStatsPulseWidget({
         </div>
       )}
 
-      {/* Two-column compact body */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Today's per-video views & likes */}
         <div className="lg:col-span-7 space-y-2">
           <div className="flex items-center justify-between text-[11px] text-slate-400">
             <span className="font-semibold uppercase tracking-wide">
@@ -425,8 +724,7 @@ export function LiveStatsPulseWidget({
 
           {todayStats.length === 0 ? (
             <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 px-3.5 py-4 text-xs text-slate-400">
-              Bu gün hələ video paylaşılmayıb. İlk video çıxan kimi baxış və layklar
-              burada canlı sayğacla görünəcək.
+              Bu gün hələ video paylaşılmayıb.
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -483,14 +781,12 @@ export function LiveStatsPulseWidget({
           )}
         </div>
 
-        {/* Right: Followers & growth deltas per account */}
         <div className="lg:col-span-5 space-y-2">
           <div className="flex items-center justify-between text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wide">
               <Users className="h-3 w-3 text-gold-300" />
               Takipçi Sayı (IG / TT)
             </span>
-            <span className="text-[10px] text-slate-500">Canlı müqayisə</span>
           </div>
 
           <div className="space-y-1.5">

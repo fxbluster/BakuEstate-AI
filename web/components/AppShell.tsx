@@ -257,7 +257,11 @@ function AppShellContent({
       {/* Main Content Area */}
       <main className="flex-1 md:pl-64 pb-20 md:pb-8">
         <AutoRefreshWatcher />
-        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+        <div
+          className={`mx-auto px-4 py-5 sm:px-6 ${
+            pathname === "/" ? "max-w-[1920px] lg:px-6" : "max-w-7xl lg:px-8"
+          }`}
+        >
           {pathname === "/" && <CockpitCardHUD agencyId={member?.agency_id} />}
           {children}
         </div>
