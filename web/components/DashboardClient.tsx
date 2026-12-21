@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { AiBriefCards } from "@/components/AiBriefCards";
 import { LiveRenderPipeline, type LiveFlowData } from "@/components/LiveRenderPipeline";
+import { LiveStatsPulseWidget } from "@/components/LiveStatsPulseWidget";
 import { SharePackModal, type SharePackTarget } from "@/components/SharePackModal";
 import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { useOptionalCopilot } from "@/lib/copilot-context";
@@ -2070,6 +2071,8 @@ export function DashboardClient({
           )}
         </div>
       </section>
+
+      <LiveStatsPulseWidget initialRoadmap={initialRoadmap} />
 
       {/* Main 2-column Layout */}
       <div className="grid gap-6 lg:grid-cols-3">
