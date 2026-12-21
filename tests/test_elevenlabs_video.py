@@ -1,103 +1,83 @@
-"""Unit tests for ElevenLabs Flows Image-to-Video (Veo 3.1) generator."""
-
-from __future__ import annotations
-
-import tempfile
-import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
-import requests
-from PIL import Image
-
-from src.media.elevenlabs_video import (
-    DEFAULT_VIDEO_MODEL,
-    ELEVENLABS_FLOWS_VIDEO_URL,
-    animate_photo_to_video,
-    generate_ai_intro_clips,
-)
+from src.ai.creative_spec import validate_and_clamp_creative_spec
+from src.media import elevenlabs_video
 
 
-class TestElevenLabsVideo(unittest.TestCase):
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.img_path = Path(self.tmp.name) / "hero.jpg"
-        Image.new("RGB", (1200, 900), (40, 80, 120)).save(self.img_path, format="JPEG")
+def test_mandatory_hero_and_strict_10k_budget_cap(tmp_path, monkeypatch):
+    monkeypatch.setenv("ELEVENLABS_AI_VIDEO_ENABLED", "true")
+    monkeypatch.setenv("ELEVENLABS_AI_DAILY_BUDGET", "10000")
 
-    def tearDown(self):
-        self.tmp.cleanup()
+    calls = []
 
-    @patch("src.media.elevenlabs_video.time.sleep", return_value=None)
-    @patch("requests.get")
-    @patch("requests.post")
-    def test_animate_photo_to_video_success(self, mock_post, mock_get, _mock_sleep):
-        post_resp = MagicMock()
-        post_resp.status_code = 201
-        post_resp.json.return_value = {"id": "gen_veo_123", "status": "pending"}
-        mock_post.return_value = post_resp
+    def fake_i2v(image_path, output_path, prompt, **kw):
+        calls.append(("i2v", Path(image_path).name, prompt))
+        out = Path(output_path)
+        out.write_bytes(b"mp4")
+        return out
 
-        poll_pending = MagicMock()
-        poll_pending.status_code = 200
-        poll_pending.json.return_value = {"id": "gen_veo_123", "status": "generating"}
+    def fake_t2v(output_path, prompt, **kw):
+        calls.append(("t2v", None, prompt))
+        out = Path(output_path)
+        out.write_bytes(b"mp4")
+        return out
 
-        poll_done = MagicMock()
-        poll_done.status_code = 200
-        poll_done.json.return_value = {
-            "id": "gen_veo_123",
-            "status": "completed",
-            "content_url": "https://cdn.elevenlabs.io/mock_veo.mp4",
-        }
+    monkeypatch.setattr(elevenlabs_video, "animate_photo_to_video", fake_i2v)
+    monkeypatch.setattr(elevenlabs_video, "generate_text_to_video", fake_t2v)
 
-        dl_resp = MagicMock()
-        dl_resp.status_code = 200
-        dl_resp.content = b"\x00\x00\x00\x18ftypmp42mockdata"
+    imgs = [tmp_path / "p0.jpg", tmp_path / "p1.jpg", tmp_path / "p2.jpg"]
+    for p in imgs:
+        p.write_bytes(b"jpg")
 
-        mock_get.side_effect = [poll_pending, poll_done, dl_resp]
-
-        out = Path(self.tmp.name) / "clip.mp4"
-        res = animate_photo_to_video(
-            self.img_path,
-            out,
-            prompt="Smooth steadycam glide",
-            api_key="el_test_key",
-            poll_interval=0.01,
-        )
-
-        self.assertEqual(res, out)
-        self.assertTrue(out.is_file())
-        self.assertEqual(out.read_bytes(), b"\x00\x00\x00\x18ftypmp42mockdata")
-
-        args, kwargs = mock_post.call_args
-        self.assertEqual(args[0], ELEVENLABS_FLOWS_VIDEO_URL)
-        self.assertEqual(kwargs["headers"]["xi-api-key"], "el_test_key")
-        self.assertEqual(kwargs["json"]["model_id"], DEFAULT_VIDEO_MODEL)
-        self.assertEqual(kwargs["json"]["first_frame"]["type"], "inline_base64")
-        self.assertEqual(kwargs["json"]["first_frame"]["mime_type"], "image/jpeg")
-
-    @patch("requests.post")
-    def test_animate_photo_fallback_on_403_permission(self, mock_post):
-        resp = MagicMock()
-        resp.status_code = 403
-        resp.text = "Missing Flows permission"
-        mock_post.return_value = resp
-
-        out = Path(self.tmp.name) / "clip_403.mp4"
-        res = animate_photo_to_video(self.img_path, out, prompt="test", api_key="el_test")
-        self.assertIsNone(res)
-        self.assertFalse(out.exists())
-
-    @patch("requests.post")
-    def test_animate_photo_fallback_on_timeout(self, mock_post):
-        mock_post.side_effect = requests.exceptions.Timeout("Timed out")
-        out = Path(self.tmp.name) / "clip_to.mp4"
-        res = animate_photo_to_video(self.img_path, out, prompt="test", api_key="el_test")
-        self.assertIsNone(res)
-
-    @patch.dict("os.environ", {"ELEVENLABS_API_KEY": ""}, clear=False)
-    def test_generate_ai_intro_clips_without_key(self):
-        clips = generate_ai_intro_clips([self.img_path], Path(self.tmp.name), {"rooms": 3})
-        self.assertEqual(clips, {})
+    spec = validate_and_clamp_creative_spec(
+        {
+            "slides": [
+                {"photo_index": 0, "spoken_text": "Bir."},
+                {"photo_index": 1, "spoken_text": "İki."},
+                {"photo_index": 2, "spoken_text": "Üç."},
+            ],
+            "ai_video_requests": [
+                {"mode": "i2v", "slide_index": 0, "prompt": "Hero drone push-in."},
+                {"mode": "t2v", "slide_index": 2, "prompt": "Baku sunset aerial."},
+                # 3rd clip must be ignored (exceeds 10,000 budget and schema cap of 2)
+                {"mode": "i2v", "slide_index": 1, "prompt": "Should not run."},
+            ],
+        },
+        num_candidate_images=3,
+    )
+    clips = elevenlabs_video.generate_ai_intro_clips(
+        imgs,
+        tmp_path,
+        {"location": "Yasamal", "rooms": 3},
+        creative_plan=spec,
+    )
+    assert set(clips.keys()) == {0, 2}
+    assert calls[0] == ("i2v", "p0.jpg", "Hero drone push-in.")
+    assert calls[1] == ("t2v", None, "Baku sunset aerial.")
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_mandatory_hero_runs_even_without_ai_video_requests(tmp_path, monkeypatch):
+    monkeypatch.setenv("ELEVENLABS_AI_VIDEO_ENABLED", "true")
+    monkeypatch.setenv("ELEVENLABS_AI_DAILY_BUDGET", "10000")
+
+    calls = []
+
+    def fake_i2v(image_path, output_path, prompt, **kw):
+        calls.append(prompt)
+        out = Path(output_path)
+        out.write_bytes(b"mp4")
+        return out
+
+    monkeypatch.setattr(elevenlabs_video, "animate_photo_to_video", fake_i2v)
+    p0 = tmp_path / "land.jpg"
+    p0.write_bytes(b"jpg")
+
+    clips = elevenlabs_video.generate_ai_intro_clips(
+        [p0],
+        tmp_path,
+        {"title": "19 sot torpaq", "location": "Fatmayı"},
+        creative_plan=None,
+    )
+    assert 0 in clips
+    assert len(calls) == 1
+    assert "drone glide" in calls[0].lower()

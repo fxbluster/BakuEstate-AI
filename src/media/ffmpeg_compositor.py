@@ -529,9 +529,15 @@ class VideoCompositor:
             if ai_video_clips is None:
                 try:
                     from src.media.elevenlabs_video import generate_ai_intro_clips
-                    ai_clips = generate_ai_intro_clips(image_paths, temp_dir, listing, max_clips=1)
+                    ai_clips = generate_ai_intro_clips(
+                        image_paths,
+                        temp_dir,
+                        listing,
+                        max_clips=1,
+                        creative_plan=creative_plan,
+                    )
                     if ai_clips:
-                        logger.info("Using %d ElevenLabs AI video clip(s) for cinematic intro.", len(ai_clips))
+                        logger.info("Using %d ElevenLabs AI video clip(s) for cinematic video.", len(ai_clips))
                 except Exception as _ai_vid_exc:
                     logger.warning("AI intro video skipped (fallback to Ken Burns): %s", _ai_vid_exc)
 

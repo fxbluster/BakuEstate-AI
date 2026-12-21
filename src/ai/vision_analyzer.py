@@ -477,12 +477,14 @@ def analyze_listing_photos(
         '    "badge_overrides": {"hero": {"enabled": true, "hook_text": "<kreativ qisa giris basligi>", "end_time": "<1.8 ile 4.5 arasinda>"}, "top_pill": {"enabled": true, "text": "<qisa melumat ve ya bos>"}, "cta": {"enabled": true, "line1": "<qisa cagirish 1>", "line2": "<qisa cagirish 2>", "start_sec_before_end": "<4.0 ile 8.0 arasinda>"}},\n'
         '    "subtitle_style": {"margin_v": "<520 ile 640 arasinda>", "font_size": "<44 ile 58 arasinda>", "primary_color": "<#RRGGBB>", "accent_color": "<elan ruhuna uygun #RRGGBB>", "extra_highlight_words": []},\n'
         '    "visual_inserts": [],\n'
+        '    "ai_video_requests": [{"mode": "i2v", "slide_index": 0, "prompt": "<English cinematic camera motion prompt strictly preserving the real photo, no text/people>"}],\n'
         '    "creative_tags": {"opener_type": "<unikal snake_case tag>", "pacing_profile": "fast"|"balanced"|"calm", "has_interactive_cta": "<true|false>", "has_visual_insert": "<true|false>", "concept_summary_az": "1 cümləlik kreativ izah"}\n'
         "  }\n"
         "}\n"
         "QAYDALAR:\n"
         "- Hər foto üçün `photos` siyahısında uyğun `index` daxil et.\n"
         "- `creative_plan.slides` minimum 3, maksimum 8 slayddan ibarət olsun; ən cəlbedici şəkli 1-ci qoy.\n"
+        "- AI VİDEO BÜDCƏSİ (günlük 10,000 kredit / hesab): `ai_video_requests` içində 1-ci klip (`slide_index: 0`, `mode: \"i2v\"`, 4,000 kredit) MÜTLƏQDİR — ingiliscə kamera hərəkəti promptu yaz. Qalan 6,000 kreditlə İSTƏSƏN maksimum 1 əlavə klip (`slide_index >= 1`, `mode: \"i2v\"` digər real şəkil üçün və ya `mode: \"t2v\"` atmosferik Bakı/mühit b-roll üçün, 4,000 kredit) əlavə edə bilərsən. Real mənzilin içini `t2v` ilə uydurma.\n"
         "- Ümumi səsləndirmə təbii templə təxminən **22–38 saniyə** tutacaq qədər zəngin və dolğun olsun (15s kimi çox qısa olmasın).\n"
         "- `visual_inserts` default olaraq BOŞ `[]` qalsın! Yalnız yuxarıdakı və aşağıdakı kartlarda olmayan əlavə faydalı fakt (məsələn, qiymət müqayisəsi və ya metro məsafəsi) göstərmək lazım olanda maksimum 1 kart əlavə et — hər videoya eyni 'Ünvan' qutusu qoyma.\n"
         "- `transition_duration`, `font_size`, `accent_color`, `margin_v`, `motion_profile` və `transition_to_next` dəyərlərini şablon kimi təkrarlama, hər elanın xarakterinə uyğun özün seç.\n"

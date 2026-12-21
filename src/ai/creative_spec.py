@@ -123,6 +123,12 @@ class VisualInsertSpec(BaseModel):
     y_pos: int = 360
 
 
+class AIVideoRequest(BaseModel):
+    mode: Literal["i2v", "t2v"] = "i2v"
+    slide_index: int = 0
+    prompt: str = ""
+
+
 class CreativeTags(BaseModel):
     opener_type: str = "custom"
     pacing_profile: PacingLiteral = "balanced"
@@ -137,6 +143,7 @@ class CreativeSpec(BaseModel):
     badge_overrides: BadgeOverrides = Field(default_factory=BadgeOverrides)
     subtitle_style: SubtitleStyle = Field(default_factory=SubtitleStyle)
     visual_inserts: List[VisualInsertSpec] = Field(default_factory=list)
+    ai_video_requests: List[AIVideoRequest] = Field(default_factory=list)
     creative_tags: CreativeTags = Field(default_factory=CreativeTags)
 
 
@@ -296,11 +303,33 @@ def validate_and_clamp_creative_spec(
         concept_summary_az=_clean_text(raw_tags.get("concept_summary_az"), 120),
     )
 
+    # AI Video requests (max 2: slide 0 mandatory I2V + optional 1 extra I2V/T2V)
+    raw_ai_vids = data.get("ai_video_requests")
+    ai_video_requests: List[AIVideoRequest] = []
+    if isinstance(raw_ai_vids, list):
+        for req in raw_ai_vids[:2]:
+            if not isinstance(req, dict):
+                continue
+            r_mode = str(req.get("mode") or "i2v").strip().lower()
+            if r_mode not in ("i2v", "t2v"):
+                r_mode = "i2v"
+            r_idx = _clamp_int(req.get("slide_index"), 0, len(slides) - 1, 0)
+            r_prompt = _clean_text(req.get("prompt"), 280)
+            if r_prompt:
+                ai_video_requests.append(
+                    AIVideoRequest(
+                        mode=r_mode,  # type: ignore[arg-type]
+                        slide_index=r_idx,
+                        prompt=r_prompt,
+                    )
+                )
+
     return CreativeSpec(
         slides=slides,
         transition_duration=transition_dur,
         badge_overrides=badge_overrides,
         subtitle_style=subtitle_style,
         visual_inserts=visual_inserts,
+        ai_video_requests=ai_video_requests,
         creative_tags=creative_tags,
     )
