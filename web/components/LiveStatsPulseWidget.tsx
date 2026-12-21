@@ -526,7 +526,7 @@ export function FollowersRailCard({
           return (
             <div
               key={meta.niche}
-              className={`rounded-xl px-2 py-2.5 -mx-2 first:pt-1.5 last:pb-1.5 space-y-1.5 transition-all duration-300 ${
+              className={`rounded-xl px-1.5 py-2.5 first:pt-1.5 last:pb-1.5 space-y-1.5 transition-all duration-300 ${
                 pulse.highlightedKey === `fol:${meta.niche}`
                   ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
                   : ""
@@ -671,14 +671,14 @@ export function TodayVideosRailCard({
           Bu gün hələ video paylaşılmayıb.
         </p>
       ) : (
-        <div className="divide-y divide-white/[0.06] max-h-[60vh] overflow-y-auto pr-0.5">
+        <div className="divide-y divide-white/[0.06] overflow-x-hidden">
           {todayStats.map((v) => {
             const vwDelta = viewDeltas[v.key];
             const lkDelta = likeDeltas[v.key];
             return (
               <div
                 key={v.key}
-                className={`rounded-xl px-2 py-2.5 -mx-2 first:pt-1 last:pb-1 space-y-1 transition-all duration-300 ${
+                className={`rounded-xl px-1.5 py-2.5 first:pt-1 last:pb-1 space-y-1 transition-all duration-300 ${
                   pulse.highlightedKey === `vid:${v.key}`
                     ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
                     : ""
