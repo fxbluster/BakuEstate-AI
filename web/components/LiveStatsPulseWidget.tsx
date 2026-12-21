@@ -28,6 +28,7 @@ export interface StatDeltaNotice {
   label: string;
   delta: number;
   kind: "views" | "likes" | "followers";
+  targetKey?: string;
 }
 
 const ACCOUNT_META: Array<{
@@ -125,6 +126,7 @@ function computeDeltas(
         label: `${handle} (${platform})`,
         delta: diff,
         kind: "followers",
+        targetKey: `fol:${niche}`,
       });
     }
   }
@@ -141,6 +143,7 @@ function computeDeltas(
         label: `${handle} (${plat})`,
         delta: diff,
         kind: "views",
+        targetKey: `vid:${key}`,
       });
     }
   }
@@ -157,11 +160,53 @@ function computeDeltas(
         label: `${handle} (${plat})`,
         delta: diff,
         kind: "likes",
+        targetKey: `vid:${key}`,
       });
     }
   }
 
   return { notices, followerDeltas, viewDeltas, likeDeltas };
+}
+
+function AnimatedNumber({
+  value,
+  delta,
+}: {
+  value: number;
+  delta?: number;
+}) {
+  const [display, setDisplay] = useState<number>(value);
+
+  useEffect(() => {
+    if (!delta || delta === 0 || typeof window === "undefined") {
+      setDisplay(value);
+      return;
+    }
+    const start = Math.max(0, value - delta);
+    const diff = value - start;
+    if (diff === 0) {
+      setDisplay(value);
+      return;
+    }
+    const duration = 900;
+    const t0 = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - t0) / duration);
+      // ease-out cubic
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(start + diff * eased));
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    setDisplay(start);
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [value, delta]);
+
+  return <>{display.toLocaleString("en-US")}</>;
 }
 
 function DeltaPill({ delta }: { delta?: number }) {
@@ -193,7 +238,22 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
   const [followerDeltas, setFollowerDeltas] = useState<Record<string, number>>({});
   const [viewDeltas, setViewDeltas] = useState<Record<string, number>>({});
   const [likeDeltas, setLikeDeltas] = useState<Record<string, number>>({});
+  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const initializedRef = useRef(false);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const focusNoticeTarget = useCallback((targetKey?: string) => {
+    if (!targetKey) return;
+    setHighlightedKey(targetKey);
+    if (typeof window !== "undefined") {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+      highlightTimerRef.current = window.setTimeout(() => {
+        setHighlightedKey(null);
+      }, 2400);
+    }
+  }, []);
 
   const handleByNiche = useMemo(() => {
     const map: Record<string, string> = {};
@@ -319,12 +379,89 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
     followerDeltas,
     viewDeltas,
     likeDeltas,
+    highlightedKey,
     handleByNiche,
     todayStats,
     totals,
     handleRefresh,
     handleAcknowledgeNotices,
+    focusNoticeTarget,
   };
+}
+
+export function LiveStatsDeltaToast({
+  pulse,
+}: {
+  pulse: ReturnType<typeof useLiveStatsPulse>;
+}) {
+  const { notices, handleAcknowledgeNotices, focusNoticeTarget } = pulse;
+  if (notices.length === 0) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-emerald-400/35 bg-obsidian-950/92 backdrop-blur-xl p-3.5 shadow-[0_16px_48px_rgba(0,0,0,0.55)] space-y-2.5"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="text-xs font-semibold text-slate-100">
+            Son girişdən bəri {notices.length} yenilik
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleAcknowledgeNotices}
+          className="text-slate-400 hover:text-white transition"
+          title="Bildirişləri oxundu et"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {notices.slice(0, 6).map((n) => {
+          const unit =
+            n.kind === "views"
+              ? "baxış"
+              : n.kind === "likes"
+                ? "layk"
+                : "takipçi";
+          const positive = n.delta > 0;
+          return (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => focusNoticeTarget(n.targetKey)}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] ${
+                positive
+                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                  : "border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
+              }`}
+            >
+              <span className="truncate max-w-[130px]">
+                {n.label.replace(/^@/, "")}
+              </span>
+              <span className="font-mono font-bold">
+                {positive ? `+${n.delta}` : n.delta} {unit}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex items-center justify-end">
+        <button
+          type="button"
+          onClick={handleAcknowledgeNotices}
+          className="rounded-lg bg-white/[0.07] px-2.5 py-1 text-[10px] font-semibold text-slate-200 hover:bg-white/[0.12] transition"
+        >
+          Tamam, gördüm
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function FollowersRailCard({
@@ -387,7 +524,14 @@ export function FollowersRailCard({
           const igWeek = ig?.follows_7d ?? 0;
 
           return (
-            <div key={meta.niche} className="py-2.5 first:pt-1 last:pb-1 space-y-1.5">
+            <div
+              key={meta.niche}
+              className={`rounded-xl px-2 py-2.5 -mx-2 first:pt-1.5 last:pb-1.5 space-y-1.5 transition-all duration-300 ${
+                pulse.highlightedKey === `fol:${meta.niche}`
+                  ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
+                  : ""
+              }`}
+            >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[12px] font-semibold text-slate-100">
                   {meta.label}
@@ -401,9 +545,11 @@ export function FollowersRailCard({
                 <div className="flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-pink-400/90" />
                   <span className="font-semibold text-slate-200">
-                    {typeof ig?.followers_count === "number"
-                      ? ig.followers_count.toLocaleString("en-US")
-                      : "—"}
+                    {typeof ig?.followers_count === "number" ? (
+                      <AnimatedNumber value={ig.followers_count} delta={igDelta} />
+                    ) : (
+                      "—"
+                    )}
                   </span>
                   {igDelta ? (
                     <DeltaPill delta={igDelta} />
@@ -415,9 +561,11 @@ export function FollowersRailCard({
                 <div className="flex items-center justify-end gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-sky-400/90" />
                   <span className="font-semibold text-slate-200">
-                    {typeof tt?.follower_count === "number"
-                      ? tt.follower_count.toLocaleString("en-US")
-                      : "—"}
+                    {typeof tt?.follower_count === "number" ? (
+                      <AnimatedNumber value={tt.follower_count} delta={ttDelta} />
+                    ) : (
+                      "—"
+                    )}
                   </span>
                   <DeltaPill delta={ttDelta} />
                 </div>
@@ -528,7 +676,14 @@ export function TodayVideosRailCard({
             const vwDelta = viewDeltas[v.key];
             const lkDelta = likeDeltas[v.key];
             return (
-              <div key={v.key} className="py-2.5 first:pt-0.5 last:pb-0.5 space-y-1">
+              <div
+                key={v.key}
+                className={`rounded-xl px-2 py-2.5 -mx-2 first:pt-1 last:pb-1 space-y-1 transition-all duration-300 ${
+                  pulse.highlightedKey === `vid:${v.key}`
+                    ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
+                    : ""
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <span
@@ -549,14 +704,14 @@ export function TodayVideosRailCard({
                   <span className="inline-flex items-center gap-1 text-slate-300">
                     <Eye className="h-3 w-3 text-slate-500" />
                     <span className="font-semibold text-slate-100">
-                      {v.views.toLocaleString("en-US")}
+                      <AnimatedNumber value={v.views} delta={vwDelta} />
                     </span>
                     <DeltaPill delta={vwDelta} />
                   </span>
                   <span className="inline-flex items-center gap-1 text-slate-300">
                     <Heart className="h-3 w-3 text-rose-400/80" />
                     <span className="font-semibold text-slate-100">
-                      {v.likes.toLocaleString("en-US")}
+                      <AnimatedNumber value={v.likes} delta={lkDelta} />
                     </span>
                     <DeltaPill delta={lkDelta} />
                   </span>

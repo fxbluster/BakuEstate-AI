@@ -23,6 +23,7 @@ import { AiBriefCards } from "@/components/AiBriefCards";
 import { LiveRenderPipeline, type LiveFlowData } from "@/components/LiveRenderPipeline";
 import {
   FollowersRailCard,
+  LiveStatsDeltaToast,
   LiveStatsPulseWidget,
   TodayVideosRailCard,
   useLiveStatsPulse,
@@ -2530,6 +2531,9 @@ export function DashboardClient({
       <aside className="hidden 2xl:block sticky top-5">
         <TodayVideosRailCard pulse={liveStatsPulse} />
       </aside>
+
+      {/* Interactive Entry Toast Notification */}
+      <LiveStatsDeltaToast pulse={liveStatsPulse} />
     </div>
   );
 }
