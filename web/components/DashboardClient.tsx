@@ -45,6 +45,10 @@ import type {
   ListingEvent,
   WorkerStatusRow,
 } from "@/lib/types";
+import {
+  computeDynamicSchedulePlan,
+  MIN_SCHEDULE_LEAD_MINUTES,
+} from "@/lib/scheduling";
 import { StatusBadge } from "./StatusBadge";
 import { WorkerStatusBadge } from "./WorkerStatusBadge";
 
@@ -149,6 +153,12 @@ export function DashboardClient({
   const [scheduledTicks, setScheduledTicks] = useState<ActiveChannelNiche[]>(
     initialRoadmap?.scheduled_ticks ?? []
   );
+  const [scheduledTimes, setScheduledTimes] = useState<
+    Partial<Record<ActiveChannelNiche, string>>
+  >(initialRoadmap?.scheduled_times ?? {});
+  const [schedulePickerNiche, setSchedulePickerNiche] =
+    useState<ActiveChannelNiche | null>(null);
+  const [scheduleTimeDraft, setScheduleTimeDraft] = useState<string>("");
   const [tickBusyNiche, setTickBusyNiche] = useState<string | null>(null);
   const [lastLivenessAt, setLastLivenessAt] = useState<string | null>(
     initialLastLivenessAt
@@ -240,7 +250,56 @@ export function DashboardClient({
     }
   }
 
-  async function handleToggleScheduledTick(dateBaku: string, niche: ActiveChannelNiche) {
+  async function handleConfirmScheduledTime(
+    dateBaku: string,
+    niche: ActiveChannelNiche,
+    scheduledTime: string
+  ) {
+    if (tickBusyNiche) return;
+    setTickBusyNiche(niche);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/pipeline/daily-auto", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_scheduled_time",
+          date_baku: dateBaku,
+          niche,
+          scheduled_time: scheduledTime,
+        }),
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        scheduled_ticks?: ActiveChannelNiche[];
+        scheduled_times?: Partial<Record<ActiveChannelNiche, string>>;
+        error?: string;
+      };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Planlaşdırma saatı saxlanılmadı.");
+      }
+      setScheduledTicks(json.scheduled_ticks ?? []);
+      setScheduledTimes(json.scheduled_times ?? {});
+      setSchedulePickerNiche(null);
+      setFeedback({
+        type: "ok",
+        text: `Video saat ${scheduledTime}-ə planlaşdırıldı kimi qeyd olundu — digər hesabların saatları yeniləndi.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Xəta baş verdi",
+      });
+    } finally {
+      setTickBusyNiche(null);
+    }
+  }
+
+  async function handleToggleScheduledTick(
+    dateBaku: string,
+    niche: ActiveChannelNiche,
+    scheduledTime?: string | null
+  ) {
     if (tickBusyNiche) return;
     setTickBusyNiche(niche);
     setFeedback(null);
@@ -252,17 +311,23 @@ export function DashboardClient({
           action: "toggle_scheduled_tick",
           date_baku: dateBaku,
           niche,
+          ...(scheduledTime ? { scheduled_time: scheduledTime } : {}),
         }),
       });
       const json = (await res.json()) as {
         success?: boolean;
         scheduled_ticks?: ActiveChannelNiche[];
+        scheduled_times?: Partial<Record<ActiveChannelNiche, string>>;
         error?: string;
       };
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Planlaşdırma qeydi yenilənə bilmədi.");
       }
       setScheduledTicks(json.scheduled_ticks ?? []);
+      if (json.scheduled_times) {
+        setScheduledTimes(json.scheduled_times);
+      }
+      setSchedulePickerNiche(null);
     } catch (err) {
       setFeedback({
         type: "err",
@@ -504,53 +569,77 @@ export function DashboardClient({
     [initialWorkers]
   );
 
-  const fallbackBrief = useMemo(() => {
-    const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
-    const nowMinutes = nowBaku.getUTCHours() * 60 + nowBaku.getUTCMinutes();
-    const toMinutes = (hhmm?: string) => {
-      if (!hhmm || !hhmm.includes(":")) return null;
-      const [h, m] = hhmm.split(":").map(Number);
-      return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
-    };
+  const schedulePlan = useMemo(
+    () =>
+      computeDynamicSchedulePlan({
+        slots: todaySlots.map((s) => ({
+          niche: s.niche,
+          account_handle: s.account_handle,
+          default_time_baku: s.time_baku,
+          is_done: dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0,
+          is_scheduled: scheduledTicks.includes(s.niche),
+          scheduled_time: scheduledTimes[s.niche] ?? null,
+        })),
+        lastPublishedTimeBaku: initialRoadmap?.last_published_today?.time_baku ?? null,
+        leadMinutes: MIN_SCHEDULE_LEAD_MINUTES,
+      }),
+    [
+      todaySlots,
+      dailyTicks,
+      scheduledTicks,
+      scheduledTimes,
+      initialRoadmap?.last_published_today?.time_baku,
+    ]
+  );
 
+  const fallbackBrief = useMemo(() => {
     const missingHandles = todaySlots
       .filter((s) => !s.suggested_draft && !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0)
       .map((s) => s.account_handle);
-    const remainingSlots = todaySlots.filter(
-      (s) => !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0
-    );
-    const overdueSlots = remainingSlots.filter((s) => {
-      const mins = toMinutes(s.time_baku);
-      return mins !== null && mins < nowMinutes;
-    });
+    const toScheduleLines = todaySlots
+      .filter((s) => schedulePlan[s.niche]?.status === "TO_SCHEDULE")
+      .map((s) => {
+        const plan = schedulePlan[s.niche]!;
+        return plan.overflows_day
+          ? `${s.account_handle} → sabaha saxla`
+          : `${s.account_handle} → ${plan.recommended_time}`;
+      });
+    const scheduledLines = todaySlots
+      .filter((s) => schedulePlan[s.niche]?.status === "SCHEDULED")
+      .map((s) => `${s.account_handle} (${schedulePlan[s.niche]?.scheduled_time ?? s.time_baku})`);
 
     const tone: "normal" | "attention" | "urgent" =
       publishedRemovedAlerts.length > 0 || publishedPriceDrops.length > 0
         ? "urgent"
-        : missingHandles.length > 0 || overdueSlots.length > 0
+        : missingHandles.length > 0 || toScheduleLines.length > 0
           ? "attention"
           : "normal";
 
     return {
       headline:
-        overdueSlots.length > 0
-          ? `${overdueSlots[0].account_handle} (${overdueSlots[0].time_baku}) paylaşımı hələ işarələnməyib.`
-          : missingHandles.length > 0
-            ? `${missingHandles.join(", ")} üçün hazır video yoxdur.`
-            : "Bugünkü paylaşımlar nəzarətdədir.",
+        toScheduleLines.length > 0
+          ? `Planlaşdır: ${toScheduleLines.join(" • ")}`
+          : scheduledLines.length > 0
+            ? `Planlaşdırılıb: ${scheduledLines.join(", ")}`
+            : missingHandles.length > 0
+              ? `${missingHandles.join(", ")} üçün hazır video yoxdur.`
+              : "Bugünkü paylaşımlar nəzarətdədir.",
       advice:
         publishedRemovedAlerts.length > 0
           ? `Satılmış elan var (#${publishedRemovedAlerts.map((e) => e.listings?.bina_id).join(", ")}) — videonu silmə, ilk rəyə «Satılıb» yaz.`
           : publishedPriceDrops.length > 0
             ? `Qiyməti düşən elan var (#${publishedPriceDrops.map((e) => e.listings?.bina_id).join(", ")}) — endirim videosu yarat.`
-            : missingHandles.length > 0
-              ? "Yuxarıdakı «Çatışmayanı Düzəlt» düyməsi ilə çatışmayan videonu hazırla."
-              : "Qərargahda açıb detallı müzakirə edə bilərsən.",
+            : toScheduleLines.length > 0
+              ? `Instagram limiti 20 dəq olduğu üçün minimum +${MIN_SCHEDULE_LEAD_MINUTES} dəq sonra planlaşdır (hesablar arası 2 saat fasilə qorunur).`
+              : missingHandles.length > 0
+                ? "Yuxarıdakı «Çatışmayanı Düzəlt» düyməsi ilə çatışmayan videonu hazırla."
+                : "Qərargahda açıb detallı müzakirə edə bilərsən.",
       tone,
     };
   }, [
     todaySlots,
     dailyTicks,
+    schedulePlan,
     publishedRemovedAlerts,
     publishedPriceDrops,
   ]);
@@ -966,10 +1055,10 @@ export function DashboardClient({
     const opBaku = new Date(Date.now() - 1 * 60 * 60 * 1000);
     const bakuDate = `${opBaku.getUTCFullYear()}-${opBaku.getUTCMonth()}-${opBaku.getUTCDate()}`;
     const slotsKey = todaySlots
-      .map(
-        (s) =>
-          `${s.niche}:${Boolean(s.suggested_draft)}:${dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0}`
-      )
+      .map((s) => {
+        const plan = schedulePlan[s.niche];
+        return `${s.niche}:${Boolean(s.suggested_draft)}:${dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0}:${scheduledTicks.includes(s.niche)}:${plan?.scheduled_time ?? ""}:${plan?.recommended_time ?? ""}`;
+      })
       .join(",");
     return [
       bakuDate,
@@ -986,6 +1075,8 @@ export function DashboardClient({
   }, [
     todaySlots,
     dailyTicks,
+    scheduledTicks,
+    schedulePlan,
     initialRoadmap?.last_published_today?.published_at,
     publishedRemovedAlerts.length,
     publishedPriceDrops.length,
@@ -999,6 +1090,7 @@ export function DashboardClient({
   const dailyBriefPayload = useMemo(
     () => ({
       daysSinceStart: initialRoadmap?.days_since_start ?? 1,
+      minScheduleLeadMinutes: MIN_SCHEDULE_LEAD_MINUTES,
       isInfoDayToday: initialRoadmap?.is_info_day_today ?? false,
       infoTopic: initialRoadmap?.content_tip
         ? {
@@ -1014,16 +1106,22 @@ export function DashboardClient({
       lastPublishedToday: initialRoadmap?.last_published_today ?? null,
       todayVideos: initialRoadmap?.today_publications_stats ?? [],
       previousVideosAvg: initialRoadmap?.previous_publications_avg ?? null,
-      todaySlots: todaySlots.map((s) => ({
-        account_handle: s.account_handle,
-        time_baku: s.time_baku,
-        ready: Boolean(s.suggested_draft),
-        ticked: dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0,
-        scheduled: scheduledTicks.includes(s.niche),
-        listing_summary: s.suggested_draft
-          ? `#${s.suggested_draft.bina_id} (${s.suggested_draft.title || ""})`
-          : null,
-      })),
+      todaySlots: todaySlots.map((s) => {
+        const plan = schedulePlan[s.niche];
+        return {
+          account_handle: s.account_handle,
+          time_baku: s.time_baku,
+          recommended_schedule_time: plan?.recommended_time ?? s.time_baku,
+          scheduled_time: plan?.scheduled_time ?? null,
+          overflows_day: plan?.overflows_day ?? false,
+          ready: Boolean(s.suggested_draft),
+          ticked: dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0,
+          scheduled: scheduledTicks.includes(s.niche),
+          listing_summary: s.suggested_draft
+            ? `#${s.suggested_draft.bina_id} (${s.suggested_draft.title || ""})`
+            : null,
+        };
+      }),
       removedAlerts: publishedRemovedAlerts.map((e) => ({
         bina_id: e.listings?.bina_id ?? null,
         title: e.listings?.title ?? null,
@@ -1054,6 +1152,8 @@ export function DashboardClient({
       livenessMeta.timeBaku,
       todaySlots,
       dailyTicks,
+      scheduledTicks,
+      schedulePlan,
       publishedRemovedAlerts,
       publishedPriceDrops,
       kpi,
@@ -1450,11 +1550,14 @@ export function DashboardClient({
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-7 exec-card border-gold-500/30 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-gold-500/10 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Video className="h-4 w-4 text-gold-300" />
               <h2 className="text-sm font-bold text-slate-100">
                 Tapşırıq Kokpiti — Bugünkü Paylaşımlar
               </h2>
+              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300">
+                min. +{MIN_SCHEDULE_LEAD_MINUTES} dəq (IG limiti 20 dəq) • 2 saat fasilə
+              </span>
             </div>
             <Link
               href="/analytics?tab=roadmap"
@@ -1480,6 +1583,8 @@ export function DashboardClient({
                 const isTicked =
                   dailyTicks.includes(slot.niche) || slot.platforms_remaining.length === 0;
                 const isScheduled = !isTicked && scheduledTicks.includes(slot.niche);
+                const plan = schedulePlan[slot.niche];
+                const isPickerOpen = schedulePickerNiche === slot.niche;
                 const isCurrent =
                   !isTicked &&
                   !isScheduled &&
@@ -1488,7 +1593,7 @@ export function DashboardClient({
                 return (
                   <div
                     key={`${slot.date_baku}-${slot.niche}-${idx}`}
-                    className={`flex flex-col gap-2.5 rounded-xl border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between transition ${
+                    className={`flex flex-col gap-2.5 rounded-xl border px-3.5 py-2.5 transition ${
                       isTicked
                         ? "border-emerald-500/35 bg-emerald-500/5"
                         : isCurrent
@@ -1496,6 +1601,7 @@ export function DashboardClient({
                           : "border-slate-800 bg-obsidian-950/80"
                     }`}
                   >
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-mono font-bold text-gold-300">
@@ -1512,22 +1618,27 @@ export function DashboardClient({
                             Paylaşıldı ✓
                           </span>
                         ) : isScheduled ? (
-                          <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
-                            Planlaşdırılıb ⏰
+                          <span className="rounded-full border border-sky-500/35 bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                            Planlaşdırıldı: {plan?.scheduled_time ?? slot.time_baku} ⏰
                           </span>
-                        ) : slot.platforms_completed.length > 0 && slot.platforms_remaining.length > 0 ? (
+                        ) : plan ? (
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                              plan.overflows_day
+                                ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                                : "border-gold-500/40 bg-gold-500/15 text-gold-200"
+                            }`}
+                          >
+                            {plan.overflows_day
+                              ? "Sabaha saxla"
+                              : `Bu saata planlaşdır: ${plan.recommended_time}`}
+                          </span>
+                        ) : null}
+                        {!isTicked && !isScheduled && slot.platforms_completed.length > 0 && slot.platforms_remaining.length > 0 && (
                           <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
                             1/2 Paylaşılıb ({slot.platforms_remaining[0] === "TIKTOK" ? "TT qalır" : "IG qalır"})
                           </span>
-                        ) : isCurrent ? (
-                          <span className="rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300">
-                            Növbəti
-                          </span>
-                        ) : slot.is_past_window ? (
-                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                            Vaxtı keçib
-                          </span>
-                        ) : null}
+                        )}
                         {slot.is_info_day && (
                           <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
                             Məlumat Günü
@@ -1608,7 +1719,18 @@ export function DashboardClient({
                         <button
                           type="button"
                           disabled={tickBusyNiche === slot.niche}
-                          onClick={() => handleToggleScheduledTick(slot.date_baku, slot.niche)}
+                          onClick={() => {
+                            if (isPickerOpen) {
+                              setSchedulePickerNiche(null);
+                            } else {
+                              setSchedulePickerNiche(slot.niche);
+                              setScheduleTimeDraft(
+                                plan?.scheduled_time ||
+                                  plan?.recommended_time ||
+                                  slot.time_baku
+                              );
+                            }
+                          }}
                           className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
                             isScheduled
                               ? "border-sky-500/50 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30"
@@ -1616,7 +1738,11 @@ export function DashboardClient({
                           }`}
                         >
                           <Clock className="h-3.5 w-3.5" />
-                          <span>{isScheduled ? "Planlaşdırılıb" : "Planlaşdırdım"}</span>
+                          <span>
+                            {isScheduled
+                              ? `${plan?.scheduled_time ?? ""} • Dəyiş`
+                              : "Planlaşdırdım"}
+                          </span>
                         </button>
                       )}
 
@@ -1634,6 +1760,54 @@ export function DashboardClient({
                         <span>{isTicked ? "Paylaşıldı" : "Paylaşdım"}</span>
                       </button>
                     </div>
+                    </div>
+
+                    {isPickerOpen && !isTicked && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs">
+                        <span className="text-sky-200 font-medium">
+                          Planlaşdırılan saat (Bakı):
+                        </span>
+                        <input
+                          type="time"
+                          value={scheduleTimeDraft}
+                          onChange={(e) => setScheduleTimeDraft(e.target.value)}
+                          className="rounded-md border border-sky-500/40 bg-obsidian-950 px-2 py-1 font-mono text-xs text-slate-100 outline-none focus:border-gold-400"
+                        />
+                        <button
+                          type="button"
+                          disabled={tickBusyNiche === slot.niche || !scheduleTimeDraft}
+                          onClick={() =>
+                            handleConfirmScheduledTime(
+                              slot.date_baku,
+                              slot.niche,
+                              scheduleTimeDraft
+                            )
+                          }
+                          className="rounded-md bg-sky-500 px-2.5 py-1 font-bold text-obsidian-950 hover:bg-sky-400 disabled:opacity-50"
+                        >
+                          Təsdiqlə
+                        </button>
+                        {isScheduled && (
+                          <button
+                            type="button"
+                            disabled={tickBusyNiche === slot.niche}
+                            onClick={() =>
+                              handleToggleScheduledTick(slot.date_baku, slot.niche)
+                            }
+                            className="rounded-md border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 font-semibold text-rose-200 hover:bg-rose-500/25"
+                          >
+                            Sil
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSchedulePickerNiche(null)}
+                          className="ml-auto text-slate-400 hover:text-slate-200"
+                        >
+                          Bağla
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}

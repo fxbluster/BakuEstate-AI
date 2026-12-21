@@ -77,10 +77,11 @@ export async function POST(request: Request) {
   const { operator } = auth;
 
   let body: {
-    action?: "toggle" | "trigger_now" | "toggle_tick" | "toggle_scheduled_tick" | "dismiss_listing_event";
+    action?: "toggle" | "trigger_now" | "toggle_tick" | "toggle_scheduled_tick" | "set_scheduled_time" | "dismiss_listing_event";
     enabled?: boolean;
     date_baku?: string;
     niche?: string;
+    scheduled_time?: string | null;
     event_id?: string;
   };
   try {
@@ -149,14 +150,23 @@ export async function POST(request: Request) {
     });
   }
 
-  if (body.action === "toggle_tick" || body.action === "toggle_scheduled_tick") {
-    const isScheduled = body.action === "toggle_scheduled_tick";
+  if (body.action === "toggle_tick" || body.action === "toggle_scheduled_tick" || body.action === "set_scheduled_time") {
+    const isSetTime = body.action === "set_scheduled_time";
+    const isScheduled = body.action === "toggle_scheduled_tick" || isSetTime;
     const fieldKey = isScheduled ? "scheduled_ticks" : "daily_ticks";
     const dateBaku = String(body.date_baku || "").trim();
     const niche = String(body.niche || "").trim().toUpperCase();
+    const rawTime = typeof body.scheduled_time === "string" ? body.scheduled_time.trim() : "";
+    const hasValidTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime);
     if (!dateBaku || !["AFFORDABLE", "GENERAL", "LUXURY"].includes(niche)) {
       return NextResponse.json(
         { success: false, error: "date_baku və niche düzgün deyil." },
+        { status: 400 }
+      );
+    }
+    if (isSetTime && !hasValidTime) {
+      return NextResponse.json(
+        { success: false, error: "Saat formatı HH:MM olmalıdır (məs. 14:40)." },
         { status: 400 }
       );
     }
@@ -183,10 +193,37 @@ export async function POST(request: Request) {
         ? { ...(rules[fieldKey] as Record<string, string[]>) }
         : {};
     const current = Array.isArray(ticksMap[dateBaku]) ? [...ticksMap[dateBaku]] : [];
-    const nextTicks = current.includes(niche)
-      ? current.filter((n) => n !== niche)
-      : [...current, niche];
+
+    const scheduledTimesMap =
+      rules.scheduled_times && typeof rules.scheduled_times === "object"
+        ? { ...(rules.scheduled_times as Record<string, Record<string, string>>) }
+        : {};
+    const dayTimes = { ...(scheduledTimesMap[dateBaku] || {}) };
+
+    let nextTicks: string[];
+    if (isSetTime) {
+      nextTicks = current.includes(niche) ? current : [...current, niche];
+      dayTimes[niche] = rawTime;
+    } else if (isScheduled) {
+      if (current.includes(niche)) {
+        nextTicks = current.filter((n) => n !== niche);
+        delete dayTimes[niche];
+      } else {
+        nextTicks = [...current, niche];
+        if (hasValidTime) {
+          dayTimes[niche] = rawTime;
+        }
+      }
+    } else {
+      nextTicks = current.includes(niche)
+        ? current.filter((n) => n !== niche)
+        : [...current, niche];
+    }
+
     ticksMap[dateBaku] = nextTicks;
+    if (isScheduled) {
+      scheduledTimesMap[dateBaku] = dayTimes;
+    }
 
     const { error: updErr } = await supabase
       .from("agency_settings")
@@ -194,6 +231,7 @@ export async function POST(request: Request) {
         niche_rules_json: {
           ...rules,
           [fieldKey]: ticksMap,
+          ...(isScheduled ? { scheduled_times: scheduledTimesMap } : {}),
         },
       })
       .eq("agency_id", operator.agencyId);
@@ -207,7 +245,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      ...(isScheduled ? { scheduled_ticks: nextTicks } : { daily_ticks: nextTicks }),
+      ...(isScheduled
+        ? { scheduled_ticks: nextTicks, scheduled_times: dayTimes }
+        : { daily_ticks: nextTicks }),
     });
   }
 

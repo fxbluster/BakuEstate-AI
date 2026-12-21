@@ -973,6 +973,7 @@ export function buildGrowthRoadmapPayload(params: {
   tiktokAccountInsights?: GrowthRoadmapPayload["tiktok_account_insights"];
   dailyTicks?: ActiveChannelNiche[];
   scheduledTicks?: ActiveChannelNiche[];
+  scheduledTimes?: Partial<Record<ActiveChannelNiche, string>>;
 }): GrowthRoadmapPayload {
   const now = params.now ?? new Date();
   const bakuNow = getOperationalBakuDateParts(now);
@@ -1417,6 +1418,7 @@ export function buildGrowthRoadmapPayload(params: {
     ...(params.tiktokAccountInsights ? { tiktok_account_insights: params.tiktokAccountInsights } : {}),
     daily_ticks: params.dailyTicks ?? [],
     scheduled_ticks: params.scheduledTicks ?? [],
+    scheduled_times: params.scheduledTimes ?? {},
     is_info_day_today:
       infoDayWeekday !== null &&
       getBakuWeekdayUtc(bakuNow.date_baku) === infoDayWeekday &&

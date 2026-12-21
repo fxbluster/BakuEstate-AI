@@ -8,6 +8,9 @@ const MODEL = "gemini-3.8-flash";
 interface DailyBriefSlotInput {
   account_handle: string;
   time_baku: string;
+  recommended_schedule_time?: string | null;
+  scheduled_time?: string | null;
+  overflows_day?: boolean;
   ready: boolean;
   ticked: boolean;
   scheduled?: boolean;
@@ -17,6 +20,7 @@ interface DailyBriefSlotInput {
 export interface DailyBriefRequestBody {
   scope?: "daily" | "weekly" | "liveness" | "render_report";
   bakuTimeStr?: string;
+  minScheduleLeadMinutes?: number;
   daysSinceStart?: number;
   isInfoDayToday?: boolean;
   infoTopic?: { title: string; hook_idea: string } | null;
@@ -449,7 +453,13 @@ QƏTİ QAYDALAR:
    - "Videoların Gedişatı" kartında **YALNIZ BU GÜN** paylaşılan videoları analiz et və əvvəlki günlərin ortalaması (previousVideosAvg) ilə müqayisə et! Əvvəlki günlərin 675 kimi köhnə cəmini "bugünkü baxış" kimi YAZMA! Əgər bugünkü videolar yenicə paylaşılıbsa və hələ baxışları az/0-dırsa, bunu dürüst de və əvvəlki videolarla müqayisədə nəyə diqqət etmək lazım olduğunu yaz.
    - "Hesabların Bugünkü Nəticəsi" kartında da **BU GÜN** hansı hesabların paylaşım etdiyini, bugünkü nəticəsini (baxış/bəyənmə/izləyici) və yaxın gələcəkdə necə gedəcəyini yaz.
 5. Yalnız aşağıdakı real faktlara əsaslan. Uydurma rəqəm yazma. Bütün datanı (plan, videolar, hesab göstəriciləri və socialSyncHealth) oxuyub nəyin vacib olduğunu özün dəyərləndir — "accounts" kartında hesabların vəziyyəti ilə yanaşı sinxronizasiya/API sağlamlığını da nəzərə al.
-6. PLANLAŞDIRILMIŞ VİDEOLAR: Əgər \`todaySlots\` içində hansısa hesabda \`scheduled: true\` yazılıbsa, bu hesab artıq TikTok/IG-də vaxtına planlaşdırılıb deməkdir — onu "paylaşılmalıdır / gecikir" kimi yazma, əksinə vaxtında özü yayımlanacağını qeyd et.
+6. PLANLAŞDIRMA VƏ SAAT TÖVSİYƏSİ (ÇOX VACİB — min. ${body.minScheduleLeadMinutes ?? 25} dəq buffer, Instagram limiti 20 dəq):
+   - \`todaySlots\` içində hər hesab üçün \`recommended_schedule_time\` (minimum indi + ${body.minScheduleLeadMinutes ?? 25} dəq və hesablar arası 2 saat fasilə ilə hesablanmış dəqiq saat) və əgər artıq planlaşdırılıbsa \`scheduled: true\` + \`scheduled_time\` var.
+   - "tasks" (Xülasə & Tövsiyə) kartında **BİRBAŞA VƏ DƏQİQ SAATLA** yaz:
+     * Artıq planlaşdırılan varsa: məsələn *"@hesab saat 14:40-a planlaşdırılıb"*.
+     * Planlaşdırılmamış qalan videolar üçün: məsələn *"@hesab1-i saat 16:40-a, @hesab2-ni saat 18:40-a planlaşdır"*.
+     * Əgər \`overflows_day: true\`-dursa: həmin videonu **sabaha saxlamağı** de.
+   - Planlaşdırılmış (\`scheduled: true\`) videonu "gecikir / paylaşılmalıdır" kimi yazma — o artıq vaxtına planlaşdırılıb.
 7. ÇƏRŞƏNBƏ (MƏLUMAT GÜNÜ): Əgər "Çərşənbə (Məlumat Günü): Bəli" yazılıbsa, "tasks" (Xülasə & Tövsiyə) kartında mütləq qeyd et ki, bu gün adi elan günü yox, **Məlumat / Böyümə Videosu Günüdür** (hər 3 hesabda eyni video paylaşılır) və bugünkü mövzunu qısaca xatırlat.
 
 BU GÜNÜN VƏZİYYƏTİ:
@@ -464,7 +474,8 @@ BU GÜNÜN VƏZİYYƏTİ:
 - Avtomatik rejim (09:00–10:00): ${body.autoRenderEnabled ? "Açıq" : "Bağlı"}
 - Worker: ${body.workerOnline ? "Onlayn" : "Oflayn"}
 - Paylaşılan elanların bugünkü yoxlaması: ${body.livenessCheckedToday ? "Bu gün yoxlanılıb" : "Bu gün hələ yoxlanılmayıb (xatırlat)"}
-- Bugünkü hesab planı: ${JSON.stringify(body.todaySlots ?? [])}
+- Bugünkü hesab planı (planlaşdırma saatları ilə): ${JSON.stringify(body.todaySlots ?? [])}
+- Minimum planlaşdırma bufferi: indi + ${body.minScheduleLeadMinutes ?? 25} dəq (Instagram minimumu 20 dəq + 5 dəq yükləmə payı)
 - BU GÜN paylaşılan videoların canlı nəticələri (TikTok + Instagram birləşdirilmiş): ${JSON.stringify(groupedTodayVideos)}
 - Əvvəlki günlərin orta video göstəricisi (müqayisə üçün): ${JSON.stringify(body.previousVideosAvg ?? null)}
 - Satılmış elan xəbərdarlığı: ${JSON.stringify(body.removedAlerts ?? [])}

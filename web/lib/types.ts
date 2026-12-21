@@ -749,6 +749,7 @@ export interface GrowthRoadmapPayload {
   };
   daily_ticks?: ActiveChannelNiche[];
   scheduled_ticks?: ActiveChannelNiche[];
+  scheduled_times?: Partial<Record<ActiveChannelNiche, string>>;
   is_info_day_today?: boolean;
   is_weekly_review_day?: boolean;
 }

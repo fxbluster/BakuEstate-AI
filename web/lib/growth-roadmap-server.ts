@@ -185,6 +185,17 @@ export async function loadAgencyGrowthRoadmap(
         .map((n) => normalizeActiveNiche(String(n)))
         .filter((v, i, arr) => arr.indexOf(v) === i)
     : [];
+  const rawScheduledTimes = (
+    nicheRules.scheduled_times as Record<string, unknown> | undefined
+  )?.[bakuToday];
+  const scheduledTimes: Partial<Record<ActiveChannelNiche, string>> = {};
+  if (rawScheduledTimes && typeof rawScheduledTimes === "object" && !Array.isArray(rawScheduledTimes)) {
+    for (const [k, v] of Object.entries(rawScheduledTimes as Record<string, unknown>)) {
+      if (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.trim())) {
+        scheduledTimes[normalizeActiveNiche(k)] = v.trim();
+      }
+    }
+  }
 
   const roadmap = buildGrowthRoadmapPayload({
     now,
@@ -203,6 +214,7 @@ export async function loadAgencyGrowthRoadmap(
         : undefined,
     dailyTicks,
     scheduledTicks,
+    scheduledTimes,
   });
 
   const socialSyncHealth = nicheRules.social_sync_health;
