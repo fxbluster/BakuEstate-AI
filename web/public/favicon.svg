@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>BakuEstate</title><g transform="translate(-39.3 -34.07) scale(1.307)">
+  
+  <!-- Simplified high-legibility version: wider gaps, no thin podium gap -->
+  <path fill="#111111" d="M 42 192 C 46 144, 64 110, 88 84 L 88 192 Z"/>
+  <path fill="#111111" d="M 102 192 L 102 64 C 118 44, 138 34, 152 30 L 152 192 Z"/>
+  <path fill="#111111" d="M 166 192 L 166 78 C 188 96, 206 126, 214 192 Z"/>
+  <path fill="#111111" d="M 34 202 L 222 202 L 214 218 L 42 218 Z"/>
+</g></svg>

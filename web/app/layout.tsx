@@ -9,6 +9,16 @@ export const metadata: Metadata = {
   title: "BakuEstate-AI — 24/7 Veb CRM",
   description:
     "BakuEstate-AI daşınmaz əmlak video istehsalı, elan reyestri, müştəri follow-up və iş növbəsi idarəetmə paneli.",
+  manifest: "/site.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {

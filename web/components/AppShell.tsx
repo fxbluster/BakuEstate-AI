@@ -10,7 +10,6 @@ import {
   LogOut,
   Settings,
   Users,
-  Sparkles,
   Zap,
 } from "lucide-react";
 import { WorkerStatusBadge, WorkerStatusProvider } from "./WorkerStatusBadge";
@@ -170,9 +169,11 @@ function AppShellContent({
       {/* Desktop Executive Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-slate-800/80 bg-obsidian-900/95 backdrop-blur-md z-30">
         <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-800/80">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 text-obsidian-950 shadow-md">
-            <Sparkles className="h-5 w-5" />
-          </div>
+          <img
+            src="/brand/bakuestate-appicon-named.png"
+            alt="BakuEstate Logo"
+            className="h-10 w-10 rounded-xl object-cover shadow-md ring-1 ring-gold-400/25 shrink-0"
+          />
           <div>
             <p className="text-sm font-bold tracking-tight text-slate-100">
               BakuEstate-AI
@@ -236,9 +237,11 @@ function AppShellContent({
       {/* Mobile Top Header */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-obsidian-900/95 px-4 py-3 backdrop-blur-md md:hidden">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-gold-400 to-gold-600 text-obsidian-950">
-            <Sparkles className="h-4 w-4" />
-          </div>
+          <img
+            src="/brand/bakuestate-appicon-named.png"
+            alt="BakuEstate Logo"
+            className="h-8 w-8 rounded-lg object-cover ring-1 ring-gold-400/25 shrink-0"
+          />
           <div>
             <p className="text-sm font-bold leading-none text-slate-100">
               BakuEstate-AI
