@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 import type { ActiveChannelNiche, GrowthRoadmapPayload } from "@/lib/types";
-import { CommentReplyDrawer } from "@/components/CommentReplyDrawer";
 
 const BASELINE_STORAGE_KEY = "bakuestate_live_stats_baseline_v1";
 
@@ -427,27 +426,23 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
   };
 }
 
+function scrollToCommentTasksPanel() {
+  if (typeof document === "undefined") return;
+  const el = document.getElementById("comment-tasks-panel");
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+}
+
 export function LiveStatsDeltaToast({
   pulse,
 }: {
   pulse: ReturnType<typeof useLiveStatsPulse>;
 }) {
-  const { notices, handleAcknowledgeNotices, focusNoticeTarget, roadmap } = pulse;
-  const [replyOpen, setReplyOpen] = useState(false);
-  const [replyTab, setReplyTab] = useState<"ig" | "tt">("ig");
-  const tiktokTargets = useMemo(
-    () =>
-      (roadmap?.commented_recent_publications ?? []).filter((c) =>
-        String(c.channel || "").toUpperCase().includes("TIKTOK")
-      ),
-    [roadmap]
-  );
-
-  if (notices.length === 0 && !replyOpen) return null;
+  const { notices, handleAcknowledgeNotices, focusNoticeTarget } = pulse;
+  if (notices.length === 0) return null;
 
   return (
-    <>
-      {notices.length > 0 && (
     <div
       role="status"
       aria-live="polite"
@@ -488,15 +483,11 @@ export function LiveStatsDeltaToast({
               ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
               : "border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25";
           if (isComment) {
-            const targetTab: "ig" | "tt" = n.label.includes("(TT)") ? "tt" : "ig";
             return (
               <button
                 key={n.id}
                 type="button"
-                onClick={() => {
-                  setReplyTab(targetTab);
-                  setReplyOpen(true);
-                }}
+                onClick={scrollToCommentTasksPanel}
                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] ${badgeClass}`}
               >
                 <MessageCircle className="h-3 w-3 shrink-0" />
@@ -538,14 +529,6 @@ export function LiveStatsDeltaToast({
         </button>
       </div>
     </div>
-      )}
-      <CommentReplyDrawer
-        open={replyOpen}
-        initialTab={replyTab}
-        tiktokTargets={tiktokTargets}
-        onClose={() => setReplyOpen(false)}
-      />
-    </>
   );
 }
 
@@ -694,17 +677,9 @@ export function TodayVideosRailCard({
     handleRefresh,
     handleAcknowledgeNotices,
   } = pulse;
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const recentComments = useMemo(
     () => roadmap?.commented_recent_publications ?? [],
     [roadmap]
-  );
-  const tiktokCommentTargets = useMemo(
-    () =>
-      recentComments.filter((c) =>
-        String(c.channel || "").toUpperCase().includes("TIKTOK")
-      ),
-    [recentComments]
   );
   if (!roadmap) return null;
   const vidNotices = notices.filter((n) => n.kind === "views" || n.kind === "likes");
@@ -847,7 +822,7 @@ export function TodayVideosRailCard({
 
       <button
         type="button"
-        onClick={() => setDrawerOpen(true)}
+        onClick={scrollToCommentTasksPanel}
         className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20 transition"
       >
         <MessageCircle className="h-3.5 w-3.5" />
@@ -857,13 +832,6 @@ export function TodayVideosRailCard({
             : "Şərhlərə Cavab"}
         </span>
       </button>
-
-      <CommentReplyDrawer
-        open={drawerOpen}
-        initialTab={tiktokCommentTargets.length > 0 ? "tt" : "ig"}
-        tiktokTargets={tiktokCommentTargets}
-        onClose={() => setDrawerOpen(false)}
-      />
     </div>
   );
 }

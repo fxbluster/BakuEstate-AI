@@ -11,15 +11,23 @@ export async function GET(request: Request) {
 
   const agencyId = auth.operator.agencyId;
   const supabase = createAdminClient();
+  const includeReplied =
+    new URL(request.url).searchParams.get("include_replied") === "1";
 
-  const { data: rows, error } = await supabase
+  let query = supabase
     .from("social_comments")
     .select(
-      "id, publication_id, platform_comment_id, author_handle, comment_text, like_count, is_intent_lead, intent_category, suggested_reply, created_at, publications(id, channel, target_account_handle, post_url, listing_id, listings(title, price_azn_normalized, district_normalized, area))"
+      "id, publication_id, platform_comment_id, author_handle, comment_text, like_count, is_intent_lead, intent_category, suggested_reply, replied_at, created_at, publications(id, channel, target_account_handle, post_url, listing_id, listings(title, price_azn_normalized, district_normalized, area))"
     )
     .eq("agency_id", agencyId)
     .order("created_at", { ascending: false })
     .limit(40);
+
+  if (!includeReplied) {
+    query = query.is("replied_at", null);
+  }
+
+  const { data: rows, error } = await query;
 
   if (error) {
     return NextResponse.json(
@@ -63,6 +71,7 @@ export async function GET(request: Request) {
       is_intent_lead: Boolean(r.is_intent_lead || smart.isIntentLead),
       intent_category: String(r.intent_category || smart.intentCategory),
       suggested_reply: String(r.suggested_reply || smart.suggestedReply),
+      replied_at: (r.replied_at as string | null) ?? null,
       listing_title: (listing?.title as string | null) ?? null,
       price_azn: (listing?.price_azn_normalized as number | null) ?? null,
       district: (listing?.district_normalized as string | null) ?? null,
@@ -72,4 +81,40 @@ export async function GET(request: Request) {
   });
 
   return NextResponse.json({ ok: true, comments });
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireOperator(request, ["ADMIN", "SMM", "BROKER"]);
+  if (!auth.ok) return auth.response;
+
+  const agencyId = auth.operator.agencyId;
+  const body = (await request.json().catch(() => ({}))) as {
+    id?: string;
+    replied?: boolean;
+  };
+  const commentId = String(body.id || "").trim();
+  if (!commentId) {
+    return NextResponse.json(
+      { ok: false, error: "comment id is required" },
+      { status: 400 }
+    );
+  }
+
+  const supabase = createAdminClient();
+  const nextRepliedAt = body.replied === false ? null : new Date().toISOString();
+
+  const { error } = await supabase
+    .from("social_comments")
+    .update({ replied_at: nextRepliedAt })
+    .eq("id", commentId)
+    .eq("agency_id", agencyId);
+
+  if (error) {
+    return NextResponse.json(
+      { ok: false, error: error.message },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ ok: true, id: commentId, replied_at: nextRepliedAt });
 }

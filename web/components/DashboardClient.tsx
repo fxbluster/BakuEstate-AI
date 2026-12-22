@@ -28,6 +28,7 @@ import {
   TodayVideosRailCard,
   useLiveStatsPulse,
 } from "@/components/LiveStatsPulseWidget";
+import { CommentTasksPanel } from "@/components/CommentTasksPanel";
 import { SharePackModal, type SharePackTarget } from "@/components/SharePackModal";
 import { SocialSyncAlertBanner } from "@/components/SocialSyncAlertBanner";
 import { useOptionalCopilot } from "@/lib/copilot-context";
@@ -2090,6 +2091,8 @@ export function DashboardClient({
       <div className="2xl:hidden">
         <LiveStatsPulseWidget initialRoadmap={initialRoadmap} />
       </div>
+
+      <CommentTasksPanel roadmap={liveStatsPulse.roadmap} />
 
       {/* Main 2-column Layout */}
       <div className="grid gap-6 lg:grid-cols-3">
