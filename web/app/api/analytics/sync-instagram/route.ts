@@ -198,7 +198,7 @@ export async function POST(request: Request) {
   const { data: pubs, error: pubsErr } = await supabase
     .from("publications")
     .select(
-      "id, post_url, channel, channel_niche, external_post_id, target_account_handle, listings(title, price_azn_normalized, district_normalized, area_sqm)"
+      "id, post_url, channel, channel_niche, external_post_id, target_account_handle, listings(title, price_azn_normalized, district_normalized, area)"
     )
     .eq("agency_id", agencyId)
     .eq("status", "PUBLISHED")
@@ -395,7 +395,7 @@ export async function POST(request: Request) {
               listingTitle: (listing?.title as string | null) ?? null,
               priceAzn: (listing?.price_azn_normalized as number | null) ?? null,
               district: (listing?.district_normalized as string | null) ?? null,
-              areaSqm: (listing?.area_sqm as number | null) ?? null,
+              areaSqm: (listing?.area as number | null) ?? null,
             });
 
             const { error: rpcErr } = await supabase.rpc(

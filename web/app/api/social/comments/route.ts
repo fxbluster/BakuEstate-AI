@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   const { data: rows, error } = await supabase
     .from("social_comments")
     .select(
-      "id, publication_id, platform_comment_id, author_handle, comment_text, like_count, is_intent_lead, intent_category, suggested_reply, created_at, publications(id, channel, target_account_handle, post_url, listing_id, listings(title, price_azn_normalized, district_normalized, area_sqm))"
+      "id, publication_id, platform_comment_id, author_handle, comment_text, like_count, is_intent_lead, intent_category, suggested_reply, created_at, publications(id, channel, target_account_handle, post_url, listing_id, listings(title, price_azn_normalized, district_normalized, area))"
     )
     .eq("agency_id", agencyId)
     .order("created_at", { ascending: false })
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
       listingTitle: (listing?.title as string | null) ?? null,
       priceAzn: (listing?.price_azn_normalized as number | null) ?? null,
       district: (listing?.district_normalized as string | null) ?? null,
-      areaSqm: (listing?.area_sqm as number | null) ?? null,
+      areaSqm: (listing?.area as number | null) ?? null,
     });
 
     return {
@@ -66,7 +66,7 @@ export async function GET(request: Request) {
       listing_title: (listing?.title as string | null) ?? null,
       price_azn: (listing?.price_azn_normalized as number | null) ?? null,
       district: (listing?.district_normalized as string | null) ?? null,
-      area_sqm: (listing?.area_sqm as number | null) ?? null,
+      area_sqm: (listing?.area as number | null) ?? null,
       created_at: String(r.created_at || ""),
     };
   });
