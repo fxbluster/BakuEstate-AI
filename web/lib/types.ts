@@ -698,6 +698,16 @@ export interface GrowthRoadmapPayload {
     saves: number;
     avg_watch_sec: number | null;
     time_baku: string;
+    post_url?: string | null;
+  }>;
+  commented_recent_publications?: Array<{
+    account_handle: string;
+    niche: ActiveChannelNiche;
+    channel: string;
+    comments: number;
+    time_baku: string;
+    date_baku: string;
+    post_url?: string | null;
   }>;
   previous_publications_avg?: {
     count: number;

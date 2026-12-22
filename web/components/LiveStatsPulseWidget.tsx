@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
+  ExternalLink,
   Eye,
   Heart,
+  MessageCircle,
   RefreshCw,
   TrendingDown,
   TrendingUp,
@@ -21,14 +23,16 @@ interface BaselineSnapshot {
   followers: Record<string, number>;
   videoViews: Record<string, number>;
   videoLikes: Record<string, number>;
+  videoComments?: Record<string, number>;
 }
 
 export interface StatDeltaNotice {
   id: string;
   label: string;
   delta: number;
-  kind: "views" | "likes" | "followers";
+  kind: "views" | "likes" | "followers" | "comments";
   targetKey?: string;
+  postUrl?: string | null;
 }
 
 const ACCOUNT_META: Array<{
@@ -52,10 +56,15 @@ function extractSnapshot(roadmap: GrowthRoadmapPayload): BaselineSnapshot {
 
   const videoViews: Record<string, number> = {};
   const videoLikes: Record<string, number> = {};
+  const videoComments: Record<string, number> = {};
   for (const v of roadmap.today_publications_stats ?? []) {
     const key = `${v.account_handle}:${v.channel}:${v.time_baku}`;
     videoViews[key] = (videoViews[key] ?? 0) + Number(v.views || 0);
     videoLikes[key] = (videoLikes[key] ?? 0) + Number(v.likes || 0);
+  }
+  for (const c of roadmap.commented_recent_publications ?? []) {
+    const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
+    videoComments[key] = (videoComments[key] ?? 0) + Number(c.comments || 0);
   }
 
   return {
@@ -63,6 +72,7 @@ function extractSnapshot(roadmap: GrowthRoadmapPayload): BaselineSnapshot {
     followers,
     videoViews,
     videoLikes,
+    videoComments,
   };
 }
 
@@ -98,7 +108,8 @@ function writeBaseline(snap: BaselineSnapshot) {
 function computeDeltas(
   prev: BaselineSnapshot | null,
   curr: BaselineSnapshot,
-  handleByNiche: Record<string, string>
+  handleByNiche: Record<string, string>,
+  commentUrls?: Record<string, string | null>
 ): {
   notices: StatDeltaNotice[];
   followerDeltas: Record<string, number>;
@@ -161,6 +172,24 @@ function computeDeltas(
         delta: diff,
         kind: "likes",
         targetKey: `vid:${key}`,
+      });
+    }
+  }
+
+  const prevComments = prev.videoComments ?? {};
+  for (const [key, val] of Object.entries(curr.videoComments ?? {})) {
+    const oldVal = typeof prevComments[key] === "number" ? prevComments[key] : 0;
+    if (val > oldVal) {
+      const diff = val - oldVal;
+      const [handle, channel, dateBaku, timeBaku] = key.split(":");
+      const plat = String(channel || "").toUpperCase().includes("TIKTOK") ? "TT" : "IG";
+      notices.push({
+        id: `cm:${key}:${val}`,
+        label: `${handle} (${plat})`,
+        delta: diff,
+        kind: "comments",
+        targetKey: `vid:${handle}:${channel}:${timeBaku}`,
+        postUrl: commentUrls?.[key] ?? (dateBaku ? null : null),
       });
     }
   }
@@ -278,7 +307,12 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
         setLikeDeltas({});
         return;
       }
-      const computed = computeDeltas(prev, curr, handleByNiche);
+      const commentUrls: Record<string, string | null> = {};
+      for (const c of next.commented_recent_publications ?? []) {
+        const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
+        if (c.post_url) commentUrls[key] = c.post_url;
+      }
+      const computed = computeDeltas(prev, curr, handleByNiche, commentUrls);
       setNotices(computed.notices);
       setFollowerDeltas(computed.followerDeltas);
       setViewDeltas(computed.viewDeltas);
@@ -339,6 +373,8 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
         timeBaku: string;
         views: number;
         likes: number;
+        comments: number;
+        postUrl: string | null;
       }
     >();
     for (const v of raw) {
@@ -352,6 +388,8 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
         timeBaku: v.time_baku,
         views: (prev?.views ?? 0) + Number(v.views || 0),
         likes: (prev?.likes ?? 0) + Number(v.likes || 0),
+        comments: (prev?.comments ?? 0) + Number(v.comments || 0),
+        postUrl: prev?.postUrl ?? v.post_url ?? null,
       });
     }
     return Array.from(grouped.values()).sort((a, b) =>
@@ -422,24 +460,49 @@ export function LiveStatsDeltaToast({
 
       <div className="flex flex-wrap gap-1.5">
         {notices.slice(0, 6).map((n) => {
+          const isComment = n.kind === "comments";
           const unit =
             n.kind === "views"
               ? "baxış"
               : n.kind === "likes"
                 ? "layk"
-                : "takipçi";
+                : n.kind === "comments"
+                  ? "şərh"
+                  : "takipçi";
           const positive = n.delta > 0;
+          const badgeClass = isComment
+            ? "border-amber-400/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"
+            : positive
+              ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+              : "border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25";
+          if (isComment && n.postUrl) {
+            return (
+              <a
+                key={n.id}
+                href={n.postUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] ${badgeClass}`}
+              >
+                <MessageCircle className="h-3 w-3 shrink-0" />
+                <span className="truncate max-w-[120px]">
+                  {n.label.replace(/^@/, "")}
+                </span>
+                <span className="font-mono font-bold">
+                  +{n.delta} {unit}
+                </span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-75" />
+              </a>
+            );
+          }
           return (
             <button
               key={n.id}
               type="button"
               onClick={() => focusNoticeTarget(n.targetKey)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] ${
-                positive
-                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
-                  : "border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25"
-              }`}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] ${badgeClass}`}
             >
+              {isComment && <MessageCircle className="h-3 w-3 shrink-0" />}
               <span className="truncate max-w-[130px]">
                 {n.label.replace(/^@/, "")}
               </span>
@@ -715,6 +778,25 @@ export function TodayVideosRailCard({
                     </span>
                     <DeltaPill delta={lkDelta} />
                   </span>
+                  {v.comments > 0 && (
+                    v.postUrl ? (
+                      <a
+                        href={v.postUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Şərhə bax və cavabla"
+                        className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 transition"
+                      >
+                        <MessageCircle className="h-3 w-3" />
+                        <span className="font-semibold">{v.comments}</span>
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-amber-300">
+                        <MessageCircle className="h-3 w-3" />
+                        <span className="font-semibold">{v.comments}</span>
+                      </span>
+                    )
+                  )}
                 </div>
               </div>
             );

@@ -489,6 +489,7 @@ export interface RoadmapPublicationInput {
   saves_count?: number | null;
   avg_watch_sec?: number | null;
   reach_count?: number | null;
+  external_post_url?: string | null;
   hook_type?: string | null;
   duration_bucket?: string | null;
 }
@@ -1307,6 +1308,10 @@ export function buildGrowthRoadmapPayload(params: {
   let lastPublishedToday: GrowthRoadmapPayload["last_published_today"] = null;
   let latestTodayMs = -1;
   const todayPublicationsStats: NonNullable<GrowthRoadmapPayload["today_publications_stats"]> = [];
+  const commentedRecentPublications: NonNullable<
+    GrowthRoadmapPayload["commented_recent_publications"]
+  > = [];
+  const cutoff7dBaku = addDaysToBakuDate(bakuNow.date_baku, -7);
   let prevCount = 0;
   let prevViews = 0;
   let prevLikes = 0;
@@ -1326,14 +1331,30 @@ export function buildGrowthRoadmapPayload(params: {
     const shares = Math.max(0, Number(row.shares_count || 0));
     const saves = Math.max(0, Number(row.saves_count || 0));
     const watch = row.avg_watch_sec != null && Number(row.avg_watch_sec) > 0 ? Number(row.avg_watch_sec) : null;
+    const ms = d.getTime();
+    const bakuD = new Date(ms + 4 * 60 * 60 * 1000);
+    const timeBaku = `${String(bakuD.getUTCHours()).padStart(2, "0")}:${String(
+      bakuD.getUTCMinutes()
+    ).padStart(2, "0")}`;
+    const handle = row.target_account_handle || handles[niche];
+    const postUrl =
+      typeof row.external_post_url === "string" && row.external_post_url.trim().length > 0
+        ? row.external_post_url.trim()
+        : null;
+
+    if (comments > 0 && parts.date_baku >= cutoff7dBaku) {
+      commentedRecentPublications.push({
+        account_handle: handle,
+        niche,
+        channel: String(row.channel || "INSTAGRAM_REELS"),
+        comments,
+        time_baku: timeBaku,
+        date_baku: parts.date_baku,
+        post_url: postUrl,
+      });
+    }
 
     if (parts.date_baku === bakuNow.date_baku) {
-      const ms = d.getTime();
-      const bakuD = new Date(ms + 4 * 60 * 60 * 1000);
-      const timeBaku = `${String(bakuD.getUTCHours()).padStart(2, "0")}:${String(
-        bakuD.getUTCMinutes()
-      ).padStart(2, "0")}`;
-      const handle = row.target_account_handle || handles[niche];
       todayPublicationsStats.push({
         account_handle: handle,
         niche,
@@ -1345,6 +1366,7 @@ export function buildGrowthRoadmapPayload(params: {
         saves,
         avg_watch_sec: watch,
         time_baku: timeBaku,
+        post_url: postUrl,
       });
       if (ms > latestTodayMs) {
         latestTodayMs = ms;
@@ -1408,6 +1430,9 @@ export function buildGrowthRoadmapPayload(params: {
     today_next_slot: todayNextSlot,
     last_published_today: lastPublishedToday,
     today_publications_stats: todayPublicationsStats,
+    commented_recent_publications: commentedRecentPublications.sort((a, b) =>
+      `${b.date_baku} ${b.time_baku}`.localeCompare(`${a.date_baku} ${a.time_baku}`)
+    ),
     previous_publications_avg: previousPublicationsAvg,
     rolling_7d_slots: rolling7dSlots,
     content_tip: contentTip,
