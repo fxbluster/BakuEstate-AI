@@ -162,8 +162,8 @@ class VideoCompositor:
             # 2. Foreground: scale preserving original aspect ratio with guaranteed even dimensions
             f"[0:v]scale={VIDEO_WIDTH}:-2:force_original_aspect_ratio=decrease[fg];"
             # 3. Overlay sharp foreground on top of blurred background, centered vertically
-            f"[bg][fg]overlay=(W-w)/2:(H-h)/2[merged];"
-            # 4. Subtle Ken Burns zoompan on composite
+            f"[bg][fg]overlay=(W-w)/2:(H-h)/2,scale={VIDEO_WIDTH * 2}:{VIDEO_HEIGHT * 2}:flags=lanczos[merged];"
+            # 4. Subtle Ken Burns zoompan on 2x supersampled composite (eliminates jitter)
             f"[merged]zoompan=z='{zoom_expr}':d={total_frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={VIDEO_WIDTH}x{VIDEO_HEIGHT}:fps={FPS}[out]"
         )
 

@@ -303,20 +303,21 @@ class MotionEngine:
                 x_expr = "iw/2-(iw/zoom/2)"
                 y_expr = "ih/2-(ih/zoom/2)"
 
-            # Framing graph
+            # Framing graph with 2x supersampling before zoompan to eliminate integer-pixel jitter
+            ss_w, ss_h = width * 2, height * 2
             if framing_mode == "smart_matte":
                 filter_graph = (
                     f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
                     f"crop={width}:{height},boxblur=30:5,"
                     f"drawbox=x=0:y=0:w={width}:h={height}:color=0x080E1A@0.65:t=fill[bg];"
                     f"[0:v]scale={width - 40}:-2:force_original_aspect_ratio=decrease[fg];"
-                    f"[bg][fg]overlay=(W-w)/2:(H-h)/2[merged];"
+                    f"[bg][fg]overlay=(W-w)/2:(H-h)/2,scale={ss_w}:{ss_h}:flags=lanczos[merged];"
                     f"[merged]zoompan=z='{zoom_expr}':d={total_frames}:x='{x_expr}':y='{y_expr}':s={width}x{height}:fps={fps}[out]"
                 )
             elif framing_mode == "full_bleed":
                 filter_graph = (
-                    f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height}[base];"
+                    f"[0:v]scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={ss_w}:{ss_h}[base];"
                     f"[base]zoompan=z='{zoom_expr}':d={total_frames}:x='{x_expr}':y='{y_expr}':s={width}x{height}:fps={fps}[out]"
                 )
             else:  # classic_blur
@@ -324,7 +325,7 @@ class MotionEngine:
                     f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
                     f"crop={width}:{height},boxblur=25:5[bg];"
                     f"[0:v]scale={width}:-2:force_original_aspect_ratio=decrease[fg];"
-                    f"[bg][fg]overlay=(W-w)/2:(H-h)/2[merged];"
+                    f"[bg][fg]overlay=(W-w)/2:(H-h)/2,scale={ss_w}:{ss_h}:flags=lanczos[merged];"
                     f"[merged]zoompan=z='{zoom_expr}':d={total_frames}:x='{x_expr}':y='{y_expr}':s={width}x{height}:fps={fps}[out]"
                 )
 
@@ -529,6 +530,30 @@ class MotionEngine:
         finally:
             shutil.rmtree(temp_dir, ignore_errors=True)
 
+    def _probe_video_duration(self, video_path: Path, default: float = 4.0) -> float:
+        """Reads source video duration via ffprobe; falls back to `default`."""
+        ffprobe_exe = str(self.ffmpeg_exe).replace("ffmpeg", "ffprobe")
+        try:
+            res = subprocess.run(
+                [
+                    ffprobe_exe,
+                    "-v", "error",
+                    "-show_entries", "format=duration",
+                    "-of", "default=noprint_wrappers=1:nokey=1",
+                    str(video_path),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if res.returncode == 0 and res.stdout.strip():
+                dur = float(res.stdout.strip())
+                if dur > 0.2:
+                    return dur
+        except Exception:  # noqa: BLE001
+            pass
+        return default
+
     def normalize_ai_video_clip(
         self,
         src_clip: Path,
@@ -538,14 +563,38 @@ class MotionEngine:
         width: int = VIDEO_WIDTH,
         height: int = VIDEO_HEIGHT,
     ) -> bool:
-        """Scales/crops an AI-generated video clip to 1080x1920 and exact slide duration."""
-        vf = (
-            f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},fps={fps},format=yuv420p"
-        )
+        """Scales/crops an AI-generated video clip to target duration WITHOUT looping.
+
+        If the slide narration is longer than the source AI clip (typically 4s),
+        applies smooth cinematic slow-motion (up to 1.8x stretch via setpts) and,
+        if still shorter, holds the final frame cleanly (tpad clone) — never jumps
+        back to frame 0.
+        """
+        src_dur = self._probe_video_duration(src_clip, default=4.0)
+        filters = [
+            f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos",
+            f"crop={width}:{height}",
+        ]
+        if duration > src_dur + 0.05:
+            max_stretch = 1.8
+            stretch = min(max_stretch, duration / src_dur)
+            filters.append(f"setpts={stretch:.4f}*PTS")
+            stretched_dur = src_dur * stretch
+            pad_needed = duration - stretched_dur
+            if pad_needed > 0.05:
+                filters.append(f"tpad=stop_mode=clone:stop_duration={pad_needed + 0.25:.3f}")
+            logger.info(
+                "AI clip normalized without loop: src=%.2fs -> target=%.2fs (stretch=%.2fx, pad=%.2fs)",
+                src_dur,
+                duration,
+                stretch,
+                max(0.0, pad_needed),
+            )
+        filters.extend([f"fps={fps}", "format=yuv420p"])
+        vf = ",".join(filters)
+
         cmd = [
             self.ffmpeg_exe, "-y",
-            "-stream_loop", "-1",
             "-i", str(src_clip),
             "-t", f"{duration:.3f}",
             "-vf", vf,
