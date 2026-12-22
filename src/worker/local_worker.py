@@ -1086,8 +1086,16 @@ class BakuLocalWorker:
                     "LUXURY": (250000, 500000),
                 }
                 if len(picked) < force_max_renders and scraper is not None:
+                    from src.scraper.bina_filters import pick_rotation_preset
+
                     orig_min = getattr(scraper, "min_price", 0)
                     orig_max = getattr(scraper, "max_price", 0)
+                    orig_cat = getattr(scraper, "category_id", 1)
+                    orig_bill = getattr(scraper, "has_bill_of_sale", False)
+                    orig_mort = getattr(scraper, "has_mortgage", False)
+                    orig_repair = getattr(scraper, "has_repair", False)
+                    catalog_cfg = niche_rules.get("bina_filter_catalog") if isinstance(niche_rules.get("bina_filter_catalog"), dict) else {}
+                    presets_pool = catalog_cfg.get("rotation_presets") if isinstance(catalog_cfg.get("rotation_presets"), list) else None
                     try:
                         for niche_key in missing_niches:
                             if len(picked) >= force_max_renders:
@@ -1097,19 +1105,34 @@ class BakuLocalWorker:
                             n_min, n_max = niche_price_ranges[niche_key]
                             scraper.min_price = n_min
                             scraper.max_price = n_max
-                            logger.info(
-                                "Filtered bina.az search for missing niche %s (price_from=%s, price_to=%s)...",
-                                niche_key,
-                                n_min,
-                                n_max,
-                            )
-                            filtered_rows = self.pipeline.run_ingestion(
-                                pages=1,
-                                limit_per_page=8,
-                                enqueue_render_jobs=False,
-                                check_existing_for_changes=False,
-                            )
-                            if isinstance(filtered_rows, list):
+
+                            n_cycle = int((sel_state.get(niche_key) or {}).get("cycle_index") or 0)
+                            preset = pick_rotation_preset(n_cycle, presets_pool)
+                            search_attempts = [
+                                (preset.get("id", "preset"), preset),
+                                ("price_fallback", {"category_id": orig_cat, "has_bill_of_sale": orig_bill, "has_mortgage": False, "has_repair": False}),
+                            ]
+                            for attempt_label, attempt_cfg in search_attempts:
+                                scraper.category_id = int(attempt_cfg.get("category_id") or orig_cat)
+                                scraper.has_bill_of_sale = bool(attempt_cfg.get("has_bill_of_sale", False))
+                                scraper.has_mortgage = bool(attempt_cfg.get("has_mortgage", False))
+                                scraper.has_repair = bool(attempt_cfg.get("has_repair", False))
+                                logger.info(
+                                    "Filtered bina.az search for missing niche %s [preset=%s, cat=%s, price=%s-%s]...",
+                                    niche_key,
+                                    attempt_label,
+                                    scraper.category_id,
+                                    n_min,
+                                    n_max,
+                                )
+                                filtered_rows = self.pipeline.run_ingestion(
+                                    pages=1,
+                                    limit_per_page=8,
+                                    enqueue_render_jobs=False,
+                                    check_existing_for_changes=False,
+                                )
+                                if not isinstance(filtered_rows, list):
+                                    continue
                                 if isinstance(ingested, list):
                                     ingested.extend(filtered_rows)
                                 filtered_eligible = []
@@ -1133,11 +1156,17 @@ class BakuLocalWorker:
                                     profile=get_account_filter_profile(niche_key, niche_rules),
                                 )
                                 if f_chosen:
+                                    f_chosen["search_preset_used"] = attempt_label
                                     used_niches.add(niche_key)
                                     picked.append(f_chosen)
+                                    break
                     finally:
                         scraper.min_price = orig_min
                         scraper.max_price = orig_max
+                        scraper.category_id = orig_cat
+                        scraper.has_bill_of_sale = orig_bill
+                        scraper.has_mortgage = orig_mort
+                        scraper.has_repair = orig_repair
 
                 if agency_id_str and hasattr(self.repo, "upsert_agency_settings") and sel_state:
                     latest_settings = self.repo.get_agency_settings(agency_id_str) or {}

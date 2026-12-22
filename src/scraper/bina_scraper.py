@@ -128,6 +128,8 @@ def is_direct_owner(contact_type: Optional[str], description: Optional[str] = No
 
 
 def _classify_property_type(data: Optional[Dict[str, Any]], title_hint: str = "", description: str = "") -> str:
+    from src.scraper.bina_filters import CATEGORY_ID_TO_PROPERTY_TYPE
+
     raw_cat = ""
     if isinstance(data, dict):
         for key in ("categoryName", "category_name", "estateType", "estate_type"):
@@ -142,20 +144,10 @@ def _classify_property_type(data: Optional[Dict[str, Any]], title_hint: str = ""
             elif isinstance(cat_obj, str):
                 raw_cat = cat_obj.strip().lower()
         cat_id = data.get("categoryId") or data.get("category_id")
-        if not raw_cat and cat_id is not None:
-            cat_id_str = str(cat_id).strip()
-            if cat_id_str in ("1", "2"):
-                raw_cat = "mənzil"
-            elif cat_id_str == "3":
-                raw_cat = "həyət evi"
-            elif cat_id_str == "4":
-                raw_cat = "ofis"
-            elif cat_id_str == "5":
-                raw_cat = "qaraj"
-            elif cat_id_str == "6":
-                raw_cat = "torpaq"
-            elif cat_id_str == "7":
-                raw_cat = "obyekt"
+        if cat_id is not None:
+            mapped = CATEGORY_ID_TO_PROPERTY_TYPE.get(str(cat_id).strip())
+            if mapped:
+                return mapped
 
     blob = f"{raw_cat} {title_hint} {description[:300]}".lower()
     if any(k in blob for k in ("obyekt", "kommersiya", "mağaza", "magaza", "ofis", "salon", "anbar", "restoran", "kafe", "commercial", "office")):
@@ -318,13 +310,42 @@ class BinaScraper:
             self.had_403 = True
         return resp
 
-    def build_listings_url(self, page: int = 1, leased: Optional[bool] = False) -> str:
-        """Constructs search URL with query parameters (`leased` parameterized for future rental accounts)."""
-        url = f"{BINA_BASE_URL}/items?city_id={self.city_id}&category_id={self.category_id}"
+    def build_listings_url(
+        self,
+        page: int = 1,
+        leased: Optional[bool] = False,
+        *,
+        category_id: Optional[int] = None,
+        has_bill_of_sale: Optional[bool] = None,
+        has_mortgage: Optional[bool] = None,
+        has_repair: Optional[bool] = None,
+        location_id: Optional[int] = None,
+        room_num: Optional[str] = None,
+        sorting: Optional[str] = None,
+    ) -> str:
+        """Constructs search URL using verified bina.az query parameters."""
+        cid = self.category_id if category_id is None else int(category_id)
+        url = f"{BINA_BASE_URL}/items?city_id={self.city_id}&category_id={cid}"
         if leased is not None:
             url += f"&leased={'true' if leased else 'false'}"
-        if self.has_bill_of_sale:
+        eff_bill = self.has_bill_of_sale if has_bill_of_sale is None else bool(has_bill_of_sale)
+        if eff_bill:
             url += "&has_bill_of_sale=true"
+        eff_mortgage = getattr(self, "has_mortgage", False) if has_mortgage is None else bool(has_mortgage)
+        if eff_mortgage:
+            url += "&has_mortgage=true"
+        eff_repair = getattr(self, "has_repair", False) if has_repair is None else bool(has_repair)
+        if eff_repair:
+            url += "&has_repair=true"
+        eff_loc = getattr(self, "location_id", None) if location_id is None else location_id
+        if eff_loc:
+            url += f"&location_id={int(eff_loc)}"
+        eff_room = getattr(self, "room_num", None) if room_num is None else room_num
+        if eff_room:
+            url += f"&room_num={eff_room}"
+        eff_sort = getattr(self, "sorting", None) if sorting is None else sorting
+        if eff_sort:
+            url += f"&sorting={eff_sort}"
         if self.min_price > 0:
             url += f"&price_from={self.min_price}"
         if self.max_price > 0:

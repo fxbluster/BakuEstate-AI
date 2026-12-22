@@ -23,11 +23,25 @@ from src.worker.adaptive_optimizer import (
 
 
 def test_scraper_classification_and_dynamic_titles():
-    assert _classify_property_type({"categoryId": 7}, "Obyekt satılır", "37 m²") == "commercial"
+    from src.scraper.bina_filters import export_bina_filter_catalog, pick_rotation_preset
+
+    # Real verified bina.az category IDs (from __NEXT_DATA__)
+    assert _classify_property_type({"categoryId": 10}, "Obyekt satılır", "37 m²") == "commercial"
+    assert _classify_property_type({"categoryId": 7}, "Ofis satılır", "") == "commercial"
+    assert _classify_property_type({"categoryId": 8}, "Qaraj", "") == "garage"
+    assert _classify_property_type({"categoryId": 9}, "Torpaq", "") == "land"
+    assert _classify_property_type({"categoryId": 5}, "Həyət evi", "") == "house_villa"
+    assert _classify_property_type({"categoryId": 3}, "Köhnə tikili", "") == "apartment"
+    assert _classify_property_type({"categoryId": 2}, "Yeni tikili", "") == "apartment"
+    assert _classify_property_type({"categoryId": 1}, "2 otaqlı mənzil", "") == "apartment"
     assert _classify_property_type(None, "Masazırda kupçalı obyekt", "ofis üçün") == "commercial"
     assert _classify_property_type(None, "19 sot torpaq sahəsi", "Fatmayı") == "land"
     assert _classify_property_type(None, "3 otaqlı həyət evi", "Mərdəkan") == "house_villa"
-    assert _classify_property_type({"categoryId": 1}, "2 otaqlı mənzil", "") == "apartment"
+
+    cat = export_bina_filter_catalog()
+    assert "10" in cat["residential_blocked_category_ids"]
+    assert "7" in cat["residential_blocked_category_ids"]
+    assert pick_rotation_preset(0)["id"] != pick_rotation_preset(1)["id"]
 
     assert _classify_deal_type({"leased": True}, "", "") == "rent"
     assert _classify_deal_type({"leased": False}, "", "") == "sale"
@@ -46,6 +60,24 @@ def test_scraper_classification_and_dynamic_titles():
     assert "leased=false" in scraper.build_listings_url(1, leased=False)
     assert "leased=true" in scraper.build_listings_url(1, leased=True)
     assert "leased=" not in scraper.build_listings_url(1, leased=None)
+    adv_url = scraper.build_listings_url(
+        1,
+        leased=False,
+        category_id=2,
+        has_bill_of_sale=True,
+        has_mortgage=True,
+        has_repair=True,
+        location_id=56,
+        room_num="3",
+        sorting="PRICE_ASC",
+    )
+    assert "category_id=2" in adv_url
+    assert "has_bill_of_sale=true" in adv_url
+    assert "has_mortgage=true" in adv_url
+    assert "has_repair=true" in adv_url
+    assert "location_id=56" in adv_url
+    assert "room_num=3" in adv_url
+    assert "sorting=PRICE_ASC" in adv_url
 
 
 def test_seller_filter_fails_closed_when_key_missing(monkeypatch):
