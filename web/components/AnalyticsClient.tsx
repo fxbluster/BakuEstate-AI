@@ -44,6 +44,12 @@ import {
   type RecentCreativeRender,
 } from "./AdaptiveEvolutionPanel";
 import {
+  ListingSelectionPanel,
+  type BinaFilterCatalog,
+  type ListingSelectionStats,
+  type SelectionEvolutionMap,
+} from "./ListingSelectionPanel";
+import {
   DURATION_BUCKET_LABELS,
   formatAzn,
   formatCompactNumber,
@@ -187,6 +193,9 @@ export interface AnalyticsClientProps {
   adaptiveEvolution?: AdaptiveEvolutionMap | null;
   creativePlaybook?: CreativePlaybook | null;
   recentRenders?: RecentCreativeRender[];
+  selectionEvolution?: SelectionEvolutionMap | null;
+  binaFilterCatalog?: BinaFilterCatalog | null;
+  listingSelectionStats?: ListingSelectionStats | null;
   memberRole?: AgencyRole | null;
 }
 
@@ -254,6 +263,9 @@ export function AnalyticsClient({
   adaptiveEvolution = null,
   creativePlaybook = null,
   recentRenders = [],
+  selectionEvolution = null,
+  binaFilterCatalog = null,
+  listingSelectionStats = null,
   memberRole = "ADMIN",
 }: AnalyticsClientProps) {
   const router = useRouter();
@@ -1415,12 +1427,19 @@ export function AnalyticsClient({
 
       {/* AI Evolution View */}
       {activeView === "evolution" && (
-        <AdaptiveEvolutionPanel
-          evolution={adaptiveEvolution}
-          creativePlaybook={creativePlaybook}
-          recentRenders={recentRenders}
-          publications={publications}
-        />
+        <div className="space-y-6">
+          <ListingSelectionPanel
+            selectionEvolution={selectionEvolution}
+            binaFilterCatalog={binaFilterCatalog}
+            stats={listingSelectionStats}
+          />
+          <AdaptiveEvolutionPanel
+            evolution={adaptiveEvolution}
+            creativePlaybook={creativePlaybook}
+            recentRenders={recentRenders}
+            publications={publications}
+          />
+        </div>
       )}
 
       {/* 1. Account Filter Tabs */}

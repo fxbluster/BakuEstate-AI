@@ -14,6 +14,12 @@ import type {
   RecentCreativeRender,
 } from "@/components/AdaptiveEvolutionPanel";
 import type {
+  BinaFilterCatalog,
+  ListingSelectionStats,
+  SelectionEvolutionMap,
+  SelectionScoredListing,
+} from "@/components/ListingSelectionPanel";
+import type {
   ChannelNiche,
   GrowthRoadmapPayload,
   Listing,
@@ -116,7 +122,20 @@ export default async function AnalyticsPage({
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  const [summaryRes, pubsRes, settingsRes, recentRendersRes] = await Promise.all([
+  const bakuNow = new Date(Date.now() + 4 * 60 * 60 * 1000);
+  const bakuDayStartIso = `${bakuNow.getUTCFullYear()}-${String(
+    bakuNow.getUTCMonth() + 1
+  ).padStart(2, "0")}-${String(bakuNow.getUTCDate()).padStart(2, "0")}T00:00:00+04:00`;
+
+  const [
+    summaryRes,
+    pubsRes,
+    settingsRes,
+    recentRendersRes,
+    visionTodayRes,
+    holdCountRes,
+    recentSelectionRes,
+  ] = await Promise.all([
     supabase.rpc("get_analytics_summary", { p_days: days }),
     pubsQuery.range(from, to),
     member?.agency_id
@@ -137,6 +156,31 @@ export default async function AnalyticsPage({
           .order("created_at", { ascending: false })
           .limit(12)
       : Promise.resolve({ data: [], error: null }),
+    member?.agency_id
+      ? supabase
+          .from("listings")
+          .select("id", { count: "exact", head: true })
+          .eq("agency_id", member.agency_id)
+          .gte("visual_scored_at", bakuDayStartIso)
+      : Promise.resolve({ count: 0 }),
+    member?.agency_id
+      ? supabase
+          .from("listings")
+          .select("id", { count: "exact", head: true })
+          .eq("agency_id", member.agency_id)
+          .eq("seller_verification_status", "unverified_hold")
+      : Promise.resolve({ count: 0 }),
+    member?.agency_id
+      ? supabase
+          .from("listings")
+          .select(
+            "bina_id, title, canonical_niche, property_type, deal_type, renovation_tier, photo_count, seller_verification_status, visual_quality_score, is_real_interior_ok, selection_bucket, visual_scored_at"
+          )
+          .eq("agency_id", member.agency_id)
+          .or("visual_scored_at.not.is.null,property_type.not.is.null")
+          .order("last_seen_at", { ascending: false })
+          .limit(10)
+      : Promise.resolve({ data: [] }),
   ]);
 
   const nicheRulesObj = (
@@ -145,6 +189,8 @@ export default async function AnalyticsPage({
           channels?: Partial<Record<ChannelNiche, { handle?: string; url?: string; tiktok_url?: string }>>;
           adaptive_evolution?: AdaptiveEvolutionMap;
           creative_playbook?: CreativePlaybook;
+          selection_evolution?: SelectionEvolutionMap;
+          bina_filter_catalog?: BinaFilterCatalog;
         }
       | null
       | undefined
@@ -160,6 +206,20 @@ export default async function AnalyticsPage({
     nicheRulesObj?.creative_playbook && typeof nicheRulesObj.creative_playbook === "object"
       ? nicheRulesObj.creative_playbook
       : null;
+  const selectionEvolution =
+    nicheRulesObj?.selection_evolution && typeof nicheRulesObj.selection_evolution === "object"
+      ? nicheRulesObj.selection_evolution
+      : null;
+  const binaFilterCatalog =
+    nicheRulesObj?.bina_filter_catalog && typeof nicheRulesObj.bina_filter_catalog === "object"
+      ? nicheRulesObj.bina_filter_catalog
+      : null;
+  const listingSelectionStats: ListingSelectionStats = {
+    visionScoredToday: visionTodayRes.count ?? 0,
+    visionDailyCap: 12,
+    unverifiedHoldCount: holdCountRes.count ?? 0,
+    recentScoredListings: ((recentSelectionRes.data as SelectionScoredListing[] | null) ?? []),
+  };
 
   const rawSummary = summaryRes.data as
     | (AnalyticsSummary & { ok?: boolean })
@@ -320,6 +380,9 @@ export default async function AnalyticsPage({
       adaptiveEvolution={adaptiveEvolution}
       creativePlaybook={creativePlaybook}
       recentRenders={recentRenders}
+      selectionEvolution={selectionEvolution}
+      binaFilterCatalog={binaFilterCatalog}
+      listingSelectionStats={listingSelectionStats}
       memberRole={member?.role ?? null}
     />
   );
