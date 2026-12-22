@@ -833,17 +833,53 @@ class BakuLocalWorker:
                 backlog_fn = getattr(self.repo, "get_unrendered_backlog_listings", None)
                 backlog = backlog_fn(limit=max(20, limit)) if callable(backlog_fn) else []
                 if isinstance(backlog, list) and len(backlog) > 0:
+                    from src.worker.account_router import get_account_filter_profile, passes_account_filter
+                    from src.worker.adaptive_optimizer import select_best_candidate_for_niche
+
                     is_auto = str(job.get("trigger_source") or "").upper() == "AUTO_SCHEDULER"
                     today_count = self.repo.count_today_auto_renders_baku() if is_auto else 0
                     utc_now = datetime.now(timezone.utc)
                     expires_at = (utc_now + timedelta(hours=max(1, int(AUTO_JOB_TTL_HOURS)))).isoformat()
                     filled_niches = set()
+                    agency_id_str = str(job.get("agency_id") or "").strip() or None
+                    settings_row = (
+                        self.repo.get_agency_settings(agency_id_str)
+                        if hasattr(self.repo, "get_agency_settings")
+                        else None
+                    )
+                    niche_rules = (
+                        (settings_row or {}).get("niche_rules_json")
+                        if isinstance((settings_row or {}).get("niche_rules_json"), dict)
+                        else {}
+                    )
+                    sel_state = dict(niche_rules.get("selection_evolution") or {})
+                    matured_pubs = (
+                        self.repo.get_published_publications_with_metrics(agency_id_str, limit=120)
+                        if hasattr(self.repo, "get_published_publications_with_metrics")
+                        else []
+                    )
 
-                    for row in backlog:
+                    for target_niche in missing_niches:
                         if is_auto and today_count >= DAILY_AUTO_RENDER_LIMIT:
                             break
-                        row_niche = str(row.get("canonical_niche") or "GENERAL").upper()
-                        if row_niche not in missing_niches or row_niche in filled_niches:
+                        if target_niche in filled_niches:
+                            continue
+                        niche_pool = [
+                            r for r in backlog
+                            if isinstance(r, dict)
+                            and str(r.get("canonical_niche") or "GENERAL").upper() == target_niche
+                            and passes_account_filter(
+                                r, get_account_filter_profile(target_niche, niche_rules), relax_min_photos=True
+                            )[0]
+                        ]
+                        row, sel_state = select_best_candidate_for_niche(
+                            niche_pool,
+                            matured_pubs,
+                            target_niche,
+                            prev_state=sel_state,
+                            profile=get_account_filter_profile(target_niche, niche_rules),
+                        )
+                        if not row:
                             continue
                         lid = str(row.get("id") or "").strip()
                         bid = str(row.get("bina_id") or "").strip()
@@ -853,17 +889,23 @@ class BakuLocalWorker:
                             idempotency_key=f"initial:{bid}",
                             job_type="RENDER_INITIAL",
                             listing_id=lid,
-                            agency_id=str(job.get("agency_id") or row.get("agency_id") or "").strip() or None,
+                            agency_id=agency_id_str or str(row.get("agency_id") or "").strip() or None,
                             trigger_source=str(job.get("trigger_source") or "AUTO_SCHEDULER"),
                             params_json={"bina_id": bid, "backlog_priority": True},
                             expires_at=expires_at,
                         )
                         if queued_job:
                             self.repo.update_listing(lid, {"pipeline_status": "QUEUED"})
-                            filled_niches.add(row_niche)
+                            filled_niches.add(target_niche)
                             backlog_renders_enqueued += 1
                             if is_auto:
                                 today_count += 1
+
+                    if agency_id_str and hasattr(self.repo, "upsert_agency_settings") and sel_state:
+                        latest_settings = self.repo.get_agency_settings(agency_id_str) or {}
+                        latest_rules = dict(latest_settings.get("niche_rules_json") or {})
+                        latest_rules["selection_evolution"] = sel_state
+                        self.repo.upsert_agency_settings(agency_id_str, {"niche_rules_json": latest_rules})
 
                 special_opportunities_only = True
                 enqueue_renders = False
@@ -915,27 +957,126 @@ class BakuLocalWorker:
                 candidates = list(backlog_rows or [])
                 if isinstance(ingested, list):
                     candidates.extend(ingested)
-                from src.worker.adaptive_optimizer import sort_candidates_commission_first
+                from src.worker.account_router import derive_zone, get_account_filter_profile, passes_account_filter
+                from src.worker.adaptive_optimizer import (
+                    build_selection_bucket,
+                    select_best_candidate_for_niche,
+                    sort_candidates_commission_first,
+                )
+
+                agency_id_str = str(job.get("agency_id") or "").strip() or None
+                settings_row = (
+                    self.repo.get_agency_settings(agency_id_str)
+                    if hasattr(self.repo, "get_agency_settings")
+                    else None
+                )
+                niche_rules = (
+                    (settings_row or {}).get("niche_rules_json")
+                    if isinstance((settings_row or {}).get("niche_rules_json"), dict)
+                    else {}
+                )
+                sel_state = dict(niche_rules.get("selection_evolution") or {})
+                matured_pubs = (
+                    self.repo.get_published_publications_with_metrics(agency_id_str, limit=120)
+                    if hasattr(self.repo, "get_published_publications_with_metrics")
+                    else []
+                )
 
                 candidates = sort_candidates_commission_first(candidates)
 
+                # Stage-2 DB-counted daily Vision scoring cap (<= 12 listings/Baku day, max 3 photos/listing)
+                already_scored = (
+                    self.repo.count_visual_scored_today(agency_id_str)
+                    if hasattr(self.repo, "count_visual_scored_today")
+                    else 0
+                )
+                vision_budget = max(0, 12 - int(already_scored or 0))
+                if vision_budget > 0 and hasattr(self.repo, "update_listing_visual_score"):
+                    from src.ai.vision_analyzer import score_candidate_photos
+
+                    def _fetch_img_bytes(img_url: str) -> Optional[bytes]:
+                        if scraper is None or not hasattr(scraper, "_http_get"):
+                            return None
+                        r = scraper._http_get(img_url, timeout=10)
+                        return r.content if getattr(r, "status_code", 0) == 200 else None
+
+                    for cand in candidates:
+                        if vision_budget <= 0:
+                            break
+                        if not isinstance(cand, dict):
+                            continue
+                        if cand.get("visual_scored_at") or int(cand.get("visual_score_attempts") or 0) > 0:
+                            continue
+                        c_niche = str(cand.get("canonical_niche") or "GENERAL").upper()
+                        c_prof = get_account_filter_profile(c_niche, niche_rules)
+                        if not passes_account_filter(cand, c_prof, relax_min_photos=False)[0]:
+                            continue
+                        c_lid = str(cand.get("id") or "").strip()
+                        c_imgs = cand.get("downloaded_photos") or cand.get("photo_urls") or []
+                        if not c_lid or not c_imgs:
+                            continue
+                        sc = score_candidate_photos(c_imgs, cand, max_images=3, fetch_fn=_fetch_img_bytes)
+                        if sc is not None:
+                            bkey = build_selection_bucket(
+                                str(cand.get("property_type") or "apartment"),
+                                str(sc.get("renovation_tier") or cand.get("renovation_tier") or "unknown"),
+                                derive_zone(cand),
+                            )
+                            self.repo.update_listing_visual_score(
+                                c_lid,
+                                visual_quality_score=sc["visual_quality_score"],
+                                renovation_tier=sc["renovation_tier"],
+                                is_real_interior_ok=sc["is_real_interior_ok"],
+                                selection_bucket=bkey,
+                                visual_score_attempts=1,
+                                scored=True,
+                            )
+                            cand["visual_quality_score"] = sc["visual_quality_score"]
+                            cand["renovation_tier"] = sc["renovation_tier"]
+                            cand["is_real_interior_ok"] = sc["is_real_interior_ok"]
+                            cand["selection_bucket"] = bkey
+                            cand["visual_score_attempts"] = 1
+                            vision_budget -= 1
+                        else:
+                            self.repo.update_listing_visual_score(
+                                c_lid,
+                                visual_score_attempts=1,
+                                visual_score_error="VISION_SCORE_FAILED",
+                                scored=False,
+                            )
+                            cand["visual_score_attempts"] = 1
+
                 picked: List[Dict[str, Any]] = []
                 used_niches = set()
-                for row in candidates:
+                for niche_key in missing_niches:
                     if len(picked) >= force_max_renders:
                         break
-                    if not isinstance(row, dict):
+                    if niche_key in used_niches:
                         continue
-                    niche_key = str(row.get("canonical_niche") or "GENERAL").upper()
-                    try:
-                        row_price = float(row.get("price_azn_normalized") or row.get("price") or 0)
-                    except (TypeError, ValueError):
-                        row_price = 0.0
-                    if niche_key == "LUXURY" and row_price > 500_000:
-                        continue
-                    if niche_key in missing_niches and niche_key not in used_niches:
+                    niche_cands = []
+                    for row in candidates:
+                        if not isinstance(row, dict):
+                            continue
+                        r_niche = str(row.get("canonical_niche") or "GENERAL").upper()
+                        if r_niche != niche_key:
+                            continue
+                        try:
+                            row_price = float(row.get("price_azn_normalized") or row.get("price") or 0)
+                        except (TypeError, ValueError):
+                            row_price = 0.0
+                        if niche_key == "LUXURY" and row_price > 500_000:
+                            continue
+                        niche_cands.append(row)
+                    chosen, sel_state = select_best_candidate_for_niche(
+                        niche_cands,
+                        matured_pubs,
+                        niche_key,
+                        prev_state=sel_state,
+                        profile=get_account_filter_profile(niche_key, niche_rules),
+                    )
+                    if chosen:
                         used_niches.add(niche_key)
-                        picked.append(row)
+                        picked.append(chosen)
 
                 # If any missing niche (e.g. AFFORDABLE <= 120k AZN) wasn't found in unfiltered pages,
                 # query bina.az directly with that niche's price filter!
@@ -971,6 +1112,7 @@ class BakuLocalWorker:
                             if isinstance(filtered_rows, list):
                                 if isinstance(ingested, list):
                                     ingested.extend(filtered_rows)
+                                filtered_eligible = []
                                 for f_row in filtered_rows:
                                     if not isinstance(f_row, dict):
                                         continue
@@ -982,12 +1124,26 @@ class BakuLocalWorker:
                                     if f_niche == "LUXURY" and f_price > 500_000:
                                         continue
                                     if f_niche == niche_key:
-                                        used_niches.add(niche_key)
-                                        picked.append(f_row)
-                                        break
+                                        filtered_eligible.append(f_row)
+                                f_chosen, sel_state = select_best_candidate_for_niche(
+                                    filtered_eligible,
+                                    matured_pubs,
+                                    niche_key,
+                                    prev_state=sel_state,
+                                    profile=get_account_filter_profile(niche_key, niche_rules),
+                                )
+                                if f_chosen:
+                                    used_niches.add(niche_key)
+                                    picked.append(f_chosen)
                     finally:
                         scraper.min_price = orig_min
                         scraper.max_price = orig_max
+
+                if agency_id_str and hasattr(self.repo, "upsert_agency_settings") and sel_state:
+                    latest_settings = self.repo.get_agency_settings(agency_id_str) or {}
+                    latest_rules = dict(latest_settings.get("niche_rules_json") or {})
+                    latest_rules["selection_evolution"] = sel_state
+                    self.repo.upsert_agency_settings(agency_id_str, {"niche_rules_json": latest_rules})
 
                 niche_priority = {"AFFORDABLE": 0, "GENERAL": 1, "LUXURY": 2}
                 picked.sort(
@@ -1025,7 +1181,8 @@ class BakuLocalWorker:
                             )
 
         # Keep Elanlar Reyestri clean: do not leave unrendered "Videosuz" rows
-        # from bulk SCRAPE_NEW unless they were actually queued for video render.
+        # from bulk SCRAPE_NEW unless they were queued or retained for future
+        # accounts/review (commercial, garage, rent, unverified_hold).
         if not specific_id and isinstance(ingested, list) and hasattr(self.repo, "prune_unrendered_new_listing"):
             for row in ingested:
                 if not isinstance(row, dict):
@@ -1033,6 +1190,11 @@ class BakuLocalWorker:
                 lid = str(row.get("id") or "").strip()
                 p_status = str(row.get("pipeline_status") or "NEW").strip().upper()
                 if not lid or p_status != "NEW":
+                    continue
+                r_prop = str(row.get("property_type") or "").strip().lower()
+                r_deal = str(row.get("deal_type") or "").strip().lower()
+                r_ver = str(row.get("seller_verification_status") or "").strip().lower()
+                if r_prop in ("commercial", "garage") or r_deal == "rent" or r_ver == "unverified_hold":
                     continue
                 self.repo.prune_unrendered_new_listing(lid)
 

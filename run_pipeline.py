@@ -756,6 +756,38 @@ class BakuEstatePipeline:
             logger.info(f"Targeting single bina.az ID: {specific_id}")
             details = self.scraper.fetch_item_details(specific_id)
             if details:
+                # Enforce fail-closed broker check BEFORE downloading Full-HD photos
+                force_non_owner = bool(locals().get("force_allow_non_owner", False))
+                if self.owner_only and not force_non_owner:
+                    from src.ai.seller_filter import classify_seller_is_owner
+                    seller_verdict = classify_seller_is_owner(details)
+                    details["seller_classification"] = seller_verdict
+                    ver_status = str(seller_verdict.get("seller_verification_status") or (
+                        "verified_owner" if seller_verdict.get("is_direct_owner") else "rejected_broker"
+                    ))
+                    details["seller_verification_status"] = ver_status
+                    details["is_owner"] = (ver_status == "verified_owner")
+                    if ver_status != "verified_owner":
+                        logger.warning(
+                            "specific_id %s blocked from auto-download/render (%s: %s)",
+                            specific_id,
+                            ver_status,
+                            seller_verdict.get("reason"),
+                        )
+                        if self.use_cloud_backend:
+                            ingest_res = self.ingest_scraped_listing(
+                                details,
+                                enqueue_render_jobs=False,
+                                special_opportunities_only=special_opportunities_only,
+                            )
+                            saved_listings.append(ingest_res.get("listing") or details)
+                        else:
+                            save_listing(details, self.db_path)
+                            saved_listings.append(details)
+                        return saved_listings
+                elif force_non_owner:
+                    details["seller_verification_status"] = "manual_override"
+
                 phone = self.scraper.fetch_contact_phone(specific_id)
                 if phone:
                     details["owner_phone"] = phone

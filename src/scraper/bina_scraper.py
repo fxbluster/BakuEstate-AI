@@ -127,6 +127,108 @@ def is_direct_owner(contact_type: Optional[str], description: Optional[str] = No
     return False
 
 
+def _classify_property_type(data: Optional[Dict[str, Any]], title_hint: str = "", description: str = "") -> str:
+    raw_cat = ""
+    if isinstance(data, dict):
+        for key in ("categoryName", "category_name", "estateType", "estate_type"):
+            val = data.get(key)
+            if isinstance(val, str) and val.strip():
+                raw_cat = val.strip().lower()
+                break
+        if not raw_cat:
+            cat_obj = data.get("category")
+            if isinstance(cat_obj, dict):
+                raw_cat = str(cat_obj.get("name") or cat_obj.get("title") or "").strip().lower()
+            elif isinstance(cat_obj, str):
+                raw_cat = cat_obj.strip().lower()
+        cat_id = data.get("categoryId") or data.get("category_id")
+        if not raw_cat and cat_id is not None:
+            cat_id_str = str(cat_id).strip()
+            if cat_id_str in ("1", "2"):
+                raw_cat = "mənzil"
+            elif cat_id_str == "3":
+                raw_cat = "həyət evi"
+            elif cat_id_str == "4":
+                raw_cat = "ofis"
+            elif cat_id_str == "5":
+                raw_cat = "qaraj"
+            elif cat_id_str == "6":
+                raw_cat = "torpaq"
+            elif cat_id_str == "7":
+                raw_cat = "obyekt"
+
+    blob = f"{raw_cat} {title_hint} {description[:300]}".lower()
+    if any(k in blob for k in ("obyekt", "kommersiya", "mağaza", "magaza", "ofis", "salon", "anbar", "restoran", "kafe", "commercial", "office")):
+        return "commercial"
+    if any(k in blob for k in ("qaraj", "garage")):
+        return "garage"
+    if any(k in blob for k in ("torpaq", "land", "sot ")) and not any(k in blob for k in ("otaqlı", "otaqli", "mənzil", "menzil")):
+        return "land"
+    if any(k in blob for k in ("həyət evi", "heyet evi", "bağ evi", "bag evi", "villa", "house")):
+        return "house_villa"
+    if any(k in blob for k in ("mənzil", "menzil", "otaqlı", "otaqli", "yeni tikili", "köhnə tikili", "kohne tikili", "apartment")):
+        return "apartment"
+    return "other"
+
+
+def _classify_deal_type(data: Optional[Dict[str, Any]], title_hint: str = "", description: str = "") -> str:
+    if isinstance(data, dict):
+        if "leased" in data and data.get("leased") is not None:
+            return "rent" if bool(data.get("leased")) else "sale"
+        if "rent" in data and data.get("rent") is not None:
+            return "rent" if bool(data.get("rent")) else "sale"
+        if "isLeased" in data and data.get("isLeased") is not None:
+            return "rent" if bool(data.get("isLeased")) else "sale"
+    blob = f"{title_hint} {description[:300]}".lower()
+    if any(k in blob for k in ("kirayə", "kiraye", "icarə", "icare", "aylıq", "ayliq", "günlük", "gunluk")):
+        return "rent"
+    if any(k in blob for k in ("satılır", "satilir", "satış", "satis", "kupça", "kupca", "çıxarış", "cixaris")):
+        return "sale"
+    return "unknown"
+
+
+def _classify_renovation_tier(property_type: str, data: Optional[Dict[str, Any]], description: str = "") -> str:
+    if property_type == "land":
+        return "unknown"
+    raw = ""
+    if isinstance(data, dict):
+        for key in ("repair", "renovation", "hasRepair"):
+            val = data.get(key)
+            if isinstance(val, bool):
+                return "renovated" if val else "unrenovated"
+            if isinstance(val, str) and val.strip():
+                raw = val.strip().lower()
+                break
+    blob = f"{raw} {description[:400]}".lower()
+    if any(k in blob for k in ("təmirsiz", "temirsiz", "podmayak", "pod mayak")):
+        return "unrenovated"
+    if any(k in blob for k in ("super təmir", "super temir", "əla təmir", "ela temir", "avro təmir", "avrotəmir", "təmirli", "temirli", "yeni təmir", "yeni temir")):
+        return "renovated"
+    if any(k in blob for k in ("orta təmir", "orta temir", "normal təmir", "normal temir")):
+        return "average"
+    return "unknown"
+
+
+def _build_dynamic_title(property_type: str, rooms: Optional[int], area: Optional[float], bina_id: str) -> str:
+    type_labels = {
+        "apartment": "mənzil",
+        "house_villa": "həyət evi / villa",
+        "land": "torpaq sahəsi",
+        "commercial": "kommersiya obyekti",
+        "garage": "qaraj",
+        "other": "əmlak",
+    }
+    label = type_labels.get(property_type, "əmlak")
+    parts: List[str] = []
+    if rooms and property_type in ("apartment", "house_villa"):
+        parts.append(f"{rooms} otaqlı {label}")
+    else:
+        parts.append(label.capitalize())
+    if area:
+        parts.append(f"{int(area)} m²")
+    return ", ".join(parts) if parts else f"{label.capitalize()} ID {bina_id}"
+
+
 class BinaScraper:
     def __init__(
         self,
@@ -216,9 +318,11 @@ class BinaScraper:
             self.had_403 = True
         return resp
 
-    def build_listings_url(self, page: int = 1) -> str:
-        """Constructs search URL with query parameters (for-sale only, excluding rentals)."""
-        url = f"{BINA_BASE_URL}/items?city_id={self.city_id}&category_id={self.category_id}&leased=false"
+    def build_listings_url(self, page: int = 1, leased: Optional[bool] = False) -> str:
+        """Constructs search URL with query parameters (`leased` parameterized for future rental accounts)."""
+        url = f"{BINA_BASE_URL}/items?city_id={self.city_id}&category_id={self.category_id}"
+        if leased is not None:
+            url += f"&leased={'true' if leased else 'false'}"
         if self.has_bill_of_sale:
             url += "&has_bill_of_sale=true"
         if self.min_price > 0:
@@ -380,12 +484,11 @@ class BinaScraper:
         except (ValueError, TypeError):
             floors = None
 
-        title_parts = []
-        if rooms:
-            title_parts.append(f"{rooms} otaqlı mənzil")
-        if area:
-            title_parts.append(f"{int(area)} m²")
-        title_str = ", ".join(title_parts) if title_parts else f"Mənzil satılır ID {bina_id}"
+        raw_title_hint = str(data.get("title") or data.get("categoryName") or "")
+        property_type = _classify_property_type(data, raw_title_hint, description)
+        deal_type = _classify_deal_type(data, raw_title_hint, description)
+        renovation_tier = _classify_renovation_tier(property_type, data, description)
+        title_str = _build_dynamic_title(property_type, rooms, area, str(bina_id))
 
         raw_bill = data.get("hasBillOfSale")
         has_bill_of_sale = bool(raw_bill) if raw_bill is not None else False
@@ -394,6 +497,10 @@ class BinaScraper:
             "bina_id": str(bina_id),
             "url": url,
             "title": title_str,
+            "property_type": property_type,
+            "deal_type": deal_type,
+            "renovation_tier": renovation_tier,
+            "photo_count": len(photo_urls),
             "price": price,
             "currency": currency,
             "location": loc_name,
@@ -464,10 +571,21 @@ class BinaScraper:
                 if full_src not in photo_urls:
                     photo_urls.append(full_src)
 
+        h1_elem = soup.find("h1")
+        h1_text = h1_elem.get_text(" ", strip=True) if h1_elem else ""
+        property_type = _classify_property_type(None, h1_text, description)
+        deal_type = _classify_deal_type(None, h1_text, description)
+        renovation_tier = _classify_renovation_tier(property_type, None, description)
+        fallback_title = _build_dynamic_title(property_type, None, None, str(bina_id))
+
         return {
             "bina_id": str(bina_id),
             "url": url,
-            "title": f"Mənzil satılır ID {bina_id}",
+            "title": fallback_title,
+            "property_type": property_type,
+            "deal_type": deal_type,
+            "renovation_tier": renovation_tier,
+            "photo_count": len(photo_urls),
             "price": price,
             "currency": currency,
             "location": "",
@@ -737,15 +855,33 @@ class BinaScraper:
                 time.sleep(0.5)
                 continue
 
-            # Check owner filter for new listings (deterministic + AI seller gate)
+            # Check owner filter for new listings (deterministic + fail-closed AI seller gate)
             if self.owner_only:
                 if not details.get("is_owner"):
+                    details["seller_verification_status"] = "rejected_broker"
                     logger.info(f"Skipping ID {item_id_str}: Not direct owner (type: {details.get('contact_type_name')}, agency: {details.get('agency_name')})")
                     continue
                 from src.ai.seller_filter import classify_seller_is_owner
                 seller_verdict = classify_seller_is_owner(details)
                 details["seller_classification"] = seller_verdict
-                if not seller_verdict.get("is_direct_owner"):
+                ver_status = str(seller_verdict.get("seller_verification_status") or (
+                    "verified_owner" if seller_verdict.get("is_direct_owner") else "rejected_broker"
+                ))
+                details["seller_verification_status"] = ver_status
+                if ver_status == "verified_owner":
+                    details["is_owner"] = True
+                elif ver_status == "unverified_hold":
+                    # Persist for audit/review without downloading Full-HD photos or auto-rendering
+                    details["is_owner"] = False
+                    logger.info(
+                        f"Holding ID {item_id_str} as unverified_hold "
+                        f"({seller_verdict.get('seller_category')}: {seller_verdict.get('reason')})"
+                    )
+                    processed_listings.append(details)
+                    time.sleep(0.3)
+                    continue
+                else:
+                    details["is_owner"] = False
                     logger.info(
                         f"Skipping ID {item_id_str}: Filtered by AI seller gate "
                         f"({seller_verdict.get('seller_category')}: {seller_verdict.get('reason')})"

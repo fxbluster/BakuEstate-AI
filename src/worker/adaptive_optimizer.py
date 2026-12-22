@@ -221,39 +221,13 @@ def compute_creative_lift(
     return round(float(statistics.median(ratios)), 3)
 
 
-def update_creative_playbook(
+def _compute_30d_medians(
     publications: List[Dict[str, Any]],
-    *,
-    prev_playbook: Optional[Dict[str, Any]] = None,
-    now: Optional[datetime] = None,
-) -> Dict[str, Any]:
-    """
-    Updates cross-account CreativePlaybook:
-    1. Expires stale PENDING/IN_PROGRESS replication_queue tasks past expires_at.
-    2. Computes per-channel Creative Lift on >= 48h matured publications.
-    3. Enqueues 72h ReplicationTasks for the other 2 niches when EXPLORE lift >= 1.5x.
-    4. Refreshes proven_rules (max 8) & anti_patterns (max 5) every >= 15 matured videos.
-    """
-    utc_now = now or datetime.now(timezone.utc)
-    pb = dict(prev_playbook or {})
-    version = int(pb.get("version") or 1)
-    matured_at_refresh = int(pb.get("matured_videos_at_refresh") or 0)
-    proven_rules = [dict(r) for r in (pb.get("proven_rules") or []) if isinstance(r, dict)]
-    anti_patterns = [dict(r) for r in (pb.get("anti_patterns") or []) if isinstance(r, dict)]
-    rep_queue = [dict(t) for t in (pb.get("replication_queue") or []) if isinstance(t, dict)]
-    replicated_ids = [str(x) for x in (pb.get("replicated_source_ids") or []) if x]
-
-    # 1. Expire stale PENDING or IN_PROGRESS replication tasks past expires_at
-    for task in rep_queue:
-        if task.get("status") in ("PENDING", "IN_PROGRESS"):
-            exp_dt = _parse_iso(task.get("expires_at"))
-            if exp_dt is not None and exp_dt <= utc_now:
-                task["status"] = "EXPIRED"
-
+    utc_now: datetime,
+) -> tuple[List[Dict[str, Any]], Dict[tuple[str, str], Dict[str, float]]]:
+    """Collects >=48h matured PUBLISHED rows and computes 30d medians per (niche, channel)."""
     maturation_cutoff = utc_now - timedelta(hours=MATURATION_HOURS)
     cutoff_30d = utc_now - timedelta(days=30)
-
-    # 2. Collect matured publications & compute 30d medians per (niche, channel)
     matured_all: List[Dict[str, Any]] = []
     buckets: Dict[tuple[str, str], List[Dict[str, Any]]] = {}
 
@@ -288,6 +262,40 @@ def update_creative_playbook(
             "comments_per_1k": float(statistics.median(c_list)) if c_list else 0.0,
             "saves_per_1k": float(statistics.median(sv_list)) if sv_list else 0.0,
         }
+    return matured_all, medians_map
+
+
+def update_creative_playbook(
+    publications: List[Dict[str, Any]],
+    *,
+    prev_playbook: Optional[Dict[str, Any]] = None,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Updates cross-account CreativePlaybook:
+    1. Expires stale PENDING/IN_PROGRESS replication_queue tasks past expires_at.
+    2. Computes per-channel Creative Lift on >= 48h matured publications.
+    3. Enqueues 72h ReplicationTasks for the other 2 niches when EXPLORE lift >= 1.5x.
+    4. Refreshes proven_rules (max 8) & anti_patterns (max 5) every >= 15 matured videos.
+    """
+    utc_now = now or datetime.now(timezone.utc)
+    pb = dict(prev_playbook or {})
+    version = int(pb.get("version") or 1)
+    matured_at_refresh = int(pb.get("matured_videos_at_refresh") or 0)
+    proven_rules = [dict(r) for r in (pb.get("proven_rules") or []) if isinstance(r, dict)]
+    anti_patterns = [dict(r) for r in (pb.get("anti_patterns") or []) if isinstance(r, dict)]
+    rep_queue = [dict(t) for t in (pb.get("replication_queue") or []) if isinstance(t, dict)]
+    replicated_ids = [str(x) for x in (pb.get("replicated_source_ids") or []) if x]
+
+    # 1. Expire stale PENDING or IN_PROGRESS replication tasks past expires_at
+    for task in rep_queue:
+        if task.get("status") in ("PENDING", "IN_PROGRESS"):
+            exp_dt = _parse_iso(task.get("expires_at"))
+            if exp_dt is not None and exp_dt <= utc_now:
+                task["status"] = "EXPIRED"
+
+    # 2. Collect matured publications & compute 30d medians per (niche, channel)
+    matured_all, medians_map = _compute_30d_medians(publications, utc_now)
 
     # 3. Score each matured publication & detect EXPLORE winners >= 1.5x
     scored_rows: List[Dict[str, Any]] = []
@@ -659,3 +667,272 @@ def compute_adaptive_selection(
         "replication_task": claimed_rep_task,
         "creative_playbook": updated_playbook,
     }
+
+
+# ------------------------------------------------------------------
+# Sample-Gated Listing Selection Evolution (reuses 30d medians & lift)
+# ------------------------------------------------------------------
+
+MIN_MATURED_PER_ACCOUNT = 30
+MIN_MATURED_PER_BUCKET = 6
+SELECTION_PRIOR_WEIGHT = 4.0
+SELECTION_PRIOR_MEAN = 1.0
+SELECTION_HALF_LIFE_DAYS = 35.0
+SELECTION_CHAMPION_POSITIONS = frozenset({0, 1, 2, 4, 5, 6, 8})  # 7/10 = 70%
+SELECTION_EXPLORER_POSITIONS = frozenset({3, 7, 9})  # 3/10 = 30%
+
+
+def build_selection_bucket(
+    property_type: str,
+    renovation_tier: str,
+    zone: str,
+) -> str:
+    """Builds collapsed coarse bucket key (<= 8 practical buckets per account)."""
+    pt = str(property_type or "apartment").strip().lower()
+    zn = str(zone or "mid").strip().lower()
+    if zn not in ("central", "mid", "suburban"):
+        zn = "mid"
+    if pt == "land":
+        return f"land|{zn}"
+    reno = str(renovation_tier or "unknown").strip().lower()
+    if reno not in ("renovated", "average", "unrenovated", "unknown"):
+        reno = "unknown"
+    return f"{pt}|{reno}|{zn}"
+
+
+def compute_static_quality_score(
+    listing: Dict[str, Any],
+    *,
+    now: Optional[datetime] = None,
+) -> float:
+    """
+    Deterministic 0-100 static quality score:
+      - visual_quality_score (0-50, NULL defaults to 5.0 -> 25.0)
+      - metadata completeness (0-25: kupca, area, rooms/land, district, desc>=40)
+      - photo count capped at 10 (0-15)
+      - freshness <=24h=10, <=72h=6, else 2 (0-10)
+    """
+    utc_now = now or datetime.now(timezone.utc)
+
+    raw_vis = listing.get("visual_quality_score")
+    try:
+        vis = float(raw_vis) if raw_vis is not None else 5.0
+    except (TypeError, ValueError):
+        vis = 5.0
+    vis = max(1.0, min(10.0, vis))
+    visual_component = (vis / 10.0) * 50.0
+
+    meta = 0.0
+    if listing.get("has_bill_of_sale"):
+        meta += 5.0
+    try:
+        if float(listing.get("area") or 0) > 0:
+            meta += 5.0
+    except (TypeError, ValueError):
+        pass
+    is_land = str(listing.get("property_type") or "").lower() == "land"
+    try:
+        if is_land or int(listing.get("rooms") or 0) > 0:
+            meta += 5.0
+    except (TypeError, ValueError):
+        pass
+    if str(listing.get("district_normalized") or listing.get("location") or "").strip():
+        meta += 5.0
+    if len(str(listing.get("description") or "").strip()) >= 40:
+        meta += 5.0
+
+    raw_pc = listing.get("photo_count")
+    if raw_pc is None:
+        urls = listing.get("photo_urls")
+        raw_pc = len(urls) if isinstance(urls, list) else 0
+    try:
+        pc = max(0, int(raw_pc))
+    except (TypeError, ValueError):
+        pc = 0
+    photo_component = (min(pc, 10) / 10.0) * 15.0
+
+    created_dt = _parse_iso(listing.get("created_at")) or _parse_iso(listing.get("last_seen_at"))
+    if created_dt is not None:
+        age_hours = max(0.0, (utc_now - created_dt).total_seconds() / 3600.0)
+        freshness = 10.0 if age_hours <= 24.0 else (6.0 if age_hours <= 72.0 else 2.0)
+    else:
+        freshness = 6.0
+
+    return round(visual_component + meta + photo_component + freshness, 3)
+
+
+def _listing_sort_key(listing: Dict[str, Any], utc_now: datetime) -> tuple:
+    prio = OUTREACH_PRIORITY.get(str(listing.get("owner_outreach_status") or "NOT_CONTACTED").strip().upper(), 5)
+    score = compute_static_quality_score(listing, now=utc_now)
+    created_dt = _parse_iso(listing.get("created_at"))
+    created_ts = created_dt.timestamp() if created_dt is not None else 0.0
+    try:
+        bid_num = int(str(listing.get("bina_id") or 0))
+    except ValueError:
+        bid_num = 0
+    return (prio, -score, -created_ts, -bid_num)
+
+
+def select_best_candidate_for_niche(
+    candidates: List[Dict[str, Any]],
+    matured_pubs: List[Dict[str, Any]],
+    niche: str,
+    prev_state: Optional[Dict[str, Any]] = None,
+    profile: Optional[Dict[str, Any]] = None,
+    *,
+    now: Optional[datetime] = None,
+) -> tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+    """
+    Selects the best listing candidate for a niche using:
+      1. Hard Stage-1 invariants (owner, allowed_deal_types, allowed_property_types,
+         is_real_interior_ok != False for non-land). NEVER relaxed.
+      2. OUTREACH_PRIORITY override (COMMISSION_AGREED > AVAILABILITY_CONFIRMED > STANDARD).
+      3. Sample-gated 70/30 Champion/Explorer cycle using Bayesian-smoothed,
+         35-day half-life decayed Creative Lift (multiplicative baseline 1.0).
+      4. Invariant-safe 4-step fallback cascade:
+         (1) Preferred bucket -> (2) Drop zone -> (3) Relax min_photo_count -> (4) Full eligible backlog.
+    """
+    from src.worker.account_router import (
+        _infer_listing_property_type,
+        derive_zone,
+        get_account_filter_profile,
+        passes_account_filter,
+    )
+
+    utc_now = now or datetime.now(timezone.utc)
+    niche_key = str(niche or "GENERAL").strip().upper()
+    active_profile = profile or get_account_filter_profile(niche_key)
+    state: Dict[str, Any] = dict(prev_state or {})
+    if "enabled" not in state:
+        state["enabled"] = True
+    niche_state: Dict[str, Any] = dict(state.get(niche_key) or {})
+
+    # Compute matured bucket statistics for this niche
+    matured_all, medians_map = _compute_30d_medians(matured_pubs, utc_now)
+    bucket_acc: Dict[str, Dict[str, Any]] = {}
+    matured_count = 0
+    for p in matured_all:
+        if str(p.get("channel_niche") or "").upper() != niche_key:
+            continue
+        ch = str(p.get("channel") or "TIKTOK").upper()
+        meds = medians_map.get((niche_key, ch))
+        if not meds:
+            continue
+        lift = compute_creative_lift(p, meds)
+        if lift is None:
+            continue
+        listing_obj = p.get("listings") if isinstance(p.get("listings"), dict) else {}
+        bkey = str(p.get("selection_bucket") or listing_obj.get("selection_bucket") or "").strip()
+        if not bkey:
+            continue
+        pub_dt = _parse_iso(p.get("published_at")) or utc_now
+        age_days = max(0.0, (utc_now - pub_dt).total_seconds() / 86400.0)
+        w = 0.5 ** (age_days / SELECTION_HALF_LIFE_DAYS)
+        slot = bucket_acc.setdefault(bkey, {"w_sum": 0.0, "wl_sum": 0.0, "count": 0})
+        slot["w_sum"] += w
+        slot["wl_sum"] += w * lift
+        slot["count"] += 1
+        matured_count += 1
+
+    bucket_stats: Dict[str, Dict[str, Any]] = {}
+    eligible_winners: List[tuple[float, str]] = []
+    for bkey, acc in bucket_acc.items():
+        smoothed = (
+            acc["wl_sum"] + SELECTION_PRIOR_WEIGHT * SELECTION_PRIOR_MEAN
+        ) / (acc["w_sum"] + SELECTION_PRIOR_WEIGHT)
+        bucket_stats[bkey] = {
+            "count": acc["count"],
+            "smoothed_lift": round(smoothed, 3),
+        }
+        if acc["count"] >= MIN_MATURED_PER_BUCKET:
+            eligible_winners.append((smoothed, bkey))
+
+    eligible_winners.sort(reverse=True)
+    winning_bucket = eligible_winners[0][1] if (matured_count >= MIN_MATURED_PER_ACCOUNT and eligible_winners) else None
+
+    cycle_index = int(niche_state.get("cycle_index") or 0) % 10
+    evolution_active = bool(state.get("enabled", True)) and winning_bucket is not None
+    is_explorer_slot = evolution_active and (cycle_index in SELECTION_EXPLORER_POSITIONS)
+
+    # Filter candidates: strict (min_photos respected) vs relaxed (min_photos relaxed, hard invariants KEPT)
+    strict_pool: List[Dict[str, Any]] = []
+    relaxed_pool: List[Dict[str, Any]] = []
+    for raw in candidates or []:
+        if not isinstance(raw, dict):
+            continue
+        ok_relaxed, _ = passes_account_filter(raw, active_profile, relax_min_photos=True)
+        if not ok_relaxed:
+            continue
+        enriched = dict(raw)
+        pt = _infer_listing_property_type(enriched)
+        zn = derive_zone(enriched)
+        reno = str(enriched.get("renovation_tier") or "unknown").strip().lower()
+        enriched.setdefault("property_type", pt)
+        enriched["selection_bucket"] = build_selection_bucket(pt, reno, zn)
+        relaxed_pool.append(enriched)
+        ok_strict, _ = passes_account_filter(enriched, active_profile, relax_min_photos=False)
+        if ok_strict:
+            strict_pool.append(enriched)
+
+    def _is_fresh_72h(row: Dict[str, Any]) -> bool:
+        dt = _parse_iso(row.get("created_at")) or _parse_iso(row.get("last_seen_at"))
+        if dt is None:
+            return True
+        return (utc_now - dt).total_seconds() <= 72 * 3600
+
+    commission_top = [
+        r for r in strict_pool
+        if str(r.get("owner_outreach_status") or "").strip().upper() in ("COMMISSION_AGREED", "AVAILABILITY_CONFIRMED")
+    ]
+    chosen: Optional[Dict[str, Any]] = None
+    mode = "COLD_START_STATIC"
+
+    if commission_top:
+        commission_top.sort(key=lambda r: _listing_sort_key(r, utc_now))
+        chosen = commission_top[0]
+        mode = "OUTREACH_PRIORITY"
+    elif evolution_active and strict_pool:
+        if not is_explorer_slot:
+            mode = "CHAMPION"
+            tier1 = [r for r in strict_pool if r["selection_bucket"] == winning_bucket]
+            win_pt = winning_bucket.split("|", 1)[0]
+            tier2 = [r for r in strict_pool if str(r.get("property_type") or "") == win_pt]
+            pick_pool = tier1 or tier2 or strict_pool
+        else:
+            mode = "EXPLORER"
+            non_win = [r for r in strict_pool if r["selection_bucket"] != winning_bucket]
+            if non_win:
+                non_win.sort(
+                    key=lambda r: (
+                        bucket_stats.get(r["selection_bucket"], {}).get("count", 0),
+                        *_listing_sort_key(r, utc_now),
+                    )
+                )
+                chosen = non_win[0]
+            pick_pool = strict_pool
+        if chosen is None and pick_pool:
+            pick_pool.sort(key=lambda r: _listing_sort_key(r, utc_now))
+            chosen = pick_pool[0]
+
+    if chosen is None:
+        fresh_strict = [r for r in strict_pool if _is_fresh_72h(r)]
+        fresh_relaxed = [r for r in relaxed_pool if _is_fresh_72h(r)]
+        for pool in (fresh_strict, strict_pool, fresh_relaxed, relaxed_pool):
+            if pool:
+                pool.sort(key=lambda r: _listing_sort_key(r, utc_now))
+                chosen = pool[0]
+                if pool is fresh_relaxed or pool is relaxed_pool:
+                    mode = "FALLBACK_RELAX_PHOTOS"
+                break
+
+    next_cycle = (cycle_index + 1) % 10 if chosen is not None else cycle_index
+    state[niche_key] = {
+        "cycle_index": next_cycle,
+        "matured_count": matured_count,
+        "winning_bucket": winning_bucket,
+        "last_mode": mode,
+        "last_bucket": chosen.get("selection_bucket") if chosen else None,
+        "bucket_stats": bucket_stats,
+        "updated_at": utc_now.isoformat(),
+    }
+    return chosen, state

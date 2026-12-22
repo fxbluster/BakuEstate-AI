@@ -582,3 +582,134 @@ def analyze_listing_photos(
     except Exception as exc:  # noqa: BLE001
         logger.warning("Unexpected error during vision analysis: %s", exc)
         return PropertyVisualProfile(is_fallback=True)
+
+
+def _pick_evenly_spaced_sources(sources: List[Any], max_images: int = 3) -> List[Any]:
+    """Selects cover (index 0) plus evenly spaced remaining photos without downloading all."""
+    if not sources or max_images <= 0:
+        return []
+    if len(sources) <= max_images:
+        return list(sources)
+    if max_images == 1:
+        return [sources[0]]
+    chosen = [sources[0]]
+    rem = sources[1:]
+    slots = max_images - 1
+    for i in range(slots):
+        idx = int(round(i * (len(rem) - 1) / max(1, slots - 1))) if slots > 1 else 0
+        chosen.append(rem[idx])
+    return chosen
+
+
+def score_candidate_photos(
+    image_sources: List[Any],
+    listing: Dict[str, Any],
+    *,
+    max_images: int = 3,
+    api_key: Optional[str] = None,
+    fetch_fn: Optional[Any] = None,
+    timeout: float = 12.0,
+) -> Optional[Dict[str, Any]]:
+    """
+    Stage-2 cost-capped Vision photo-quality scorer (<= 3 low-detail images per listing).
+    Accepts local paths or remote URLs (when `fetch_fn(url)` returning bytes is supplied).
+    Returns strict dict `{visual_quality_score, renovation_tier, is_real_interior_ok, reason_az}`
+    or `None` on missing key, error, timeout, or malformed JSON (zero retry loop).
+    """
+    resolved_key = (
+        api_key
+        or os.getenv("GEMINI_API_KEY")
+        or os.getenv("GOOGLE_API_KEY")
+        or ""
+    ).strip()
+    if not resolved_key or not image_sources:
+        return None
+
+    picked = _pick_evenly_spaced_sources(list(image_sources), max_images=min(3, max(1, int(max_images))))
+    encoded_b64: List[str] = []
+    for src in picked:
+        if isinstance(src, (str, Path)) and Path(str(src)).is_file():
+            b64 = encode_image_to_base64_jpeg(str(src), max_dimension=512)
+            if b64:
+                encoded_b64.append(b64)
+        elif isinstance(src, str) and src.startswith(("http://", "https://")) and callable(fetch_fn):
+            try:
+                raw_bytes = fetch_fn(src)
+                if raw_bytes:
+                    import base64 as _b64
+                    import io as _io
+                    from PIL import Image as _Image
+
+                    with _Image.open(_io.BytesIO(raw_bytes)) as img:
+                        img = img.convert("RGB")
+                        img.thumbnail((512, 512))
+                        buf = _io.BytesIO()
+                        img.save(buf, format="JPEG", quality=80)
+                        encoded_b64.append(_b64.b64encode(buf.getvalue()).decode("ascii"))
+            except Exception as img_exc:  # noqa: BLE001
+                logger.debug("Skipping candidate image fetch for scoring: %s", img_exc)
+
+    if not encoded_b64:
+        return None
+
+    prop_type = str(listing.get("property_type") or "apartment").strip().lower()
+    is_land = prop_type == "land"
+    prompt = (
+        "Sən Bakı daşınmaz əmlak elanlarının vizual keyfiyyətini qiymətləndirən ekspertisən.\n"
+        f"Əmlak növü: {prop_type}. Başlıq: {listing.get('title') or ''}.\n"
+        "Yalnız bu fotolara baxaraq JSON qaytar:\n"
+        '{"visual_quality_score": 1-10, "renovation_tier": "renovated"|"average"|"unrenovated"|"unknown", '
+        '"is_real_interior_ok": true|false, "reason_az": "1 qısa cümlə"}\n'
+        + (
+            "Torpaq sahəsi olduğu üçün interyer tələb olunmur (is_real_interior_ok: true qoy, renovation_tier: \"unknown\")."
+            if is_land
+            else "Əgər fotolar çox bulanıq, qaranlıq, yarımçıq söküntü/zibil və ya saxta/loqolu reklam şəklidirsə is_real_interior_ok: false qoy."
+        )
+    )
+
+    parts: List[Dict[str, Any]] = [{"text": prompt}]
+    for b64 in encoded_b64:
+        parts.append({"inline_data": {"mime_type": "image/jpeg", "data": b64}})
+
+    model_name = (os.getenv("GEMINI_VISION_MODEL") or DEFAULT_VISION_MODEL).strip()
+    endpoint = f"{GEMINI_API_BASE_URL}/{model_name}:generateContent"
+    try:
+        resp = requests.post(
+            f"{endpoint}?key={resolved_key}",
+            json={
+                "contents": [{"parts": parts}],
+                "generationConfig": {
+                    "temperature": 0.1,
+                    "responseMimeType": "application/json",
+                    "thinkingConfig": {"thinkingBudget": 0},
+                },
+            },
+            timeout=timeout,
+        )
+        if resp.status_code != 200:
+            logger.warning("score_candidate_photos HTTP %s", resp.status_code)
+            return None
+        data = resp.json()
+        raw_text = "".join(
+            str(p.get("text", ""))
+            for p in data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            if isinstance(p, dict)
+        )
+        parsed = _clean_and_parse_json(raw_text)
+        if not isinstance(parsed, dict):
+            return None
+        score = float(parsed.get("visual_quality_score", 5.0))
+        score = round(max(1.0, min(10.0, score)), 1)
+        reno = "unknown" if is_land else str(parsed.get("renovation_tier") or "unknown").strip().lower()
+        if reno not in ("renovated", "average", "unrenovated", "unknown"):
+            reno = "unknown"
+        interior_ok = None if is_land else bool(parsed.get("is_real_interior_ok", True))
+        return {
+            "visual_quality_score": score,
+            "renovation_tier": reno,
+            "is_real_interior_ok": interior_ok,
+            "reason_az": str(parsed.get("reason_az") or "").strip()[:160],
+        }
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("score_candidate_photos failed (no retry): %s", exc)
+        return None

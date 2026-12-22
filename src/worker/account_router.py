@@ -255,3 +255,151 @@ def resolve_canonical_listing_niche(
         "niche": routed["channel_niche"],
         "account": routed["target_account_handle"],
     }
+
+
+DEFAULT_ACCOUNT_FILTER_PROFILES: Dict[str, Dict[str, Any]] = {
+    CHANNEL_AFFORDABLE: {
+        "allowed_deal_types": ["sale"],
+        "allowed_property_types": ["apartment", "house_villa", "land"],
+        "min_photo_count": 5,
+        "min_photo_count_land": 3,
+    },
+    CHANNEL_GENERAL: {
+        "allowed_deal_types": ["sale"],
+        "allowed_property_types": ["apartment", "house_villa", "land"],
+        "min_photo_count": 5,
+        "min_photo_count_land": 3,
+    },
+    CHANNEL_LUXURY: {
+        "allowed_deal_types": ["sale"],
+        "allowed_property_types": ["apartment", "house_villa", "land"],
+        "min_photo_count": 5,
+        "min_photo_count_land": 3,
+    },
+}
+
+
+def derive_zone(listing: Optional[Dict[str, Any]]) -> str:
+    """Coarse 3-bucket geographic grouping: central | mid | suburban."""
+    if not isinstance(listing, dict):
+        return "mid"
+    if _is_elite_central_district(listing):
+        return "central"
+    if _is_suburban_district(listing):
+        return "suburban"
+    return "mid"
+
+
+def get_account_filter_profile(
+    niche: str,
+    niche_rules: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Returns declarative Stage-1 filter profile for an account niche."""
+    key = str(niche or CHANNEL_GENERAL).strip().upper()
+    base = dict(DEFAULT_ACCOUNT_FILTER_PROFILES.get(key, DEFAULT_ACCOUNT_FILTER_PROFILES[CHANNEL_GENERAL]))
+    if not isinstance(niche_rules, dict):
+        return base
+    source = niche_rules.get("niche_rules_json") if isinstance(niche_rules.get("niche_rules_json"), dict) else niche_rules
+    acct_filters = source.get("account_filters")
+    if isinstance(acct_filters, dict) and isinstance(acct_filters.get(key), dict):
+        override = acct_filters[key]
+        if isinstance(override.get("allowed_deal_types"), (list, tuple)):
+            base["allowed_deal_types"] = [str(x).strip().lower() for x in override["allowed_deal_types"] if str(x).strip()]
+        if isinstance(override.get("allowed_property_types"), (list, tuple)):
+            base["allowed_property_types"] = [str(x).strip().lower() for x in override["allowed_property_types"] if str(x).strip()]
+        if override.get("min_photo_count") is not None:
+            try:
+                base["min_photo_count"] = max(0, int(override["min_photo_count"]))
+            except (TypeError, ValueError):
+                pass
+        if override.get("min_photo_count_land") is not None:
+            try:
+                base["min_photo_count_land"] = max(0, int(override["min_photo_count_land"]))
+            except (TypeError, ValueError):
+                pass
+    return base
+
+
+def _infer_listing_property_type(listing: Dict[str, Any]) -> str:
+    raw = str(listing.get("property_type") or "").strip().lower()
+    if raw in ("apartment", "house_villa", "land", "commercial", "garage", "other"):
+        return raw
+    blob = f"{listing.get('title') or ''} {str(listing.get('description') or '')[:300]}".lower()
+    if any(k in blob for k in ("obyekt", "kommersiya", "mağaza", "magaza", "ofis", "salon", "anbar", "restoran", "kafe", "commercial", "office")):
+        return "commercial"
+    if any(k in blob for k in ("qaraj", "garage")):
+        return "garage"
+    if any(k in blob for k in ("torpaq", "land", "sot ")) and not any(k in blob for k in ("otaqlı", "otaqli", "mənzil", "menzil")):
+        return "land"
+    if any(k in blob for k in ("həyət evi", "heyet evi", "bağ evi", "bag evi", "villa", "house")):
+        return "house_villa"
+    if any(k in blob for k in ("mənzil", "menzil", "otaqlı", "otaqli", "yeni tikili", "köhnə tikili", "kohne tikili", "apartment")):
+        return "apartment"
+    return "other"
+
+
+def _infer_listing_deal_type(listing: Dict[str, Any]) -> str:
+    raw = str(listing.get("deal_type") or "").strip().lower()
+    if raw in ("sale", "rent", "unknown"):
+        return raw
+    blob = f"{listing.get('title') or ''} {str(listing.get('description') or '')[:300]}".lower()
+    if any(k in blob for k in ("kirayə", "kiraye", "icarə", "icare", "aylıq", "ayliq", "günlük", "gunluk")):
+        return "rent"
+    if any(k in blob for k in ("satılır", "satilir", "satış", "satis", "kupça", "kupca", "çıxarış", "cixaris")):
+        return "sale"
+    return "sale" if float(_extract_numeric_price(listing) or 0) >= 20_000 else "unknown"
+
+
+def passes_account_filter(
+    listing: Dict[str, Any],
+    profile: Dict[str, Any],
+    *,
+    relax_min_photos: bool = False,
+) -> Tuple[bool, str]:
+    """
+    Stage-1 zero-cost declarative filter check.
+    Hard invariants (owner gate, allowed_deal_types, allowed_property_types,
+    is_real_interior_ok != False for non-land) are NEVER relaxed.
+    """
+    if not isinstance(listing, dict):
+        return False, "INVALID_LISTING"
+
+    ver_status = listing.get("seller_verification_status")
+    if ver_status is not None:
+        if ver_status not in ("verified_owner", "manual_override"):
+            return False, f"SELLER_GATE:{ver_status}"
+    else:
+        if not bool(listing.get("is_owner")):
+            return False, "SELLER_NOT_OWNER"
+
+    deal_type = _infer_listing_deal_type(listing)
+    allowed_deals = [str(x).lower() for x in (profile.get("allowed_deal_types") or ["sale"])]
+    if deal_type not in allowed_deals:
+        return False, f"DEAL_TYPE_EXCLUDED:{deal_type}"
+
+    prop_type = _infer_listing_property_type(listing)
+    allowed_props = [str(x).lower() for x in (profile.get("allowed_property_types") or ["apartment", "house_villa", "land"])]
+    if prop_type not in allowed_props:
+        return False, f"PROPERTY_TYPE_EXCLUDED:{prop_type}"
+
+    if prop_type != "land" and listing.get("is_real_interior_ok") is False:
+        return False, "INTERIOR_QUALITY_REJECTED"
+
+    if not relax_min_photos:
+        raw_pc = listing.get("photo_count")
+        if raw_pc is None:
+            urls = listing.get("photo_urls")
+            raw_pc = len(urls) if isinstance(urls, list) else 0
+        try:
+            photo_count = int(raw_pc)
+        except (TypeError, ValueError):
+            photo_count = 0
+        min_req = int(
+            profile.get("min_photo_count_land", 3)
+            if prop_type == "land"
+            else profile.get("min_photo_count", 5)
+        )
+        if photo_count < min_req:
+            return False, f"LOW_PHOTO_COUNT:{photo_count}<{min_req}"
+
+    return True, "PASS"

@@ -126,6 +126,7 @@ def classify_seller_is_owner(
     if rejected:
         return {
             "is_direct_owner": False,
+            "seller_verification_status": "rejected_broker",
             "seller_category": "AGENCY",
             "confidence": 0.99,
             "reason": fast_reason,
@@ -141,11 +142,13 @@ def classify_seller_is_owner(
     ).strip()
 
     if not resolved_key:
+        # Fail-closed: hold for review instead of auto-promoting without AI verification
         return {
-            "is_direct_owner": base_is_owner,
-            "seller_category": "OWNER" if base_is_owner else "UNKNOWN",
-            "confidence": 0.7 if base_is_owner else 0.5,
-            "reason": "NO_GEMINI_KEY_FALLBACK",
+            "is_direct_owner": False,
+            "seller_verification_status": "unverified_hold" if base_is_owner else "rejected_broker",
+            "seller_category": "UNKNOWN",
+            "confidence": 0.0,
+            "reason": "NO_GEMINI_KEY_HOLD",
             "source": "fallback",
         }
 
@@ -197,21 +200,31 @@ def classify_seller_is_owner(
         category = str(parsed.get("seller_category") or ("OWNER" if ai_owner else "BROKER_AGENT"))
         reason = str(parsed.get("reason") or "AI_CLASSIFIED")
 
-        # Require both base check (if contact_type was explicitly non-owner, keep False) and AI approval
-        final_owner = base_is_owner and ai_owner if conf >= 0.65 else base_is_owner
+        # Fail-closed: require both deterministic owner check and high-confidence AI approval
+        if conf < 0.65:
+            ver_status = "unverified_hold" if base_is_owner else "rejected_broker"
+            final_owner = False
+        elif base_is_owner and ai_owner:
+            ver_status = "verified_owner"
+            final_owner = True
+        else:
+            ver_status = "rejected_broker"
+            final_owner = False
         return {
             "is_direct_owner": final_owner,
+            "seller_verification_status": ver_status,
             "seller_category": category,
             "confidence": conf,
             "reason": reason,
             "source": "gemini_ai",
         }
     except Exception as exc:  # noqa: BLE001
-        logger.warning("Gemini seller filter failed, falling back to deterministic check: %s", exc)
+        logger.warning("Gemini seller filter failed, holding listing as unverified_hold: %s", exc)
         return {
-            "is_direct_owner": base_is_owner,
-            "seller_category": "OWNER" if base_is_owner else "UNKNOWN",
-            "confidence": 0.6,
-            "reason": f"AI_ERROR_FALLBACK:{type(exc).__name__}",
+            "is_direct_owner": False,
+            "seller_verification_status": "unverified_hold" if base_is_owner else "rejected_broker",
+            "seller_category": "UNKNOWN",
+            "confidence": 0.0,
+            "reason": f"AI_ERROR_HOLD:{type(exc).__name__}",
             "source": "fallback",
         }

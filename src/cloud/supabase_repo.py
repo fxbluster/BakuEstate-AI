@@ -495,7 +495,11 @@ class SupabaseRepo:
             "floor": _opt_int(listing.get("floor")),
             "floors": _opt_int(listing.get("floors")),
             "has_bill_of_sale": bool(listing.get("has_bill_of_sale", False)),
-            "is_owner": bool(listing.get("is_owner", False)),
+            "is_owner": (
+                False
+                if listing.get("seller_verification_status") in ("rejected_broker", "unverified_hold")
+                else bool(listing.get("is_owner", False))
+            ),
             "contact_name": (str(listing.get("contact_name") or "").strip() or None),
             "photo_urls": photo_urls,
             "photo_urls_hash": photo_hash or None,
@@ -544,12 +548,98 @@ class SupabaseRepo:
             "owner_next_checkin_at",
             "owner_notes",
             "last_auto_rendered_at",
+            "property_type",
+            "deal_type",
+            "renovation_tier",
+            "photo_count",
+            "agency_name",
+            "has_agency_logo",
+            "contact_type_name",
+            "seller_verification_status",
+            "visual_quality_score",
+            "is_real_interior_ok",
+            "visual_score_attempts",
+            "visual_score_error",
+            "visual_scored_at",
+            "selection_bucket",
         )
         for key in optional_passthrough:
             if key in listing and listing[key] is not None:
                 payload[key] = listing[key]
 
+        if "photo_count" not in payload:
+            payload["photo_count"] = len(photo_urls)
+
         return payload
+
+    def count_visual_scored_today(
+        self,
+        agency_id: Optional[str] = None,
+        baku_day_start_iso: Optional[str] = None,
+    ) -> int:
+        """Counts listings already scored by Stage-2 Vision today (Asia/Baku)."""
+        if not self.enabled:
+            return 0
+        if not baku_day_start_iso:
+            baku_now = datetime.now(timezone(timedelta(hours=4)))
+            baku_day_start_iso = baku_now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        params: Dict[str, Any] = {
+            "select": "id",
+            "visual_scored_at": f"gte.{baku_day_start_iso}",
+        }
+        aid = str(agency_id or self.get_default_agency_id() or "").strip()
+        if aid and _is_valid_uuid(aid):
+            params["agency_id"] = f"eq.{aid}"
+        try:
+            resp = self.session.get(
+                self._rest_url("listings"),
+                headers=self._headers(prefer="count=exact"),
+                params=params,
+                timeout=self.timeout,
+            )
+            if resp.status_code in (200, 206):
+                cr = resp.headers.get("content-range", "")
+                if "/" in cr:
+                    total_part = cr.split("/")[-1].strip()
+                    if total_part.isdigit():
+                        return int(total_part)
+                rows = resp.json()
+                return len(rows) if isinstance(rows, list) else 0
+        except Exception as exc:
+            logger.warning("count_visual_scored_today failed: %s", exc)
+        return 0
+
+    def update_listing_visual_score(
+        self,
+        listing_id: str,
+        *,
+        visual_quality_score: Optional[float] = None,
+        renovation_tier: Optional[str] = None,
+        is_real_interior_ok: Optional[bool] = None,
+        selection_bucket: Optional[str] = None,
+        visual_score_attempts: int = 1,
+        visual_score_error: Optional[str] = None,
+        scored: bool = True,
+    ) -> bool:
+        """Caches Stage-2 Vision quality scoring results on public.listings."""
+        if not self.enabled or not listing_id:
+            return False
+        patch: Dict[str, Any] = {
+            "visual_score_attempts": max(0, int(visual_score_attempts)),
+        }
+        if visual_quality_score is not None:
+            patch["visual_quality_score"] = round(max(1.0, min(10.0, float(visual_quality_score))), 1)
+        if renovation_tier in ("renovated", "average", "unrenovated", "unknown"):
+            patch["renovation_tier"] = renovation_tier
+        if is_real_interior_ok is not None:
+            patch["is_real_interior_ok"] = bool(is_real_interior_ok)
+        if selection_bucket:
+            patch["selection_bucket"] = selection_bucket
+        if visual_score_error:
+            patch["visual_score_error"] = str(visual_score_error)[:300]
+        if scored:
+            patch["visual_scored_at"] = _utc_now_iso()
+        return self.update_listing(listing_id, patch)
 
     def upsert_listing(
         self,
@@ -570,16 +660,21 @@ class SupabaseRepo:
         payload = self.build_listing_upsert_payload(listing, existing=existing)
         if not payload.get("canonical_niche"):
             try:
-                p_val = float(payload.get("price_azn_normalized") or 0)
-            except (TypeError, ValueError):
-                p_val = 0.0
-            if p_val > 0:
-                if p_val <= 120_000:
-                    payload["canonical_niche"] = "AFFORDABLE"
-                elif p_val >= 250_000:
-                    payload["canonical_niche"] = "LUXURY"
-                else:
-                    payload["canonical_niche"] = "GENERAL"
+                from src.worker.account_router import resolve_canonical_listing_niche
+                routed = resolve_canonical_listing_niche(payload)
+                payload["canonical_niche"] = routed["niche"]
+            except Exception:
+                try:
+                    p_val = float(payload.get("price_azn_normalized") or 0)
+                except (TypeError, ValueError):
+                    p_val = 0.0
+                if p_val > 0:
+                    if p_val <= 120_000:
+                        payload["canonical_niche"] = "AFFORDABLE"
+                    elif p_val >= 250_000:
+                        payload["canonical_niche"] = "LUXURY"
+                    else:
+                        payload["canonical_niche"] = "GENERAL"
         if not payload.get("agency_id"):
             resolved_agency_id = (
                 str((existing or {}).get("agency_id") or listing.get("agency_id") or "").strip()
