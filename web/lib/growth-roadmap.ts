@@ -490,6 +490,10 @@ export interface RoadmapPublicationInput {
   avg_watch_sec?: number | null;
   reach_count?: number | null;
   post_url?: string | null;
+  listing_title?: string | null;
+  price_azn?: number | null;
+  district?: string | null;
+  area_sqm?: number | null;
   hook_type?: string | null;
   duration_bucket?: string | null;
 }
@@ -1351,6 +1355,10 @@ export function buildGrowthRoadmapPayload(params: {
         time_baku: timeBaku,
         date_baku: parts.date_baku,
         post_url: postUrl,
+        listing_title: row.listing_title ?? null,
+        price_azn: row.price_azn ?? null,
+        district: row.district ?? null,
+        area_sqm: row.area_sqm ?? null,
       });
     }
 

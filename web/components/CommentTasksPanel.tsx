@@ -10,21 +10,42 @@ import {
   ExternalLink,
   MessageCircle,
   RefreshCw,
+  RotateCcw,
 } from "lucide-react";
 import { buildSmartCommentReply } from "@/lib/comment-reply";
 import type { GrowthRoadmapPayload } from "@/lib/types";
 
 const TT_ACK_STORAGE_KEY = "bakuestate_tt_comment_acks_v1";
 
-interface IgPendingComment {
+interface IgCommentRow {
   id: string;
+  publication_id: string;
   account_handle: string;
   post_url: string | null;
   author_handle: string;
   comment_text: string;
   is_intent_lead: boolean;
   suggested_reply: string;
+  replied_at: string | null;
+  listing_title: string | null;
+  price_azn: number | null;
+  district: string | null;
+  area_sqm: number | null;
   created_at: string;
+}
+
+interface IgCommentGroup {
+  groupKey: string;
+  ids: string[];
+  publication_id: string;
+  account_handle: string;
+  post_url: string | null;
+  author_handle: string;
+  texts: string[];
+  suggested_reply: string;
+  is_replied: boolean;
+  listing_title: string | null;
+  latest_at: string;
 }
 
 function readTtAcks(): Record<string, number> {
@@ -48,20 +69,61 @@ function writeTtAcks(map: Record<string, number>) {
   }
 }
 
+function groupIgComments(rows: IgCommentRow[]): IgCommentGroup[] {
+  const map = new Map<string, IgCommentRow[]>();
+  for (const r of rows) {
+    const key = `${r.publication_id}:${r.author_handle.toLowerCase()}`;
+    const list = map.get(key) ?? [];
+    list.push(r);
+    map.set(key, list);
+  }
+
+  const groups: IgCommentGroup[] = [];
+  for (const [groupKey, list] of map.entries()) {
+    const sorted = [...list].sort((a, b) =>
+      a.created_at.localeCompare(b.created_at)
+    );
+    const first = sorted[0];
+    const latest = sorted[sorted.length - 1];
+    const combinedText = sorted.map((x) => x.comment_text).join(" | ");
+    const smart = buildSmartCommentReply({
+      commentText: combinedText,
+      listingTitle: first.listing_title,
+      priceAzn: first.price_azn,
+      district: first.district,
+      areaSqm: first.area_sqm,
+    });
+    const allReplied = sorted.every((x) => Boolean(x.replied_at));
+    groups.push({
+      groupKey,
+      ids: sorted.map((x) => x.id),
+      publication_id: first.publication_id,
+      account_handle: first.account_handle,
+      post_url: first.post_url,
+      author_handle: first.author_handle,
+      texts: sorted.map((x) => x.comment_text),
+      suggested_reply: smart.suggestedReply,
+      is_replied: allReplied,
+      listing_title: first.listing_title,
+      latest_at: latest.created_at,
+    });
+  }
+
+  return groups.sort((a, b) => b.latest_at.localeCompare(a.latest_at));
+}
+
 export function CommentTasksPanel({
   roadmap,
 }: {
   roadmap: GrowthRoadmapPayload | null;
 }) {
-  const [igComments, setIgComments] = useState<IgPendingComment[]>([]);
+  const [igRows, setIgRows] = useState<IgCommentRow[]>([]);
   const [loading, setLoading] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [ttAcks, setTtAcks] = useState<Record<string, number>>({});
-  const [showTtTool, setShowTtTool] = useState(false);
-  const [ttDraft, setTtDraft] = useState("");
-  const [ttPrice, setTtPrice] = useState("");
-  const [ttDistrict, setTtDistrict] = useState("");
+  const [ttDrafts, setTtDrafts] = useState<Record<string, string>>({});
+  const [showReplied, setShowReplied] = useState(false);
 
   useEffect(() => {
     setTtAcks(readTtAcks());
@@ -70,13 +132,15 @@ export function CommentTasksPanel({
   const loadIgComments = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/social/comments", { cache: "no-store" });
+      const res = await fetch("/api/social/comments?include_replied=1", {
+        cache: "no-store",
+      });
       const json = (await res.json()) as {
         ok?: boolean;
-        comments?: IgPendingComment[];
+        comments?: IgCommentRow[];
       };
       if (res.ok && json.ok && Array.isArray(json.comments)) {
-        setIgComments(json.comments);
+        setIgRows(json.comments);
       }
     } catch {
       // keep existing state
@@ -89,7 +153,17 @@ export function CommentTasksPanel({
     void loadIgComments();
   }, [loadIgComments]);
 
-  const ttPending = useMemo(() => {
+  const igGroups = useMemo(() => groupIgComments(igRows), [igRows]);
+  const igPending = useMemo(
+    () => igGroups.filter((g) => !g.is_replied),
+    [igGroups]
+  );
+  const igReplied = useMemo(
+    () => igGroups.filter((g) => g.is_replied),
+    [igGroups]
+  );
+
+  const ttAll = useMemo(() => {
     const raw = roadmap?.commented_recent_publications ?? [];
     return raw
       .filter((c) => String(c.channel || "").toUpperCase().includes("TIKTOK"))
@@ -97,20 +171,12 @@ export function CommentTasksPanel({
         const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
         const acked = ttAcks[key] ?? 0;
         const unread = Math.max(0, c.comments - acked);
-        return { ...c, key, unread };
-      })
-      .filter((c) => c.unread > 0);
+        return { ...c, key, unread, isReplied: unread === 0 };
+      });
   }, [roadmap, ttAcks]);
 
-  const ttReply = useMemo(() => {
-    if (!ttDraft.trim()) return "";
-    const numericPrice = Number(ttPrice.replace(/[^\d]/g, ""));
-    return buildSmartCommentReply({
-      commentText: ttDraft,
-      priceAzn: numericPrice > 0 ? numericPrice : null,
-      district: ttDistrict.trim() || null,
-    }).suggestedReply;
-  }, [ttDraft, ttPrice, ttDistrict]);
+  const ttPending = useMemo(() => ttAll.filter((t) => !t.isReplied), [ttAll]);
+  const ttReplied = useMemo(() => ttAll.filter((t) => t.isReplied), [ttAll]);
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -125,35 +191,42 @@ export function CommentTasksPanel({
     }
   };
 
-  const handleMarkIgDone = async (id: string) => {
-    setBusyId(id);
+  const handleSetIgReplied = async (group: IgCommentGroup, replied: boolean) => {
+    setBusyKey(group.groupKey);
     try {
       const res = await fetch("/api/social/comments", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, replied: true }),
+        body: JSON.stringify({ ids: group.ids, replied }),
       });
       if (res.ok) {
-        setIgComments((prev) => prev.filter((c) => c.id !== id));
+        const idSet = new Set(group.ids);
+        const nowIso = replied ? new Date().toISOString() : null;
+        setIgRows((prev) =>
+          prev.map((row) =>
+            idSet.has(row.id) ? { ...row, replied_at: nowIso } : row
+          )
+        );
       }
     } finally {
-      setBusyId(null);
+      setBusyKey(null);
     }
   };
 
-  const handleMarkTtDone = (key: string, totalCount: number) => {
-    const next = { ...ttAcks, [key]: totalCount };
+  const handleSetTtReplied = (key: string, count: number) => {
+    const next = { ...ttAcks, [key]: count };
     setTtAcks(next);
     writeTtAcks(next);
   };
 
-  const totalPending = igComments.length + ttPending.length;
+  const totalPending = igPending.length + ttPending.length;
+  const totalReplied = igReplied.length + ttReplied.length;
 
   return (
     <section id="comment-tasks-panel" className="exec-card p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <MessageCircle className="h-4.5 w-4.5 text-amber-300" />
+          <MessageCircle className="h-4 w-4 text-amber-300" />
           <h2 className="text-sm font-semibold text-slate-100">
             Cavab Gözləyən Şərhlər
           </h2>
@@ -169,18 +242,20 @@ export function CommentTasksPanel({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowTtTool((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white transition"
-          >
-            <span>TikTok cavab generatoru</span>
-            {showTtTool ? (
-              <ChevronUp className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
-            )}
-          </button>
+          {totalReplied > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowReplied((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20 transition"
+            >
+              <span>Cavab verilib ({totalReplied})</span>
+              {showReplied ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void loadIgComments()}
@@ -200,30 +275,31 @@ export function CommentTasksPanel({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {igComments.map((c) => (
+          {igPending.map((g) => (
             <div
-              key={c.id}
+              key={g.groupKey}
               className="rounded-xl border border-pink-400/20 bg-obsidian-950/65 p-3.5 space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="rounded-full bg-pink-500/20 border border-pink-400/35 px-2 py-0.5 text-[10px] font-bold text-pink-200">
                     Instagram
                   </span>
                   <span className="font-semibold text-amber-200">
-                    @{c.author_handle}
+                    @{g.author_handle}
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    {c.account_handle}
+                    {g.account_handle}
+                    {g.texts.length > 1 ? ` · ${g.texts.length} şərh` : ""}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => void handleCopy(c.id, c.suggested_reply)}
+                    onClick={() => void handleCopy(g.groupKey, g.suggested_reply)}
                     className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition"
                   >
-                    {copiedId === c.id ? (
+                    {copiedId === g.groupKey ? (
                       <>
                         <Check className="h-3 w-3" /> Kopyalandı
                       </>
@@ -233,9 +309,9 @@ export function CommentTasksPanel({
                       </>
                     )}
                   </button>
-                  {c.post_url && (
+                  {g.post_url && (
                     <a
-                      href={c.post_url}
+                      href={g.post_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.12] transition"
@@ -245,39 +321,191 @@ export function CommentTasksPanel({
                   )}
                   <button
                     type="button"
-                    disabled={busyId === c.id}
-                    onClick={() => void handleMarkIgDone(c.id)}
+                    disabled={busyKey === g.groupKey}
+                    onClick={() => void handleSetIgReplied(g, true)}
                     className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition disabled:opacity-40"
                   >
                     <CheckCircle2 className="h-3 w-3" /> Edildi
                   </button>
                 </div>
               </div>
-              <p className="text-xs text-slate-100">“{c.comment_text}”</p>
+
+              <div className="space-y-1 pl-2 border-l-2 border-pink-400/30">
+                {g.texts.map((txt, idx) => (
+                  <p key={`${g.groupKey}-${idx}`} className="text-xs text-slate-100">
+                    “{txt}”
+                  </p>
+                ))}
+              </div>
+
               <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 leading-relaxed">
-                {c.suggested_reply}
+                {g.suggested_reply}
               </div>
             </div>
           ))}
 
-          {ttPending.map((t) => (
+          {ttPending.map((t) => {
+            const draft = ttDrafts[t.key] ?? "";
+            const smartReply = draft.trim()
+              ? buildSmartCommentReply({
+                  commentText: draft,
+                  listingTitle: t.listing_title ?? null,
+                  priceAzn: t.price_azn ?? null,
+                  district: t.district ?? null,
+                  areaSqm: t.area_sqm ?? null,
+                }).suggestedReply
+              : "";
+            const listingLabel = [
+              t.district,
+              t.price_azn
+                ? `${Math.round(t.price_azn).toLocaleString("en-US").replace(/,/g, " ")} AZN`
+                : null,
+              t.area_sqm ? `${t.area_sqm} m²` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+
+            return (
+              <div
+                key={t.key}
+                className="rounded-xl border border-sky-400/20 bg-obsidian-950/65 p-3.5 space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full bg-sky-500/20 border border-sky-400/35 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                      TikTok
+                    </span>
+                    <span className="font-semibold text-slate-100">
+                      {t.account_handle}
+                    </span>
+                    <span className="font-mono font-bold text-amber-300">
+                      {t.unread} yeni şərh
+                    </span>
+                    {listingLabel && (
+                      <span className="text-[11px] text-slate-400">
+                        ({listingLabel})
+                      </span>
+                    )}
+                    <span className="text-[11px] text-slate-500">
+                      {t.date_baku} {t.time_baku}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {t.post_url && (
+                      <a
+                        href={t.post_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+                      >
+                        Videonu Aç <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleSetTtReplied(t.key, t.comments)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition"
+                    >
+                      <CheckCircle2 className="h-3 w-3" /> Edildi
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  value={draft}
+                  onChange={(e) =>
+                    setTtDrafts((prev) => ({ ...prev, [t.key]: e.target.value }))
+                  }
+                  placeholder="TikTok şərhini bura yapışdır — bu elana uyğun hazır cavab dərhal çıxacaq..."
+                  className="w-full rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
+                />
+
+                {smartReply && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2">
+                    <p className="text-xs text-emerald-100 flex-1 leading-relaxed">
+                      {smartReply}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy(t.key, smartReply)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition shrink-0"
+                    >
+                      {copiedId === t.key ? (
+                        <>
+                          <Check className="h-3 w-3" /> Kopyalandı
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" /> Cavabı Kopyala
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showReplied && totalReplied > 0 && (
+        <div className="border-t border-white/[0.07] pt-3 space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            Cavab verilmiş şərhlər
+          </p>
+          {igReplied.map((g) => (
             <div
-              key={t.key}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-obsidian-950/65 px-3.5 py-2.5"
+              key={`rep-${g.groupKey}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-obsidian-950/40 px-3 py-2 text-xs opacity-80"
             >
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="rounded-full bg-sky-500/20 border border-sky-400/35 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-                  TikTok
-                </span>
-                <span className="font-semibold text-slate-100">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold text-pink-300">IG</span>
+                  <span className="font-semibold text-slate-200">
+                    @{g.author_handle}
+                  </span>
+                  <span className="text-[10px] text-emerald-300">✓ Edildi</span>
+                </div>
+                <p className="truncate text-[11px] text-slate-400">
+                  {g.texts.join(" · ")}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {g.post_url && (
+                  <a
+                    href={g.post_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                  >
+                    Aç
+                  </a>
+                )}
+                <button
+                  type="button"
+                  disabled={busyKey === g.groupKey}
+                  onClick={() => void handleSetIgReplied(g, false)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                >
+                  <RotateCcw className="h-3 w-3" /> Geri al
+                </button>
+              </div>
+            </div>
+          ))}
+          {ttReplied.map((t) => (
+            <div
+              key={`rep-${t.key}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-obsidian-950/40 px-3 py-2 text-xs opacity-80"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold text-sky-300">TT</span>
+                <span className="font-semibold text-slate-200">
                   {t.account_handle}
                 </span>
-                <span className="font-mono font-bold text-amber-300">
-                  {t.unread} yeni şərh
+                <span className="text-[11px] text-slate-400">
+                  {t.comments} şərh · {t.date_baku}
                 </span>
-                <span className="text-[11px] text-slate-500">
-                  {t.date_baku} {t.time_baku}
-                </span>
+                <span className="text-[10px] text-emerald-300">✓ Edildi</span>
               </div>
               <div className="flex items-center gap-1.5">
                 {t.post_url && (
@@ -285,67 +513,21 @@ export function CommentTasksPanel({
                     href={t.post_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+                    className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
                   >
-                    Videonu Aç <ExternalLink className="h-3 w-3" />
+                    Aç
                   </a>
                 )}
                 <button
                   type="button"
-                  onClick={() => handleMarkTtDone(t.key, t.comments)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition"
+                  onClick={() => handleSetTtReplied(t.key, 0)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
                 >
-                  <CheckCircle2 className="h-3 w-3" /> Edildi
+                  <RotateCcw className="h-3 w-3" /> Geri al
                 </button>
               </div>
             </div>
           ))}
-        </div>
-      )}
-
-      {showTtTool && (
-        <div className="rounded-xl border border-white/[0.08] bg-obsidian-950/75 p-3.5 space-y-2.5">
-          <div className="grid gap-2 sm:grid-cols-4">
-            <textarea
-              value={ttDraft}
-              onChange={(e) => setTtDraft(e.target.value)}
-              rows={2}
-              placeholder="TikTok şərhini yapışdır (məs: 89 kv 445min?)"
-              className="sm:col-span-2 w-full rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-gold-400/50 focus:outline-none"
-            />
-            <input
-              value={ttPrice}
-              onChange={(e) => setTtPrice(e.target.value)}
-              placeholder="Qiymət AZN (opsional)"
-              className="rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-gold-400/50 focus:outline-none"
-            />
-            <input
-              value={ttDistrict}
-              onChange={(e) => setTtDistrict(e.target.value)}
-              placeholder="Ərazi (opsional)"
-              className="rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-gold-400/50 focus:outline-none"
-            />
-          </div>
-          {ttReply && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2">
-              <p className="text-xs text-emerald-100 flex-1">{ttReply}</p>
-              <button
-                type="button"
-                onClick={() => void handleCopy("tt-gen", ttReply)}
-                className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition shrink-0"
-              >
-                {copiedId === "tt-gen" ? (
-                  <>
-                    <Check className="h-3 w-3" /> Kopyalandı
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" /> Kopyala
-                  </>
-                )}
-              </button>
-            </div>
-          )}
         </div>
       )}
     </section>

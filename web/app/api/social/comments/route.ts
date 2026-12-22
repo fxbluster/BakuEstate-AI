@@ -90,12 +90,17 @@ export async function PATCH(request: Request) {
   const agencyId = auth.operator.agencyId;
   const body = (await request.json().catch(() => ({}))) as {
     id?: string;
+    ids?: string[];
     replied?: boolean;
   };
-  const commentId = String(body.id || "").trim();
-  if (!commentId) {
+  const targetIds = Array.isArray(body.ids)
+    ? body.ids.map((x) => String(x || "").trim()).filter(Boolean)
+    : body.id
+      ? [String(body.id).trim()].filter(Boolean)
+      : [];
+  if (targetIds.length === 0) {
     return NextResponse.json(
-      { ok: false, error: "comment id is required" },
+      { ok: false, error: "comment id or ids is required" },
       { status: 400 }
     );
   }
@@ -106,7 +111,7 @@ export async function PATCH(request: Request) {
   const { error } = await supabase
     .from("social_comments")
     .update({ replied_at: nextRepliedAt })
-    .eq("id", commentId)
+    .in("id", targetIds)
     .eq("agency_id", agencyId);
 
   if (error) {
@@ -116,5 +121,5 @@ export async function PATCH(request: Request) {
     );
   }
 
-  return NextResponse.json({ ok: true, id: commentId, replied_at: nextRepliedAt });
+  return NextResponse.json({ ok: true, ids: targetIds, replied_at: nextRepliedAt });
 }

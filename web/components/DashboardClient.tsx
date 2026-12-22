@@ -2095,9 +2095,18 @@ export function DashboardClient({
       <CommentTasksPanel roadmap={liveStatsPulse.roadmap} />
 
       {/* Main 2-column Layout */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Left 2 Columns: Follow-Up Queue */}
+      <div
+        className={`grid gap-6 ${
+          visibleTasks.length > 0 || duplicates.length > 0
+            ? "lg:grid-cols-3"
+            : "grid-cols-1"
+        }`}
+      >
+        {/* Left 2 Columns: Follow-Up Queue & Duplicates (shown only when items exist) */}
+        {(visibleTasks.length > 0 || duplicates.length > 0) && (
         <section className="space-y-4 lg:col-span-2">
+          {visibleTasks.length > 0 && (
+          <>
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-100">
               <CalendarClock className="h-5 w-5 text-gold-400" />
@@ -2106,19 +2115,7 @@ export function DashboardClient({
             <span className="text-xs text-slate-400">Bakı vaxtı (UTC+4)</span>
           </div>
 
-          {visibleTasks.length === 0 ? (
-            <div className="exec-card flex flex-col items-center justify-center py-12 text-center px-6">
-              <CheckCircle2 className="h-10 w-10 text-emerald-400/80" />
-              <p className="mt-3 text-sm font-medium text-slate-200">
-                Gecikmiş və ya bugünkü açıq tapşırıq yoxdur
-              </p>
-              <p className="mt-1 text-xs text-slate-400">
-                Yeni müştəri sorğusu əlavə etdikdə və ya mülkiyyətçi yoxlaması
-                təyin etdikdə burada görünəcək.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
+          <div className="space-y-3">
               {[...overdueTasks, ...upcomingTasks].map((task) => {
                 const overdue = isOverdue(task.due_at);
                 const priorityMeta = TASK_PRIORITY_META[task.priority];
@@ -2220,21 +2217,18 @@ export function DashboardClient({
                 );
               })}
             </div>
+          </>
           )}
 
           {/* Duplicate Review Cards */}
+          {duplicates.length > 0 && (
           <div className="pt-4 space-y-3">
             <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-100">
               <CopyCheck className="h-5 w-5 text-amber-400" />
               <span>Şübhəli Təkrar Elan Təsdiqi ({duplicates.length})</span>
             </h2>
 
-            {duplicates.length === 0 ? (
-              <div className="exec-card p-5 text-xs text-slate-400">
-                Hazırda insan təsdiqi gözləyən şübhəli təkrar elan yoxdur.
-              </div>
-            ) : (
-              <div className="space-y-3">
+            <div className="space-y-3">
                 {duplicates.map((pair) => {
                   const isBusy = busyId === pair.candidate.id;
                   const pct =
@@ -2357,9 +2351,10 @@ export function DashboardClient({
                   );
                 })}
               </div>
-            )}
           </div>
+          )}
         </section>
+        )}
 
         {/* Right Column: Recent Price Drops */}
         <section className="space-y-4">

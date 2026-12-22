@@ -708,6 +708,10 @@ export interface GrowthRoadmapPayload {
     time_baku: string;
     date_baku: string;
     post_url?: string | null;
+    listing_title?: string | null;
+    price_azn?: number | null;
+    district?: string | null;
+    area_sqm?: number | null;
   }>;
   previous_publications_avg?: {
     count: number;

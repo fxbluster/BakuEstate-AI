@@ -33,7 +33,7 @@ export async function loadAgencyGrowthRoadmap(
     supabase
       .from("publications")
       .select(
-        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, post_url, render_versions(hook_type, duration_bucket)"
+        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, post_url, render_versions(hook_type, duration_bucket), listings(title, price_azn_normalized, district_normalized, area)"
       )
       .eq("agency_id", agencyId)
       .eq("status", "PUBLISHED"),
@@ -85,6 +85,22 @@ export async function loadAgencyGrowthRoadmap(
       | null
       | undefined;
     const rv = Array.isArray(rvRaw) ? rvRaw[0] : rvRaw;
+    const listingRaw = r.listings as
+      | {
+          title?: string | null;
+          price_azn_normalized?: number | null;
+          district_normalized?: string | null;
+          area?: number | null;
+        }
+      | Array<{
+          title?: string | null;
+          price_azn_normalized?: number | null;
+          district_normalized?: string | null;
+          area?: number | null;
+        }>
+      | null
+      | undefined;
+    const listing = Array.isArray(listingRaw) ? listingRaw[0] : listingRaw;
     return {
       listing_id: (r.listing_id as string | null) ?? null,
       channel: (r.channel as string | null) ?? null,
@@ -100,6 +116,10 @@ export async function loadAgencyGrowthRoadmap(
       avg_watch_sec: (r.avg_watch_sec as number | null) ?? null,
       reach_count: (r.reach_count as number | null) ?? null,
       post_url: (r.post_url as string | null) ?? null,
+      listing_title: listing?.title ?? null,
+      price_azn: listing?.price_azn_normalized ?? null,
+      district: listing?.district_normalized ?? null,
+      area_sqm: listing?.area ?? null,
       hook_type: rv?.hook_type ?? null,
       duration_bucket: rv?.duration_bucket ?? null,
     };
