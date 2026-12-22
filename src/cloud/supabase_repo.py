@@ -572,6 +572,48 @@ class SupabaseRepo:
 
         return payload
 
+    def get_published_publications_with_metrics(
+        self,
+        agency_id: Optional[str] = None,
+        limit: int = 120,
+    ) -> List[Dict[str, Any]]:
+        """Fetches recent PUBLISHED rows with metrics, render_versions, and listing selection_bucket."""
+        if not self.enabled:
+            return []
+        params: Dict[str, str] = {
+            "select": (
+                "channel,channel_niche,status,published_at,"
+                "views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,"
+                "render_version_id,"
+                "render_versions(hook_type,duration_bucket,created_at,ab_metadata),"
+                "listings(selection_bucket)"
+            ),
+            "status": "eq.PUBLISHED",
+            "order": "published_at.desc",
+            "limit": str(max(1, min(500, int(limit)))),
+        }
+        aid = str(agency_id or self.get_default_agency_id() or "").strip()
+        if aid and _is_valid_uuid(aid):
+            params["agency_id"] = f"eq.{aid}"
+        try:
+            resp = self.session.get(
+                self._rest_url("publications"),
+                headers=self._headers(),
+                params=params,
+                timeout=self.timeout,
+            )
+            if resp.status_code == 200:
+                rows = resp.json()
+                return rows if isinstance(rows, list) else []
+            logger.warning(
+                "get_published_publications_with_metrics HTTP %s: %s",
+                resp.status_code,
+                resp.text[:300],
+            )
+        except Exception as exc:
+            logger.warning("get_published_publications_with_metrics failed: %s", exc)
+        return []
+
     def count_visual_scored_today(
         self,
         agency_id: Optional[str] = None,

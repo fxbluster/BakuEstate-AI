@@ -1404,25 +1404,41 @@ class BakuLocalWorker:
             )
             recent_pubs: List[Dict[str, Any]] = []
             if self.repo.is_configured():
-                try:
-                    query_params: Dict[str, str] = {
-                        "select": "channel,channel_niche,status,published_at,views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,ner_score,render_version_id,render_versions(hook_type,duration_bucket,created_at,ab_metadata)",
-                        "status": "eq.PUBLISHED",
-                        "order": "published_at.desc",
-                        "limit": "120",
-                    }
-                    if agency_id:
-                        query_params["agency_id"] = f"eq.{agency_id}"
-                    p_resp = self.repo.session.get(
-                        self.repo._rest_url("publications"),
-                        headers=self.repo._headers(),
-                        params=query_params,
-                        timeout=self.repo.timeout,
-                    )
-                    if p_resp.status_code == 200:
-                        recent_pubs = p_resp.json() or []
-                except Exception:
-                    recent_pubs = []
+                if hasattr(self.repo, "get_published_publications_with_metrics"):
+                    recent_pubs = self.repo.get_published_publications_with_metrics(agency_id, limit=120)
+                else:
+                    try:
+                        query_params: Dict[str, str] = {
+                            "select": (
+                                "channel,channel_niche,status,published_at,"
+                                "views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,"
+                                "render_version_id,"
+                                "render_versions(hook_type,duration_bucket,created_at,ab_metadata),"
+                                "listings(selection_bucket)"
+                            ),
+                            "status": "eq.PUBLISHED",
+                            "order": "published_at.desc",
+                            "limit": "120",
+                        }
+                        if agency_id:
+                            query_params["agency_id"] = f"eq.{agency_id}"
+                        p_resp = self.repo.session.get(
+                            self.repo._rest_url("publications"),
+                            headers=self.repo._headers(),
+                            params=query_params,
+                            timeout=self.repo.timeout,
+                        )
+                        if p_resp.status_code == 200:
+                            recent_pubs = p_resp.json() or []
+                        else:
+                            logger.warning(
+                                "_resolve_adaptive_params publications fetch HTTP %s: %s",
+                                p_resp.status_code,
+                                str(getattr(p_resp, "text", ""))[:200],
+                            )
+                    except Exception as p_exc:
+                        logger.warning("_resolve_adaptive_params publications fetch failed: %s", p_exc)
+                        recent_pubs = []
 
             adaptive_sel = compute_adaptive_selection(
                 recent_pubs,

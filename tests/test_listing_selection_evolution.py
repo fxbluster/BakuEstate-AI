@@ -211,3 +211,21 @@ def test_outreach_priority_and_cold_start_and_70_30_cycle():
     ]
     none_picked, _ = select_best_candidate_for_niche(bad_only, matured, "GENERAL", {}, profile, now=now)
     assert none_picked is None
+
+
+def test_repo_get_published_publications_with_metrics_omits_nonexistent_ner_score():
+    from unittest.mock import MagicMock
+    from src.cloud.supabase_repo import SupabaseRepo
+
+    repo = SupabaseRepo(supabase_url="https://example.supabase.co", supabase_key="svc-test-key", enabled=True)
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.json.return_value = [{"channel": "TIKTOK", "views_count": 200}]
+    repo.session.get = MagicMock(return_value=mock_resp)
+
+    rows = repo.get_published_publications_with_metrics("dd6ea89f-919d-51e5-bdd9-2af772a0a5b3", limit=50)
+    assert len(rows) == 1
+    called_params = repo.session.get.call_args.kwargs["params"]
+    assert "ner_score" not in called_params["select"]
+    assert "listings(selection_bucket)" in called_params["select"]
+    assert "render_versions(" in called_params["select"]
