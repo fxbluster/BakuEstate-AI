@@ -489,7 +489,7 @@ export interface RoadmapPublicationInput {
   saves_count?: number | null;
   avg_watch_sec?: number | null;
   reach_count?: number | null;
-  external_post_url?: string | null;
+  post_url?: string | null;
   hook_type?: string | null;
   duration_bucket?: string | null;
 }
@@ -1338,8 +1338,8 @@ export function buildGrowthRoadmapPayload(params: {
     ).padStart(2, "0")}`;
     const handle = row.target_account_handle || handles[niche];
     const postUrl =
-      typeof row.external_post_url === "string" && row.external_post_url.trim().length > 0
-        ? row.external_post_url.trim()
+      typeof row.post_url === "string" && row.post_url.trim().length > 0
+        ? row.post_url.trim()
         : null;
 
     if (comments > 0 && parts.date_baku >= cutoff7dBaku) {

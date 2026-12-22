@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Bell,
-  ExternalLink,
   Eye,
   Heart,
   MessageCircle,
@@ -15,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { ActiveChannelNiche, GrowthRoadmapPayload } from "@/lib/types";
+import { CommentReplyDrawer } from "@/components/CommentReplyDrawer";
 
 const BASELINE_STORAGE_KEY = "bakuestate_live_stats_baseline_v1";
 
@@ -432,10 +432,22 @@ export function LiveStatsDeltaToast({
 }: {
   pulse: ReturnType<typeof useLiveStatsPulse>;
 }) {
-  const { notices, handleAcknowledgeNotices, focusNoticeTarget } = pulse;
-  if (notices.length === 0) return null;
+  const { notices, handleAcknowledgeNotices, focusNoticeTarget, roadmap } = pulse;
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyTab, setReplyTab] = useState<"ig" | "tt">("ig");
+  const tiktokTargets = useMemo(
+    () =>
+      (roadmap?.commented_recent_publications ?? []).filter((c) =>
+        String(c.channel || "").toUpperCase().includes("TIKTOK")
+      ),
+    [roadmap]
+  );
+
+  if (notices.length === 0 && !replyOpen) return null;
 
   return (
+    <>
+      {notices.length > 0 && (
     <div
       role="status"
       aria-live="polite"
@@ -475,13 +487,16 @@ export function LiveStatsDeltaToast({
             : positive
               ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
               : "border-rose-500/35 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25";
-          if (isComment && n.postUrl) {
+          if (isComment) {
+            const targetTab: "ig" | "tt" = n.label.includes("(TT)") ? "tt" : "ig";
             return (
-              <a
+              <button
                 key={n.id}
-                href={n.postUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                type="button"
+                onClick={() => {
+                  setReplyTab(targetTab);
+                  setReplyOpen(true);
+                }}
                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] ${badgeClass}`}
               >
                 <MessageCircle className="h-3 w-3 shrink-0" />
@@ -491,8 +506,7 @@ export function LiveStatsDeltaToast({
                 <span className="font-mono font-bold">
                   +{n.delta} {unit}
                 </span>
-                <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-75" />
-              </a>
+              </button>
             );
           }
           return (
@@ -524,6 +538,14 @@ export function LiveStatsDeltaToast({
         </button>
       </div>
     </div>
+      )}
+      <CommentReplyDrawer
+        open={replyOpen}
+        initialTab={replyTab}
+        tiktokTargets={tiktokTargets}
+        onClose={() => setReplyOpen(false)}
+      />
+    </>
   );
 }
 
@@ -672,8 +694,21 @@ export function TodayVideosRailCard({
     handleRefresh,
     handleAcknowledgeNotices,
   } = pulse;
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const recentComments = useMemo(
+    () => roadmap?.commented_recent_publications ?? [],
+    [roadmap]
+  );
+  const tiktokCommentTargets = useMemo(
+    () =>
+      recentComments.filter((c) =>
+        String(c.channel || "").toUpperCase().includes("TIKTOK")
+      ),
+    [recentComments]
+  );
   if (!roadmap) return null;
   const vidNotices = notices.filter((n) => n.kind === "views" || n.kind === "likes");
+  const totalRecentComments = recentComments.reduce((sum, c) => sum + c.comments, 0);
 
   return (
     <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 backdrop-blur-md p-4 space-y-3">
@@ -809,6 +844,26 @@ export function TodayVideosRailCard({
           {lastUpdatedLabel}
         </div>
       )}
+
+      <button
+        type="button"
+        onClick={() => setDrawerOpen(true)}
+        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20 transition"
+      >
+        <MessageCircle className="h-3.5 w-3.5" />
+        <span>
+          {totalRecentComments > 0
+            ? `Şərhlərə Cavab (${totalRecentComments})`
+            : "Şərhlərə Cavab"}
+        </span>
+      </button>
+
+      <CommentReplyDrawer
+        open={drawerOpen}
+        initialTab={tiktokCommentTargets.length > 0 ? "tt" : "ig"}
+        tiktokTargets={tiktokCommentTargets}
+        onClose={() => setDrawerOpen(false)}
+      />
     </div>
   );
 }

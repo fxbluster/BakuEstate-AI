@@ -6,6 +6,7 @@ import {
   loadUnpublishedDraftCandidates,
   tryAutoPublishMatchedVideo,
 } from "@/lib/auto-match-publication-server";
+import { buildSmartCommentReply } from "@/lib/comment-reply";
 
 import type { IgAccountInsightsSummary } from "@/lib/types";
 
@@ -196,7 +197,9 @@ export async function POST(request: Request) {
 
   const { data: pubs, error: pubsErr } = await supabase
     .from("publications")
-    .select("id, post_url, channel, channel_niche, external_post_id")
+    .select(
+      "id, post_url, channel, channel_niche, external_post_id, target_account_handle, listings(title, price_azn_normalized, district_normalized, area_sqm)"
+    )
     .eq("agency_id", agencyId)
     .eq("status", "PUBLISHED")
     .eq("channel", "INSTAGRAM_REELS");
@@ -209,6 +212,7 @@ export async function POST(request: Request) {
   }
 
   let updatedCount = 0;
+  let commentsSyncedCount = 0;
   const errors: string[] = [];
 
   // Cache media list per ig_user_id
@@ -350,6 +354,73 @@ export async function POST(request: Request) {
     if (!updErr) {
       updatedCount += 1;
     }
+
+    // Fetch actual Instagram comment texts & generate ready-to-send replies
+    if (commentsCount > 0 && cred?.access_token) {
+      try {
+        const tokenParam = encodeURIComponent(cred.access_token);
+        const mediaIdParam = encodeURIComponent(matched.id);
+        const commRes = await fetch(
+          `https://graph.facebook.com/v21.0/${mediaIdParam}/comments?fields=id,username,text,timestamp,like_count&limit=50&access_token=${tokenParam}`,
+          { cache: "no-store" }
+        );
+        const commJson = await commRes.json().catch(() => ({}));
+        if (commRes.ok && Array.isArray(commJson?.data)) {
+          const ownHandle = String(
+            (pub as { target_account_handle?: string | null }).target_account_handle || ""
+          )
+            .replace(/^@/, "")
+            .toLowerCase();
+          const listingRaw = (pub as { listings?: unknown }).listings as
+            | Record<string, unknown>
+            | Array<Record<string, unknown>>
+            | null
+            | undefined;
+          const listing = Array.isArray(listingRaw) ? listingRaw[0] : listingRaw;
+
+          for (const c of commJson.data as Array<{
+            id?: string;
+            username?: string;
+            text?: string;
+            like_count?: number;
+          }>) {
+            const cid = String(c.id || "").trim();
+            const cText = String(c.text || "").trim();
+            const cUser = String(c.username || "").trim().replace(/^@/, "");
+            if (!cid || !cText || !cUser) continue;
+            if (ownHandle && cUser.toLowerCase() === ownHandle) continue;
+
+            const smart = buildSmartCommentReply({
+              commentText: cText,
+              listingTitle: (listing?.title as string | null) ?? null,
+              priceAzn: (listing?.price_azn_normalized as number | null) ?? null,
+              district: (listing?.district_normalized as string | null) ?? null,
+              areaSqm: (listing?.area_sqm as number | null) ?? null,
+            });
+
+            const { error: rpcErr } = await supabase.rpc(
+              "upsert_social_comment_returning_is_new",
+              {
+                p_agency_id: agencyId,
+                p_publication_id: pub.id,
+                p_platform_comment_id: cid,
+                p_author_handle: cUser,
+                p_comment_text: cText,
+                p_like_count: Number(c.like_count ?? 0) || 0,
+                p_is_intent_lead: smart.isIntentLead,
+                p_intent_category: smart.intentCategory,
+                p_intent_confidence: 0.85,
+                p_suggested_reply: smart.suggestedReply,
+                p_buyer_lead_id: null,
+              }
+            );
+            if (!rpcErr) commentsSyncedCount += 1;
+          }
+        }
+      } catch {
+        // Non-fatal: keep metrics sync healthy even if comments endpoint is unavailable
+      }
+    }
   }
 
   // Auto-detect newly published (e.g. scheduled) IG Reels that match DRAFT_READY listings
@@ -410,6 +481,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     ok: true,
     updated_count: updatedCount,
+    comments_synced: commentsSyncedCount,
     auto_published_count: autoPublishedCount,
     account_insights: accountInsightsUpdated ? accountInsights : undefined,
     errors,

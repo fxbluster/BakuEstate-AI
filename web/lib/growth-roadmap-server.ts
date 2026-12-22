@@ -33,7 +33,7 @@ export async function loadAgencyGrowthRoadmap(
     supabase
       .from("publications")
       .select(
-        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, external_post_url, render_versions(hook_type, duration_bucket)"
+        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, post_url, render_versions(hook_type, duration_bucket)"
       )
       .eq("agency_id", agencyId)
       .eq("status", "PUBLISHED"),
@@ -99,7 +99,7 @@ export async function loadAgencyGrowthRoadmap(
       saves_count: (r.saves_count as number | null) ?? null,
       avg_watch_sec: (r.avg_watch_sec as number | null) ?? null,
       reach_count: (r.reach_count as number | null) ?? null,
-      external_post_url: (r.external_post_url as string | null) ?? null,
+      post_url: (r.post_url as string | null) ?? null,
       hook_type: rv?.hook_type ?? null,
       duration_bucket: rv?.duration_bucket ?? null,
     };
