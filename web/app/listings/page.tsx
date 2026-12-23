@@ -87,7 +87,7 @@ export default async function ListingsPage({
 
   let summaryQuery = supabase
     .from("listings")
-    .select("id, canonical_niche, pipeline_status, editorial_status");
+    .select("id, bina_id, canonical_niche, pipeline_status, editorial_status");
   if (member?.agency_id) {
     summaryQuery = summaryQuery.eq("agency_id", member.agency_id);
   }
@@ -192,11 +192,16 @@ export default async function ListingsPage({
     )
     .map((r) => r.id);
 
+  const infoVideoListingIds = summaryRows
+    .filter((r) => String((r as { bina_id?: string | null }).bina_id || "").startsWith("INFO-"))
+    .map((r) => r.id);
+
   const serverTabCounts = {
     all: summaryRows.length,
     noVideo: noVideoListingIds.length,
     drafts: draftListingIds.length,
     published: publishedListingIds.length,
+    infoVideos: infoVideoListingIds.length,
   };
 
   const serverNicheCounts = {
@@ -227,7 +232,11 @@ export default async function ListingsPage({
     query = query.eq("agency_id", member.agency_id);
   }
 
-  if (tab === "PUBLISHED") {
+  if (tab === "INFO_VIDEOS") {
+    if (infoVideoListingIds.length > 0) {
+      query = query.in("id", infoVideoListingIds);
+    }
+  } else if (tab === "PUBLISHED") {
     if (publishedListingIds.length > 0) {
       query = query.in("id", publishedListingIds);
     }
@@ -299,6 +308,7 @@ export default async function ListingsPage({
   const to = from + pageSize - 1;
 
   const listingsRes =
+    (tab === "INFO_VIDEOS" && infoVideoListingIds.length === 0) ||
     (tab === "PUBLISHED" && publishedListingIds.length === 0) ||
     (tab === "DRAFTS" && draftListingIds.length === 0) ||
     (tab === "NO_VIDEO" && noVideoListingIds.length === 0)

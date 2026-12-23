@@ -93,6 +93,7 @@ export interface ListingsServerTabCounts {
   noVideo?: number;
   drafts: number;
   published: number;
+  infoVideos?: number;
 }
 
 export function getUnifiedListingStatus(item: ListingWithLatestRender): {
@@ -220,10 +221,14 @@ export function ListingsClient({
   }, [initialListings]);
 
   const [activeTab, setActiveTab] = useState<
-    "ALL" | "NO_VIDEO" | "DRAFTS" | "PUBLISHED"
+    "ALL" | "NO_VIDEO" | "DRAFTS" | "PUBLISHED" | "INFO_VIDEOS"
   >(
-    (initialFilters?.tab as "ALL" | "NO_VIDEO" | "DRAFTS" | "PUBLISHED") ||
-      "ALL"
+    (initialFilters?.tab as
+      | "ALL"
+      | "NO_VIDEO"
+      | "DRAFTS"
+      | "PUBLISHED"
+      | "INFO_VIDEOS") || "ALL"
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState(initialFilters?.search ?? "");
@@ -375,6 +380,7 @@ export function ListingsClient({
       noVideo,
       drafts,
       published,
+      infoVideos: listings.filter((i) => String(i.bina_id || "").startsWith("INFO-")).length,
     };
   }, [listings, isServerPaginated, totalCount, serverTabCounts]);
 
@@ -426,6 +432,8 @@ export function ListingsClient({
             item.publication.status === "DRAFT_READY" ||
             item.publication.status === "READY_TO_PUBLISH");
         if (!isDraft) return false;
+      } else if (activeTab === "INFO_VIDEOS") {
+        if (!String(item.bina_id || "").startsWith("INFO-")) return false;
       } else if (activeTab === "PUBLISHED") {
         if (item.publication?.status !== "PUBLISHED") return false;
       }
@@ -940,6 +948,27 @@ export function ListingsClient({
           <span>Paylaşıldı</span>
           <span className="rounded-md bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
             {counts.published}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("INFO_VIDEOS");
+            setNicheFilter("ALL");
+            if (isServerPaginated)
+              navigateWithParams({ tab: "INFO_VIDEOS", niche: "ALL" }, true);
+          }}
+          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            activeTab === "INFO_VIDEOS"
+              ? "bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm"
+              : "text-slate-400 hover:text-slate-200 hover:bg-obsidian-850 border border-transparent"
+          }`}
+        >
+          <Film className="h-3.5 w-3.5" />
+          <span>Məlumat Videoları</span>
+          <span className="rounded-md bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] font-mono text-sky-300">
+            {counts.infoVideos ?? 0}
           </span>
         </button>
       </div>
