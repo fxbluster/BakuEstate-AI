@@ -73,7 +73,13 @@ export function SharePackModal({
         }
         setListing(json.listing);
         setRender(json.render ?? null);
-        setCaption(buildShareCaption(json.listing));
+        const customCaption = String(
+          (
+            (json.render as { ab_metadata?: { caption_az?: string } | null } | null)
+              ?.ab_metadata
+          )?.caption_az || ""
+        ).trim();
+        setCaption(customCaption || buildShareCaption(json.listing));
       })
       .catch(() => {
         if (active) setError("Şəbəkə xətası: məlumat yüklənmədi.");

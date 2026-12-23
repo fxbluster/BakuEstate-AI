@@ -1678,11 +1678,14 @@ export function DashboardClient({
                             type="button"
                             onClick={() =>
                               setSharePackTarget({
-                                binaId: "",
+                                binaId: draft?.bina_id || "",
                                 niche: slot.niche,
                                 accountHandle: slot.account_handle,
-                                title: slot.info_topic || "Məlumat Günü Videosu",
-                                isInfoDay: true,
+                                title:
+                                  draft?.title ||
+                                  slot.info_topic ||
+                                  "Məlumat Günü Videosu",
+                                isInfoDay: !draft?.bina_id,
                                 infoTopic: slot.info_topic ?? null,
                               })
                             }
