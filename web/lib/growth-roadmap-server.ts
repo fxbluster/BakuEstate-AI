@@ -291,13 +291,17 @@ export async function loadAgencyGrowthRoadmap(
           comments_count: Math.max(0, Number(p.comments_count || 0)),
         }));
       if (seedRows.length > 0) {
-        void supabase.from("publication_telemetry_snapshots").insert(seedRows);
-        for (const sr of seedRows) {
-          dailyBaseByPubId[sr.publication_id] = {
-            views: sr.views_count,
-            likes: sr.likes_count,
-            comments: sr.comments_count,
-          };
+        const { error: snapErr } = await supabase
+          .from("publication_telemetry_snapshots")
+          .insert(seedRows);
+        if (!snapErr) {
+          for (const sr of seedRows) {
+            dailyBaseByPubId[sr.publication_id] = {
+              views: sr.views_count,
+              likes: sr.likes_count,
+              comments: sr.comments_count,
+            };
+          }
         }
       }
     }

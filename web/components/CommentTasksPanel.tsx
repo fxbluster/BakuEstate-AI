@@ -820,72 +820,85 @@ export function CommentTasksPanel({
                   </button>
                 </div>
 
-                {(ssThreads[t.key]?.length ?? 0) > 0 && (
-                  <div className="space-y-2 rounded-lg border border-sky-500/25 bg-obsidian-900/70 p-2.5">
-                    {ssThreads[t.key].map((th, idx) => (
-                      <div
-                        key={`${t.key}-ss-${idx}`}
-                        className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 ${
-                          th.needs_reply
-                            ? "border-emerald-500/30 bg-emerald-500/10"
-                            : "border-white/[0.06] bg-obsidian-950/50 opacity-70"
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-amber-200">
-                              {th.author}
-                            </span>
-                            {th.is_follow_up && (
-                              <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">
-                                Davam
+                {(ssThreads[t.key]?.length ?? 0) > 0 && (() => {
+                  const allTh = ssThreads[t.key];
+                  const pendingTh = allTh.filter(
+                    (th) => th.needs_reply || th.action_hint === "like_only"
+                  );
+                  const repliedTh = allTh.filter(
+                    (th) => !th.needs_reply && th.action_hint !== "like_only"
+                  );
+                  const visibleTh = pendingTh.length > 0 ? pendingTh : [];
+                  return (
+                    <div className="space-y-2 rounded-lg border border-sky-500/25 bg-obsidian-900/70 p-2.5">
+                      {visibleTh.map((th, idx) => (
+                        <div
+                          key={`${t.key}-ss-pending-${idx}`}
+                          className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 ${
+                            th.needs_reply
+                              ? "border-emerald-500/30 bg-emerald-500/10"
+                              : "border-amber-500/25 bg-amber-500/10"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold text-amber-200">
+                                {th.author}
                               </span>
-                            )}
-                            {!th.needs_reply && (
-                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                                {th.action_hint === "like_only"
-                                  ? "Like at, bitir 👍"
-                                  : "Artıq cavablanıb ✓"}
-                              </span>
+                              {th.is_follow_up && (
+                                <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">
+                                  Davam
+                                </span>
+                              )}
+                              {!th.needs_reply && th.action_hint === "like_only" && (
+                                <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                                  Like at, bitir 👍
+                                </span>
+                              )}
+                            </div>
+                            {th.needs_reply && th.reply && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCopy(`${t.key}-ss-pending-${idx}`, th.reply, t.key)
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-gold-400/40 bg-gold-500/15 px-2 py-0.5 text-[10px] font-semibold text-gold-200 hover:bg-gold-500/25"
+                              >
+                                {copiedId === `${t.key}-ss-pending-${idx}` ? (
+                                  <>
+                                    <Check className="h-3 w-3" /> Kopyalandı
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3" /> Kopyala
+                                  </>
+                                )}
+                              </button>
                             )}
                           </div>
+                          <p className="text-[11px] text-slate-300">
+                            “{th.latest_comment}”
+                          </p>
+                          {th.context_summary && (
+                            <p className="text-[10px] text-slate-400">
+                              {th.context_summary}
+                            </p>
+                          )}
                           {th.needs_reply && th.reply && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleCopy(`${t.key}-ss-${idx}`, th.reply, t.key)
-                              }
-                              className="inline-flex items-center gap-1 rounded-md border border-gold-400/40 bg-gold-500/15 px-2 py-0.5 text-[10px] font-semibold text-gold-200 hover:bg-gold-500/25"
-                            >
-                              {copiedId === `${t.key}-ss-${idx}` ? (
-                                <>
-                                  <Check className="h-3 w-3" /> Kopyalandı
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3 w-3" /> Kopyala
-                                </>
-                              )}
-                            </button>
+                            <p className="text-xs text-emerald-100 leading-relaxed">
+                              {th.reply}
+                            </p>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-300">
-                          “{th.latest_comment}”
+                      ))}
+                      {repliedTh.length > 0 && (
+                        <p className="text-[10px] text-slate-400 px-1">
+                          Artıq cavablanmış {repliedTh.length} şərh aşağıdakı «Cavab verilmiş şərhlər» siyahısında saxlanılır.
                         </p>
-                        {th.context_summary && (
-                          <p className="text-[10px] text-slate-400">
-                            {th.context_summary}
-                          </p>
-                        )}
-                        {th.needs_reply && th.reply && (
-                          <p className="text-xs text-emerald-100 leading-relaxed">
-                            {th.reply}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {aiErrors[t.key] && (
                   <p className="text-[11px] text-rose-300">{aiErrors[t.key]}</p>
