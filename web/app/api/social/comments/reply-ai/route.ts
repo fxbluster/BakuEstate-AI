@@ -80,7 +80,9 @@ ${contextLines.join("\n")}${historyBlock}
 "${commentText}"
 
 QAYDALAR:
-${isFollowUp ? "- Bu izləyici ilə artıq söhbət gedir! Yenidən 'Salam!' yazma; birbaşa əvvəlki fikrə bağlanıb dialoqu təbii şəkildə davam etdir (məs: qısa bir sualla qarşı tərəfi danışdır)." : "- İlk cavabdırsa səmimi və qısa gir."}
+${isFollowUp ? "- Bu izləyici ilə artıq söhbət gedir! Yenidən 'Salam!' yazma; birbaşa əvvəlki fikrə bağlan." : "- İlk cavabdırsa səmimi və qısa gir."}
+- Əgər izləyicinin mesajı qısa və bağlı təsdiqdir (məs: "Bəli", "Hə", "Əlverişlidir", "Düzdür", "Təşəkkürlər", "👍", təkcə emoji) → HEÇ VAXT yeni sual VERMƏ! Söhbəti təbii şəkildə 3–6 sözlə bağla (məs: "Hə, çox rahat yerdir 👍").
+- Əgər izləyici açıq/yeni fikir yazıbsa, qısa cavab ver və ən çoxu 1 təbii sualla davam et (söhbəti zorlama, maksimum 2 raund).
 - Əgər şərh məlumat/sual xarakterlidirsə (məs: sənəd, çıxarış, reyestr, bazar, kredit, qayda), suala BİRBAŞA və konkret cavab ver.
 - Məlumat videosundadırsa reklam etmə və məcbur WhatsApp nömrəsi yazma — yalnız izləyici özü almaq/satmaq/əlaqə istəsə WhatsApp yaz (${DEFAULT_WHATSAPP}).
 - Satış elanıdırsa və qiymət/sahə/baxış soruşulursa, verilmiş rəqəmləri dəqiq yaz və baxış üçün WhatsApp (${DEFAULT_WHATSAPP}) qeyd et.

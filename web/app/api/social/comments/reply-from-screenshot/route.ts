@@ -11,6 +11,7 @@ export interface ScreenshotCommentThread {
   context_summary: string;
   needs_reply: boolean;
   is_follow_up: boolean;
+  action_hint?: "reply" | "like_only" | "done";
   reply: string;
 }
 
@@ -86,11 +87,12 @@ ${contextLines.join("\n")}
 
 QAYDALAR:
 1. Hər bir müxtəlif istifadəçinin söhbət zəncirini ayrıca obyekt kimi qaytar.
-2. Əgər zəncirdəki SON mesaj bizim öz cavabımızdırsa → needs_reply: false, reply: "".
-3. Əgər zəncirdəki SON mesaj izləyicinindirsə (istər ilk şərh, istər bizim cavabımıza təkrar cavab) → needs_reply: true.
-4. Təkrar cavabdırsa (is_follow_up: true): yenidən "Salam!" yazma, birbaşa əvvəlki yazışmaya bağlanıb dialoqu təbii şəkildə davam etdir (qısa 1–2 cümlə, səmimi Azərbaycan dili).
-5. Məlumat videosundadırsa reklam etmə və məcbur WhatsApp nömrəsi yazma — yalnız izləyici özü almaq/satmaq/əlaqə istəsə ${DEFAULT_WHATSAPP} qeyd et.
-6. Satış elanıdırsa və qiymət/sahə/baxış soruşulursa verilmiş rəqəmləri yaz və baxış üçün WhatsApp (${DEFAULT_WHATSAPP}) qeyd et.
+2. Əgər zəncirdəki SON mesaj bizim öz cavabımızdırsa → needs_reply: false, action_hint: "done", reply: "".
+3. Əgər zəncirdəki SON mesaj izləyicinin QISA / BAĞLI təsdiq cavabıdırsa (məs: "Bəli", "Hə", "Bəli əlverişlidir", "Düzdür", "Təşəkkürlər", "Çox sağ ol", "👍", təkcə emoji) → SUAL VERMƏ, söhbəti zorlama! needs_reply: false, action_hint: "like_only", reply: "", context_summary: "Bağlı cavab — sual vermədən like atıb bitirmək kifayətdir".
+4. Əgər zəncirdəki SON mesaj izləyicinin açıq fikri, seçimi və ya sualıdırsa → needs_reply: true, action_hint: "reply".
+5. Təkrar cavabdırsa (is_follow_up: true): yenidən "Salam!" yazma, birbaşa əvvəlki yazışmaya bağlanıb qısa (1–2 cümlə) səmimi Azərbaycan dilində yaz. Artıq 2+ raund gedibsə yeni sual vermədən təbii bağla.
+6. Məlumat videosundadırsa reklam etmə və məcbur WhatsApp nömrəsi yazma — yalnız izləyici özü almaq/satmaq/əlaqə istəsə ${DEFAULT_WHATSAPP} qeyd et.
+7. Satış elanıdırsa və qiymət/sahə/baxış soruşulursa verilmiş rəqəmləri yaz və baxış üçün WhatsApp (${DEFAULT_WHATSAPP}) qeyd et.
 
 YALNIZ AŞAĞIDAKI JSON FORMATINDA CAVAB VER:
 {
@@ -100,9 +102,10 @@ YALNIZ AŞAĞIDAKI JSON FORMATINDA CAVAB VER:
     {
       "author": "istifadəçi adı",
       "latest_comment": "onun son yazdığı şərh",
-      "context_summary": "1 qısa cümləlik kontekst (məs: əvvəl Bakını seçdi, indi rayonları yazdı)",
+      "context_summary": "1 qısa cümləlik kontekst",
       "needs_reply": true,
       "is_follow_up": true,
+      "action_hint": "reply",
       "reply": "kopyalayıb göndərməyə hazır təbii Azərbaycan dilində cavab"
     }
   ]

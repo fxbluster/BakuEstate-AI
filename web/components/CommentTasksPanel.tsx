@@ -166,6 +166,7 @@ export function CommentTasksPanel({
         context_summary: string;
         needs_reply: boolean;
         is_follow_up: boolean;
+        action_hint?: "reply" | "like_only" | "done";
         reply: string;
       }>
     >
@@ -367,6 +368,7 @@ export function CommentTasksPanel({
           context_summary: string;
           needs_reply: boolean;
           is_follow_up: boolean;
+          action_hint?: "reply" | "like_only" | "done";
           reply: string;
         }>;
         error?: string;
@@ -822,7 +824,9 @@ export function CommentTasksPanel({
                             )}
                             {!th.needs_reply && (
                               <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                                Artıq cavablanıb ✓
+                                {th.action_hint === "like_only"
+                                  ? "Like at, bitir 👍"
+                                  : "Artıq cavablanıb ✓"}
                               </span>
                             )}
                           </div>
