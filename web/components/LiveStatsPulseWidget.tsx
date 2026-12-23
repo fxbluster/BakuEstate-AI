@@ -838,6 +838,72 @@ export function TodayVideosRailCard({
         </div>
       )}
 
+      {(roadmap.top_older_publications?.length ?? 0) > 0 && (
+        <div className="border-t border-white/[0.07] pt-3 space-y-1.5">
+          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+            <span>Köhnə Videolar</span>
+            <span>Top 3</span>
+          </div>
+          <div className="divide-y divide-white/[0.05]">
+            {(roadmap.top_older_publications ?? []).slice(0, 3).map((v, idx) => {
+              const isTT = String(v.channel || "").toUpperCase().includes("TIKTOK");
+              return (
+                <div
+                  key={`old-${v.account_handle}-${v.channel}-${v.date_baku}-${idx}`}
+                  className="py-1.5 space-y-0.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                          isTT ? "bg-sky-400/90" : "bg-pink-400/90"
+                        }`}
+                      />
+                      <span className="truncate text-[11px] font-medium text-slate-300">
+                        {v.account_handle.replace(/^@/, "")}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                      {v.date_baku.slice(5)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 tabular-nums text-[11px]">
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <Eye className="h-3 w-3 text-slate-500" />
+                      <span className="font-semibold text-slate-200">{v.views}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <Heart className="h-3 w-3 text-rose-400/75" />
+                      <span className="font-semibold text-slate-200">{v.likes}</span>
+                    </span>
+                    {v.comments > 0 ? (
+                      v.post_url ? (
+                        <a
+                          href={v.post_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200"
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          <span className="font-semibold">{v.comments}</span>
+                        </a>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-amber-300">
+                          <MessageCircle className="h-3 w-3" />
+                          <span className="font-semibold">{v.comments}</span>
+                        </span>
+                      )
+                    ) : (
+                      <span className="text-[10px] text-slate-600">—</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {lastUpdatedLabel && (
         <div className="text-center font-mono text-[10px] text-slate-600">
           {lastUpdatedLabel}
@@ -852,8 +918,8 @@ export function TodayVideosRailCard({
         <MessageCircle className="h-3.5 w-3.5" />
         <span>
           {totalRecentComments > 0
-            ? `Şərhlərə Cavab (${totalRecentComments})`
-            : "Şərhlərə Cavab"}
+            ? `Bütün Şərhlər (${totalRecentComments})`
+            : "Bütün Şərhlər"}
         </span>
       </button>
     </div>

@@ -763,6 +763,17 @@ export interface GrowthRoadmapPayload {
     district?: string | null;
     area_sqm?: number | null;
   }>;
+  top_older_publications?: Array<{
+    account_handle: string;
+    niche: ActiveChannelNiche;
+    channel: string;
+    views: number;
+    likes: number;
+    comments: number;
+    date_baku: string;
+    time_baku: string;
+    post_url?: string | null;
+  }>;
   previous_publications_avg?: {
     count: number;
     avg_views: number;

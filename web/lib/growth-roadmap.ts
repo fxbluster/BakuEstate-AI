@@ -1560,7 +1560,10 @@ export function buildGrowthRoadmapPayload(params: {
   const commentedRecentPublications: NonNullable<
     GrowthRoadmapPayload["commented_recent_publications"]
   > = [];
-  const cutoff7dBaku = addDaysToBakuDate(bakuNow.date_baku, -7);
+  const olderPublications: NonNullable<
+    GrowthRoadmapPayload["top_older_publications"]
+  > = [];
+  const cutoff30dBaku = addDaysToBakuDate(bakuNow.date_baku, -30);
   let prevCount = 0;
   let prevViews = 0;
   let prevLikes = 0;
@@ -1591,7 +1594,7 @@ export function buildGrowthRoadmapPayload(params: {
         ? row.post_url.trim()
         : null;
 
-    if (comments > 0 && parts.date_baku >= cutoff7dBaku) {
+    if (comments > 0 && parts.date_baku >= cutoff30dBaku) {
       commentedRecentPublications.push({
         account_handle: handle,
         niche,
@@ -1640,6 +1643,19 @@ export function buildGrowthRoadmapPayload(params: {
         prevWatchSum += watch;
         prevWatchCount += 1;
       }
+      if (views > 0 || likes > 0 || comments > 0) {
+        olderPublications.push({
+          account_handle: handle,
+          niche,
+          channel: String(row.channel || "INSTAGRAM_REELS"),
+          views,
+          likes,
+          comments,
+          date_baku: parts.date_baku,
+          time_baku: timeBaku,
+          post_url: postUrl,
+        });
+      }
     }
   }
 
@@ -1686,6 +1702,13 @@ export function buildGrowthRoadmapPayload(params: {
     commented_recent_publications: commentedRecentPublications.sort((a, b) =>
       `${b.date_baku} ${b.time_baku}`.localeCompare(`${a.date_baku} ${a.time_baku}`)
     ),
+    top_older_publications: [...olderPublications]
+      .sort(
+        (a, b) =>
+          b.comments * 50 + b.likes * 10 + b.views -
+          (a.comments * 50 + a.likes * 10 + a.views)
+      )
+      .slice(0, 3),
     previous_publications_avg: previousPublicationsAvg,
     rolling_7d_slots: rolling7dSlots,
     content_tip: contentTip,
