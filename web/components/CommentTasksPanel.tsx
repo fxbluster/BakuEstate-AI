@@ -17,6 +17,21 @@ import type { GrowthRoadmapPayload } from "@/lib/types";
 
 const TT_ACK_STORAGE_KEY = "bakuestate_tt_comment_acks_v1";
 
+function resolveBraveProfile(accountHandle: string | null | undefined): string {
+  const h = String(accountHandle || "").toLowerCase();
+  if (h.includes("serfeli")) return "Profile 3";
+  if (h.includes("premium")) return "Profile 4";
+  return "Default";
+}
+
+function buildBraveOpenHref(
+  accountHandle: string | null | undefined,
+  url: string
+): string {
+  const profileDir = resolveBraveProfile(accountHandle);
+  return `bakuestate-open://open?profile=${encodeURIComponent(profileDir)}&url=${encodeURIComponent(url)}`;
+}
+
 interface IgCommentRow {
   id: string;
   publication_id: string;
@@ -311,9 +326,7 @@ export function CommentTasksPanel({
                   </button>
                   {g.post_url && (
                     <a
-                      href={g.post_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={buildBraveOpenHref(g.account_handle, g.post_url)}
                       className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/[0.12] transition"
                     >
                       Aç <ExternalLink className="h-3 w-3" />
@@ -393,9 +406,7 @@ export function CommentTasksPanel({
                   <div className="flex items-center gap-1.5">
                     {t.post_url && (
                       <a
-                        href={t.post_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        href={buildBraveOpenHref(t.account_handle, t.post_url)}
                         className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition"
                       >
                         Videonu Aç <ExternalLink className="h-3 w-3" />
@@ -473,9 +484,7 @@ export function CommentTasksPanel({
               <div className="flex items-center gap-1.5">
                 {g.post_url && (
                   <a
-                    href={g.post_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={buildBraveOpenHref(g.account_handle, g.post_url)}
                     className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
                   >
                     Aç
@@ -510,9 +519,7 @@ export function CommentTasksPanel({
               <div className="flex items-center gap-1.5">
                 {t.post_url && (
                   <a
-                    href={t.post_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={buildBraveOpenHref(t.account_handle, t.post_url)}
                     className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
                   >
                     Aç
