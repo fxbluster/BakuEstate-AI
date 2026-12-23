@@ -356,6 +356,7 @@ export function ListingsClient({
           ),
         drafts: serverTabCounts.drafts,
         published: serverTabCounts.published,
+        infoVideos: serverTabCounts.infoVideos ?? 0,
       };
     }
     let noVideo = 0;
@@ -1352,13 +1353,21 @@ export function ListingsClient({
 
                   <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
                     <div>
-                      <p className="text-xl font-bold text-slate-50 drop-shadow">
-                        {formatAzn(item.price_azn_normalized)}
-                      </p>
-                      {item.currency !== "AZN" && item.price !== null && (
-                        <p className="text-[11px] text-slate-300">
-                          Orijinal: {formatPrice(item.price, item.currency)}
-                        </p>
+                      {String(item.bina_id || "").startsWith("INFO-") ? (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-xs font-bold text-sky-200 backdrop-blur-md">
+                          Məlumat Videosu
+                        </span>
+                      ) : (
+                        <>
+                          <p className="text-xl font-bold text-slate-50 drop-shadow">
+                            {formatAzn(item.price_azn_normalized)}
+                          </p>
+                          {item.currency !== "AZN" && item.price !== null && (
+                            <p className="text-[11px] text-slate-300">
+                              Orijinal: {formatPrice(item.price, item.currency)}
+                            </p>
+                          )}
+                        </>
                       )}
                     </div>
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-obsidian-950/80 text-gold-300 border border-slate-700 transition group-hover:border-gold-400">
@@ -1376,11 +1385,13 @@ export function ListingsClient({
                       {item.title || item.address || `Elan ${displayTag}`}
                     </h3>
                     <p className="text-xs text-slate-400 line-clamp-1">
-                      {item.location || item.district_normalized || "Bakı"} •{" "}
-                      {item.rooms ?? "?"} otaq • {item.area ?? "?"} m²
-                      {item.floor !== null && item.floors !== null
-                        ? ` • ${item.floor}/${item.floors} mərt.`
-                        : ""}
+                      {String(item.bina_id || "").startsWith("INFO-")
+                        ? `Məlumat Günü · ${nicheInfo.handle}`
+                        : `${item.location || item.district_normalized || "Bakı"} • ${item.rooms ?? "?"} otaq • ${item.area ?? "?"} m²${
+                            item.floor !== null && item.floors !== null
+                              ? ` • ${item.floor}/${item.floors} mərt.`
+                              : ""
+                          }`}
                     </p>
                     {item.owner_outreach_status && item.owner_outreach_status !== "NOT_CONTACTED" && (
                       <div className="pt-0.5">
@@ -1423,8 +1434,18 @@ export function ListingsClient({
                             onClick={async (e) => {
                               e.preventDefault();
                               try {
+                                const infoCaption = String(
+                                  (
+                                    (
+                                      item.latestRender as
+                                        | { ab_metadata?: { caption_az?: string } | null }
+                                        | null
+                                        | undefined
+                                    )?.ab_metadata
+                                  )?.caption_az || ""
+                                ).trim();
                                 await navigator.clipboard.writeText(
-                                  buildShareCaption(item)
+                                  infoCaption || buildShareCaption(item)
                                 );
                                 setFeedback({
                                   type: "ok",
