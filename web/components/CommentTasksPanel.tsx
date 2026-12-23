@@ -180,6 +180,7 @@ export function CommentTasksPanel({
     const serverAcks = roadmap?.tt_comment_acks ?? {};
     const mergedAcks: Record<string, number> = { ...localAcks };
     const mergedOwn: Record<string, number> = { ...localOwn };
+    const serverThreads: typeof ssThreads = {};
     for (const [k, v] of Object.entries(serverAcks)) {
       if (v && typeof v.acked_total === "number") {
         mergedAcks[k] = Math.max(mergedAcks[k] ?? 0, v.acked_total);
@@ -187,9 +188,23 @@ export function CommentTasksPanel({
       if (v && typeof v.own_replies === "number") {
         mergedOwn[k] = Math.max(mergedOwn[k] ?? 0, v.own_replies);
       }
+      if (v && Array.isArray(v.threads) && v.threads.length > 0) {
+        serverThreads[k] = v.threads.map((th) => ({
+          author: th.author,
+          latest_comment: th.latest_comment,
+          context_summary: th.context_summary ?? "",
+          needs_reply: false,
+          is_follow_up: false,
+          action_hint: th.action_hint,
+          reply: th.reply ?? "",
+        }));
+      }
     }
     setTtAcks(mergedAcks);
     setTtOwnReplies(mergedOwn);
+    if (Object.keys(serverThreads).length > 0) {
+      setSsThreads((prev) => ({ ...serverThreads, ...prev }));
+    }
   }, [roadmap?.tt_comment_acks]);
 
   const loadIgComments = useCallback(async () => {
@@ -285,7 +300,18 @@ export function CommentTasksPanel({
     }
   };
 
-  const persistTtAck = (key: string, ackedTotal: number, ownReplies: number) => {
+  const persistTtAck = (
+    key: string,
+    ackedTotal: number,
+    ownReplies: number,
+    threads?: Array<{
+      author: string;
+      latest_comment: string;
+      context_summary?: string;
+      action_hint?: "reply" | "like_only" | "done";
+      reply?: string;
+    }>
+  ) => {
     void fetch("/api/social/comments/tt-ack", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -293,6 +319,7 @@ export function CommentTasksPanel({
         key,
         acked_total: ackedTotal,
         own_replies: ownReplies,
+        ...(threads ? { threads } : {}),
       }),
     }).catch(() => {});
   };
@@ -322,7 +349,7 @@ export function CommentTasksPanel({
       writeTtNumMap(TT_OWN_STORAGE_KEY, nextOwn);
       setTtCopiedReplyIds((prev) => ({ ...prev, [key]: [] }));
     }
-    persistTtAck(key, nextAckTotal, nextOwnCount);
+    persistTtAck(key, nextAckTotal, nextOwnCount, ssThreads[key]);
   };
 
   const handleReadScreenshot = async (params: {
@@ -381,8 +408,13 @@ export function CommentTasksPanel({
           const nextOwn = { ...ttOwnReplies, [params.key]: nextOwnCount };
           setTtOwnReplies(nextOwn);
           writeTtNumMap(TT_OWN_STORAGE_KEY, nextOwn);
-          persistTtAck(params.key, ttAcks[params.key] ?? 0, nextOwnCount);
         }
+        persistTtAck(
+          params.key,
+          ttAcks[params.key] ?? 0,
+          nextOwnCount,
+          json.threads!
+        );
       } else {
         setAiErrors((prev) => ({
           ...prev,
@@ -919,75 +951,125 @@ export function CommentTasksPanel({
           {igReplied.map((g) => (
             <div
               key={`rep-${g.groupKey}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-obsidian-950/40 px-3 py-2 text-xs opacity-80"
+              className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
             >
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-pink-300">IG</span>
-                  <span className="font-semibold text-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-pink-500/20 px-1.5 py-0.5 text-[10px] font-bold text-pink-200">
+                    Instagram
+                  </span>
+                  <span className="font-semibold text-amber-200">
                     @{g.author_handle}
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    {g.account_handle}
                   </span>
                   <span className="text-[10px] text-emerald-300">✓ Edildi</span>
                 </div>
-                <p className="truncate text-[11px] text-slate-400">
-                  {g.texts.join(" · ")}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                {g.post_url && (
-                  <a
-                    href={buildBraveOpenHref(g.account_handle, g.post_url)}
-                    className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                <div className="flex items-center gap-1.5">
+                  {g.post_url && (
+                    <a
+                      href={buildBraveOpenHref(g.account_handle, g.post_url)}
+                      className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                    >
+                      Aç
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busyKey === g.groupKey}
+                    onClick={() => void handleSetIgReplied(g, false)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
                   >
-                    Aç
-                  </a>
-                )}
-                <button
-                  type="button"
-                  disabled={busyKey === g.groupKey}
-                  onClick={() => void handleSetIgReplied(g, false)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                >
-                  <RotateCcw className="h-3 w-3" /> Geri al
-                </button>
+                    <RotateCcw className="h-3 w-3" /> Geri al
+                  </button>
+                </div>
               </div>
+              <div className="space-y-1 pl-2.5 border-l-2 border-pink-400/30">
+                {g.texts.map((txt, idx) => (
+                  <p key={`rep-txt-${g.groupKey}-${idx}`} className="text-xs text-slate-200">
+                    “{txt}”
+                  </p>
+                ))}
+              </div>
+              <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100/90 leading-relaxed">
+                {aiReplies[g.groupKey] || g.suggested_reply}
+              </p>
             </div>
           ))}
-          {ttReplied.map((t) => (
-            <div
-              key={`rep-${t.key}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-obsidian-950/40 px-3 py-2 text-xs opacity-80"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold text-sky-300">TT</span>
-                <span className="font-semibold text-slate-200">
-                  {t.account_handle}
-                </span>
-                <span className="text-[11px] text-slate-400">
-                  {t.viewerComments} izləyici şərhi
-                  {t.ownCount > 0 ? ` (${t.ownCount} öz cavabın çıxılıb)` : ""} · {t.date_baku}
-                </span>
-                <span className="text-[10px] text-emerald-300">✓ Edildi</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                {t.post_url && (
-                  <a
-                    href={buildBraveOpenHref(t.account_handle, t.post_url)}
-                    className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                  >
-                    Aç
-                  </a>
+          {ttReplied.map((t) => {
+            const savedThreads = ssThreads[t.key] ?? [];
+            return (
+              <div
+                key={`rep-${t.key}`}
+                className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                      TikTok
+                    </span>
+                    <span className="font-semibold text-slate-100">
+                      {t.account_handle}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {t.viewerComments} izləyici şərhi
+                      {t.ownCount > 0 ? ` (${t.ownCount} öz cavabın çıxılıb)` : ""} · {t.date_baku}
+                    </span>
+                    <span className="text-[10px] text-emerald-300">✓ Edildi</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {t.post_url && (
+                      <a
+                        href={buildBraveOpenHref(t.account_handle, t.post_url)}
+                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                      >
+                        Aç
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleSetTtReplied(t.key, 0, true)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Geri al
+                    </button>
+                  </div>
+                </div>
+                {savedThreads.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {savedThreads.map((th, idx) => (
+                      <div
+                        key={`rep-tt-${t.key}-${idx}`}
+                        className="rounded-lg border border-white/[0.06] bg-obsidian-900/60 px-2.5 py-2 space-y-1"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-amber-200">
+                            {th.author}
+                          </span>
+                          {th.action_hint === "like_only" && (
+                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                              Like at, bitir 👍
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-200">“{th.latest_comment}”</p>
+                        {th.reply && (
+                          <p className="rounded bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-100/90 leading-relaxed">
+                            {th.reply}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500">
+                    Ayrı-ayrı şərhləri görmək üçün TikTok ekran görüntüsünü (Geri al → SS Yüklə) əlavə et.
+                  </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => handleSetTtReplied(t.key, 0, true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                >
-                  <RotateCcw className="h-3 w-3" /> Geri al
-                </button>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>
