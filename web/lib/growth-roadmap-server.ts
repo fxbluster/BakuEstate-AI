@@ -38,7 +38,7 @@ export async function loadAgencyGrowthRoadmap(
     supabase
       .from("publications")
       .select(
-        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, post_url, render_versions(hook_type, duration_bucket), listings(bina_id, title, price_azn_normalized, district_normalized, area)"
+        "id, listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, post_url, render_versions(hook_type, duration_bucket), listings(bina_id, title, price_azn_normalized, district_normalized, area)"
       )
       .eq("agency_id", agencyId)
       .eq("status", "PUBLISHED"),
@@ -109,6 +109,7 @@ export async function loadAgencyGrowthRoadmap(
       | undefined;
     const listing = Array.isArray(listingRaw) ? listingRaw[0] : listingRaw;
     return {
+      publication_id: (r.id as string | null) ?? null,
       listing_id: (r.listing_id as string | null) ?? null,
       bina_id: listing?.bina_id ?? null,
       channel: (r.channel as string | null) ?? null,
@@ -256,6 +257,54 @@ export async function loadAgencyGrowthRoadmap(
     }
   }
 
+  const dailyBasePhase = `DAILY_BASE_${bakuToday}`;
+  const dailyBaseByPubId: Record<string, { views: number; likes: number; comments: number }> = {};
+  try {
+    const { data: baseRows } = await supabase
+      .from("publication_telemetry_snapshots")
+      .select("publication_id, views_count, likes_count, comments_count")
+      .eq("agency_id", agencyId)
+      .eq("snapshot_phase", dailyBasePhase);
+    if (Array.isArray(baseRows) && baseRows.length > 0) {
+      for (const br of baseRows as Array<{
+        publication_id?: string | null;
+        views_count?: number | null;
+        likes_count?: number | null;
+        comments_count?: number | null;
+      }>) {
+        if (!br.publication_id) continue;
+        dailyBaseByPubId[String(br.publication_id)] = {
+          views: Math.max(0, Number(br.views_count || 0)),
+          likes: Math.max(0, Number(br.likes_count || 0)),
+          comments: Math.max(0, Number(br.comments_count || 0)),
+        };
+      }
+    } else {
+      const seedRows = publications
+        .filter((p) => p.status === "PUBLISHED" && p.publication_id)
+        .map((p) => ({
+          agency_id: agencyId,
+          publication_id: String(p.publication_id),
+          snapshot_phase: dailyBasePhase,
+          views_count: Math.max(0, Number(p.views_count || 0)),
+          likes_count: Math.max(0, Number(p.likes_count || 0)),
+          comments_count: Math.max(0, Number(p.comments_count || 0)),
+        }));
+      if (seedRows.length > 0) {
+        void supabase.from("publication_telemetry_snapshots").insert(seedRows);
+        for (const sr of seedRows) {
+          dailyBaseByPubId[sr.publication_id] = {
+            views: sr.views_count,
+            likes: sr.likes_count,
+            comments: sr.comments_count,
+          };
+        }
+      }
+    }
+  } catch {
+    // Non-fatal: snapshot table optional fallback
+  }
+
   const roadmap = buildGrowthRoadmapPayload({
     now,
     growthPlanRaw,
@@ -276,6 +325,7 @@ export async function loadAgencyGrowthRoadmap(
     dailyTicks,
     scheduledTicks,
     scheduledTimes,
+    dailyBaseByPubId,
   });
 
   const socialSyncHealth = nicheRules.social_sync_health;

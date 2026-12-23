@@ -25,6 +25,7 @@ import {
   FollowersRailCard,
   LiveStatsDeltaToast,
   LiveStatsPulseWidget,
+  OlderVideosRailCard,
   TodayVideosRailCard,
   useLiveStatsPulse,
 } from "@/components/LiveStatsPulseWidget";
@@ -2648,9 +2649,10 @@ export function DashboardClient({
       />
       </div>
 
-      {/* Right Gutter: Today's Videos */}
-      <aside className="hidden 2xl:block">
+      {/* Right Gutter: Today's & Older Videos (separate cards) */}
+      <aside className="hidden 2xl:block space-y-4">
         <TodayVideosRailCard pulse={liveStatsPulse} />
+        <OlderVideosRailCard pulse={liveStatsPulse} />
       </aside>
 
       {/* Interactive Entry Toast Notification */}

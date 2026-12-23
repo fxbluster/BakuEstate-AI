@@ -507,6 +507,7 @@ export function computeBayesianHourScores(
 }
 
 export interface RoadmapPublicationInput {
+  publication_id?: string | null;
   listing_id?: string | null;
   bina_id?: string | null;
   channel?: string | null;
@@ -1137,6 +1138,7 @@ export function buildGrowthRoadmapPayload(params: {
   dailyTicks?: (ActiveChannelNiche | SlotKey | string)[];
   scheduledTicks?: (ActiveChannelNiche | SlotKey | string)[];
   scheduledTimes?: Partial<Record<ActiveChannelNiche | SlotKey | string, string>>;
+  dailyBaseByPubId?: Record<string, { views: number; likes: number; comments: number }>;
 }): GrowthRoadmapPayload {
   const now = params.now ?? new Date();
   const bakuNow = getOperationalBakuDateParts(now);
@@ -1644,6 +1646,8 @@ export function buildGrowthRoadmapPayload(params: {
         prevWatchCount += 1;
       }
       if (views > 0 || likes > 0 || comments > 0) {
+        const pubId = row.publication_id ? String(row.publication_id) : "";
+        const base = pubId && params.dailyBaseByPubId ? params.dailyBaseByPubId[pubId] : undefined;
         olderPublications.push({
           account_handle: handle,
           niche,
@@ -1651,6 +1655,9 @@ export function buildGrowthRoadmapPayload(params: {
           views,
           likes,
           comments,
+          views_delta: base ? Math.max(0, views - base.views) : null,
+          likes_delta: base ? Math.max(0, likes - base.likes) : null,
+          comments_delta: base ? Math.max(0, comments - base.comments) : null,
           date_baku: parts.date_baku,
           time_baku: timeBaku,
           post_url: postUrl,
@@ -1702,12 +1709,21 @@ export function buildGrowthRoadmapPayload(params: {
     commented_recent_publications: commentedRecentPublications.sort((a, b) =>
       `${b.date_baku} ${b.time_baku}`.localeCompare(`${a.date_baku} ${a.time_baku}`)
     ),
+    older_top_has_delta: olderPublications.some(
+      (p) => typeof p.views_delta === "number" && (p.views_delta > 0 || (p.likes_delta ?? 0) > 0 || (p.comments_delta ?? 0) > 0)
+    ),
     top_older_publications: [...olderPublications]
-      .sort(
-        (a, b) =>
+      .sort((a, b) => {
+        const aHas = typeof a.views_delta === "number";
+        const bHas = typeof b.views_delta === "number";
+        const aGain = aHas ? (a.comments_delta ?? 0) * 50 + (a.likes_delta ?? 0) * 10 + (a.views_delta ?? 0) : 0;
+        const bGain = bHas ? (b.comments_delta ?? 0) * 50 + (b.likes_delta ?? 0) * 10 + (b.views_delta ?? 0) : 0;
+        if (bGain !== aGain) return bGain - aGain;
+        return (
           b.comments * 50 + b.likes * 10 + b.views -
           (a.comments * 50 + a.likes * 10 + a.views)
-      )
+        );
+      })
       .slice(0, 3),
     previous_publications_avg: previousPublicationsAvg,
     rolling_7d_slots: rolling7dSlots,

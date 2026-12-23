@@ -660,6 +660,73 @@ export function FollowersRailCard({
   );
 }
 
+function getBakuDateFromIso(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  try {
+    const shifted = new Date(d.getTime() - 5 * 3600 * 1000);
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Baku",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(shifted);
+  } catch {
+    return null;
+  }
+}
+
+function usePendingCommentCounts(roadmap: GrowthRoadmapPayload | null) {
+  const recentComments = useMemo(
+    () => roadmap?.commented_recent_publications ?? [],
+    [roadmap]
+  );
+  const [igRows, setIgRows] = useState<Array<{ published_at?: string | null; created_at?: string | null }>>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/social/comments", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json: { ok?: boolean; comments?: Array<{ published_at?: string | null; created_at?: string | null }> }) => {
+        if (active && json.ok && Array.isArray(json.comments)) {
+          setIgRows(json.comments);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [roadmap?.baku_now_iso]);
+
+  const bakuToday = roadmap?.baku_today ?? "";
+  const ttAcks = roadmap?.tt_comment_acks ?? {};
+
+  let todayIg = 0;
+  let olderIg = 0;
+  for (const r of igRows) {
+    const pubDate = getBakuDateFromIso(r.published_at || r.created_at);
+    if (bakuToday && pubDate === bakuToday) todayIg += 1;
+    else olderIg += 1;
+  }
+
+  let todayTt = 0;
+  let olderTt = 0;
+  for (const c of recentComments) {
+    if (!String(c.channel || "").toUpperCase().includes("TIKTOK")) continue;
+    const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
+    const acked = ttAcks[key]?.acked_total ?? 0;
+    const pending = Math.max(0, Number(c.comments || 0) - acked);
+    if (bakuToday && c.date_baku === bakuToday) todayTt += pending;
+    else olderTt += pending;
+  }
+
+  return {
+    todayPendingCount: todayIg + todayTt,
+    olderPendingCount: olderIg + olderTt,
+  };
+}
+
 export function TodayVideosRailCard({
   pulse,
 }: {
@@ -677,37 +744,10 @@ export function TodayVideosRailCard({
     handleRefresh,
     handleAcknowledgeNotices,
   } = pulse;
-  const recentComments = useMemo(
-    () => roadmap?.commented_recent_publications ?? [],
-    [roadmap]
-  );
-  const [igPendingCount, setIgPendingCount] = useState<number>(0);
-  useEffect(() => {
-    let active = true;
-    fetch("/api/social/comments", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((json: { ok?: boolean; comments?: unknown[] }) => {
-        if (active && json.ok && Array.isArray(json.comments)) {
-          setIgPendingCount(json.comments.length);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [roadmap?.baku_now_iso]);
+  const { todayPendingCount } = usePendingCommentCounts(roadmap);
 
   if (!roadmap) return null;
   const vidNotices = notices.filter((n) => n.kind === "views" || n.kind === "likes");
-  const ttAcks = roadmap.tt_comment_acks ?? {};
-  const ttPendingCount = recentComments
-    .filter((c) => String(c.channel || "").toUpperCase().includes("TIKTOK"))
-    .reduce((sum, c) => {
-      const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
-      const acked = ttAcks[key]?.acked_total ?? 0;
-      return sum + Math.max(0, Number(c.comments || 0) - acked);
-    }, 0);
-  const totalRecentComments = igPendingCount + ttPendingCount;
 
   return (
     <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 backdrop-blur-md p-4 space-y-3">
@@ -838,72 +878,6 @@ export function TodayVideosRailCard({
         </div>
       )}
 
-      {(roadmap.top_older_publications?.length ?? 0) > 0 && (
-        <div className="border-t border-white/[0.07] pt-3 space-y-1.5">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            <span>Köhnə Videolar</span>
-            <span>Top 3</span>
-          </div>
-          <div className="divide-y divide-white/[0.05]">
-            {(roadmap.top_older_publications ?? []).slice(0, 3).map((v, idx) => {
-              const isTT = String(v.channel || "").toUpperCase().includes("TIKTOK");
-              return (
-                <div
-                  key={`old-${v.account_handle}-${v.channel}-${v.date_baku}-${idx}`}
-                  className="py-1.5 space-y-0.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 min-w-0">
-                      <span
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                          isTT ? "bg-sky-400/90" : "bg-pink-400/90"
-                        }`}
-                      />
-                      <span className="truncate text-[11px] font-medium text-slate-300">
-                        {v.account_handle.replace(/^@/, "")}
-                      </span>
-                    </span>
-                    <span className="font-mono text-[10px] text-slate-500 shrink-0">
-                      {v.date_baku.slice(5)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 tabular-nums text-[11px]">
-                    <span className="inline-flex items-center gap-1 text-slate-400">
-                      <Eye className="h-3 w-3 text-slate-500" />
-                      <span className="font-semibold text-slate-200">{v.views}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-slate-400">
-                      <Heart className="h-3 w-3 text-rose-400/75" />
-                      <span className="font-semibold text-slate-200">{v.likes}</span>
-                    </span>
-                    {v.comments > 0 ? (
-                      v.post_url ? (
-                        <a
-                          href={v.post_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200"
-                        >
-                          <MessageCircle className="h-3 w-3" />
-                          <span className="font-semibold">{v.comments}</span>
-                        </a>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-amber-300">
-                          <MessageCircle className="h-3 w-3" />
-                          <span className="font-semibold">{v.comments}</span>
-                        </span>
-                      )
-                    ) : (
-                      <span className="text-[10px] text-slate-600">—</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {lastUpdatedLabel && (
         <div className="text-center font-mono text-[10px] text-slate-600">
           {lastUpdatedLabel}
@@ -917,9 +891,138 @@ export function TodayVideosRailCard({
       >
         <MessageCircle className="h-3.5 w-3.5" />
         <span>
-          {totalRecentComments > 0
-            ? `Bütün Şərhlər (${totalRecentComments})`
-            : "Bütün Şərhlər"}
+          {todayPendingCount > 0
+            ? `Bugünkü Şərhlər (${todayPendingCount})`
+            : "Bugünkü Şərhlər"}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+export function OlderVideosRailCard({
+  pulse,
+}: {
+  pulse: ReturnType<typeof useLiveStatsPulse>;
+}) {
+  const { roadmap } = pulse;
+  const { olderPendingCount } = usePendingCommentCounts(roadmap);
+
+  if (!roadmap) return null;
+  const items = (roadmap.top_older_publications ?? []).slice(0, 3);
+  const hasDelta = Boolean(roadmap.older_top_has_delta);
+
+  return (
+    <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 backdrop-blur-md p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+          Köhnə Videolar
+        </span>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
+            hasDelta
+              ? "bg-emerald-500/15 text-emerald-300 border border-emerald-400/25"
+              : "bg-white/[0.05] text-slate-400 border border-white/[0.08]"
+          }`}
+          title={
+            hasDelta
+              ? "Bu gün ən çox yeni artım alan Top 3 köhnə video"
+              : "Gündəlik baza bu gün yaradıldı — artım növbəti yeniləmədən hesablanacaq"
+          }
+        >
+          {hasDelta ? "Top 3 · Bugün +" : "Top 3 · Cəmi"}
+        </span>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="py-1 text-[11px] leading-relaxed text-slate-500">
+          Köhnə video statistikası hələ yoxdur.
+        </p>
+      ) : (
+        <div className="divide-y divide-white/[0.06] overflow-x-hidden">
+          {items.map((v, idx) => {
+            const isTT = String(v.channel || "").toUpperCase().includes("TIKTOK");
+            const vwDelta = typeof v.views_delta === "number" && v.views_delta > 0 ? v.views_delta : 0;
+            const lkDelta = typeof v.likes_delta === "number" && v.likes_delta > 0 ? v.likes_delta : 0;
+            const cmDelta = typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0;
+            return (
+              <div
+                key={`old-${v.account_handle}-${v.channel}-${v.date_baku}-${idx}`}
+                className="py-2 first:pt-1 last:pb-1 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        isTT ? "bg-sky-400/90" : "bg-pink-400/90"
+                      }`}
+                    />
+                    <span className="truncate text-[11px] font-medium text-slate-200">
+                      {v.account_handle.replace(/^@/, "")}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                    {v.date_baku.slice(5)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 tabular-nums text-[11px]">
+                  <span className="inline-flex items-center gap-1 text-slate-300">
+                    <Eye className="h-3 w-3 text-slate-500" />
+                    <span className="font-semibold text-slate-100">{v.views}</span>
+                    {vwDelta > 0 && (
+                      <span className="text-[10px] font-semibold text-emerald-300">+{vwDelta}</span>
+                    )}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-slate-300">
+                    <Heart className="h-3 w-3 text-rose-400/80" />
+                    <span className="font-semibold text-slate-100">{v.likes}</span>
+                    {lkDelta > 0 && (
+                      <span className="text-[10px] font-semibold text-emerald-300">+{lkDelta}</span>
+                    )}
+                  </span>
+                  {v.comments > 0 ? (
+                    v.post_url ? (
+                      <a
+                        href={v.post_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200"
+                      >
+                        <MessageCircle className="h-3 w-3" />
+                        <span className="font-semibold">{v.comments}</span>
+                        {cmDelta > 0 && (
+                          <span className="text-[10px] text-emerald-300">+{cmDelta}</span>
+                        )}
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-amber-300">
+                        <MessageCircle className="h-3 w-3" />
+                        <span className="font-semibold">{v.comments}</span>
+                        {cmDelta > 0 && (
+                          <span className="text-[10px] text-emerald-300">+{cmDelta}</span>
+                        )}
+                      </span>
+                    )
+                  ) : (
+                    <span className="text-[10px] text-slate-600">—</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={scrollToCommentTasksPanel}
+        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20 transition"
+      >
+        <MessageCircle className="h-3.5 w-3.5" />
+        <span>
+          {olderPendingCount > 0
+            ? `Köhnə Şərhlər (${olderPendingCount})`
+            : "Köhnə Şərhlər"}
         </span>
       </button>
     </div>

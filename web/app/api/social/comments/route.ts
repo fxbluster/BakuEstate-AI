@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   let query = supabase
     .from("social_comments")
     .select(
-      "id, publication_id, platform_comment_id, author_handle, comment_text, like_count, is_intent_lead, intent_category, suggested_reply, replied_at, created_at, publications(id, channel, target_account_handle, post_url, listing_id, listings(title, price_azn_normalized, district_normalized, area))"
+      "id, publication_id, platform_comment_id, author_handle, comment_text, like_count, is_intent_lead, intent_category, suggested_reply, replied_at, created_at, publications(id, channel, target_account_handle, post_url, published_at, listing_id, listings(title, price_azn_normalized, district_normalized, area))"
     )
     .eq("agency_id", agencyId)
     .order("created_at", { ascending: false })
@@ -76,6 +76,7 @@ export async function GET(request: Request) {
       channel: String(pub?.channel || "INSTAGRAM_REELS"),
       account_handle: String(pub?.target_account_handle || ""),
       post_url: (pub?.post_url as string | null) ?? null,
+      published_at: (pub?.published_at as string | null) ?? null,
       author_handle: String(r.author_handle || ""),
       comment_text: String(r.comment_text || ""),
       like_count: Number(r.like_count || 0),

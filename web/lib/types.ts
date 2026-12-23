@@ -763,6 +763,7 @@ export interface GrowthRoadmapPayload {
     district?: string | null;
     area_sqm?: number | null;
   }>;
+  older_top_has_delta?: boolean;
   top_older_publications?: Array<{
     account_handle: string;
     niche: ActiveChannelNiche;
@@ -770,6 +771,9 @@ export interface GrowthRoadmapPayload {
     views: number;
     likes: number;
     comments: number;
+    views_delta?: number | null;
+    likes_delta?: number | null;
+    comments_delta?: number | null;
     date_baku: string;
     time_baku: string;
     post_url?: string | null;
