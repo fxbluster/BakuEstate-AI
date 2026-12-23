@@ -381,19 +381,6 @@ export function CommentTasksPanel({
           const nextOwn = { ...ttOwnReplies, [params.key]: nextOwnCount };
           setTtOwnReplies(nextOwn);
           writeTtNumMap(TT_OWN_STORAGE_KEY, nextOwn);
-        }
-        const allAnswered =
-          json.threads.length > 0 && json.threads.every((th) => !th.needs_reply);
-        if (allAnswered && typeof json.total_visible_comments === "number") {
-          const nextAck = Math.max(
-            ttAcks[params.key] ?? 0,
-            json.total_visible_comments
-          );
-          const nextAcks = { ...ttAcks, [params.key]: nextAck };
-          setTtAcks(nextAcks);
-          writeTtAcks(nextAcks);
-          persistTtAck(params.key, nextAck, nextOwnCount);
-        } else if (nextOwnCount > (ttOwnReplies[params.key] ?? 0)) {
           persistTtAck(params.key, ttAcks[params.key] ?? 0, nextOwnCount);
         }
       } else {
