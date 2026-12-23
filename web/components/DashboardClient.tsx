@@ -671,20 +671,29 @@ export function DashboardClient({
   );
 
   const fallbackBrief = useMemo(() => {
+    const slotKeyOf = (s: { slot_key?: string; niche: string }) => s.slot_key || s.niche;
+    const isSlotDone = (s: { slot_key?: string; niche: string; platforms_remaining: string[] }) => {
+      const sk = slotKeyOf(s);
+      return dailyTicks.includes(sk) || (!s.slot_key && dailyTicks.includes(s.niche)) || s.platforms_remaining.length === 0;
+    };
     const missingHandles = todaySlots
-      .filter((s) => !s.suggested_draft && !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0)
-      .map((s) => s.account_handle);
+      .filter((s) => !s.suggested_draft && !isSlotDone(s))
+      .map((s) => `${s.account_handle}${s.slot_kind ? ` (${s.slot_kind})` : ""}`);
     const toScheduleLines = todaySlots
-      .filter((s) => schedulePlan[s.niche]?.status === "TO_SCHEDULE")
+      .filter((s) => (schedulePlan[slotKeyOf(s)] ?? schedulePlan[s.niche])?.status === "TO_SCHEDULE")
       .map((s) => {
-        const plan = schedulePlan[s.niche]!;
+        const plan = (schedulePlan[slotKeyOf(s)] ?? schedulePlan[s.niche])!;
+        const label = `${s.account_handle}${s.slot_kind ? ` (${s.slot_kind})` : ""}`;
         return plan.overflows_day
-          ? `${s.account_handle} → sabaha saxla`
-          : `${s.account_handle} → ${plan.recommended_time}`;
+          ? `${label} → sabaha saxla`
+          : `${label} → ${plan.recommended_time}`;
       });
     const scheduledLines = todaySlots
-      .filter((s) => schedulePlan[s.niche]?.status === "SCHEDULED")
-      .map((s) => `${s.account_handle} (${schedulePlan[s.niche]?.scheduled_time ?? s.time_baku})`);
+      .filter((s) => (schedulePlan[slotKeyOf(s)] ?? schedulePlan[s.niche])?.status === "SCHEDULED")
+      .map((s) => {
+        const plan = schedulePlan[slotKeyOf(s)] ?? schedulePlan[s.niche];
+        return `${s.account_handle}${s.slot_kind ? ` (${s.slot_kind})` : ""} (${plan?.scheduled_time ?? s.time_baku})`;
+      });
 
     const tone: "normal" | "attention" | "urgent" =
       publishedRemovedAlerts.length > 0 || publishedPriceDrops.length > 0
@@ -859,11 +868,17 @@ export function DashboardClient({
 
   const renderReadiness = useMemo(() => {
     const readyHandles = todaySlots
-      .filter((s) => Boolean(s.suggested_draft) || dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0)
-      .map((s) => s.account_handle);
+      .filter((s) => {
+        const sk = s.slot_key || s.niche;
+        return Boolean(s.suggested_draft) || dailyTicks.includes(sk) || (!s.slot_key && dailyTicks.includes(s.niche)) || s.platforms_remaining.length === 0;
+      })
+      .map((s) => `${s.account_handle}${s.slot_kind ? ` (${s.slot_kind})` : ""}`);
     const missingHandles = todaySlots
-      .filter((s) => !s.suggested_draft && !dailyTicks.includes(s.niche) && s.platforms_remaining.length > 0)
-      .map((s) => s.account_handle);
+      .filter((s) => {
+        const sk = s.slot_key || s.niche;
+        return !s.suggested_draft && !dailyTicks.includes(sk) && !(!s.slot_key && dailyTicks.includes(s.niche)) && s.platforms_remaining.length > 0;
+      })
+      .map((s) => `${s.account_handle}${s.slot_kind ? ` (${s.slot_kind})` : ""}`);
     return {
       readyCount: readyHandles.length,
       totalAccounts: todaySlots.length || 3,
@@ -1134,8 +1149,11 @@ export function DashboardClient({
     const bakuDate = `${opBaku.getUTCFullYear()}-${opBaku.getUTCMonth()}-${opBaku.getUTCDate()}`;
     const slotsKey = todaySlots
       .map((s) => {
-        const plan = schedulePlan[s.niche];
-        return `${s.niche}:${Boolean(s.suggested_draft)}:${dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0}:${scheduledTicks.includes(s.niche)}:${plan?.scheduled_time ?? ""}:${plan?.recommended_time ?? ""}`;
+        const sk = s.slot_key || s.niche;
+        const plan = schedulePlan[sk] ?? schedulePlan[s.niche];
+        const done = dailyTicks.includes(sk) || (!s.slot_key && dailyTicks.includes(s.niche)) || s.platforms_remaining.length === 0;
+        const sched = scheduledTicks.includes(sk) || (!s.slot_key && scheduledTicks.includes(s.niche));
+        return `${sk}:${Boolean(s.suggested_draft)}:${done}:${sched}:${plan?.scheduled_time ?? ""}:${plan?.recommended_time ?? ""}`;
       })
       .join(",");
     return [
@@ -1185,16 +1203,19 @@ export function DashboardClient({
       todayVideos: initialRoadmap?.today_publications_stats ?? [],
       previousVideosAvg: initialRoadmap?.previous_publications_avg ?? null,
       todaySlots: todaySlots.map((s) => {
-        const plan = schedulePlan[s.niche];
+        const sk = s.slot_key || s.niche;
+        const plan = schedulePlan[sk] ?? schedulePlan[s.niche];
+        const done = dailyTicks.includes(sk) || (!s.slot_key && dailyTicks.includes(s.niche)) || s.platforms_remaining.length === 0;
+        const sched = scheduledTicks.includes(sk) || (!s.slot_key && scheduledTicks.includes(s.niche));
         return {
-          account_handle: s.account_handle,
+          account_handle: s.slot_kind ? `${s.account_handle} [${s.slot_kind}]` : s.account_handle,
           time_baku: s.time_baku,
           recommended_schedule_time: plan?.recommended_time ?? s.time_baku,
           scheduled_time: plan?.scheduled_time ?? null,
           overflows_day: plan?.overflows_day ?? false,
           ready: Boolean(s.suggested_draft),
-          ticked: dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0,
-          scheduled: scheduledTicks.includes(s.niche),
+          ticked: done,
+          scheduled: sched,
           listing_summary: s.suggested_draft
             ? `#${s.suggested_draft.bina_id} (${s.suggested_draft.title || ""})`
             : null,
@@ -1762,7 +1783,7 @@ export function DashboardClient({
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">
                         {slot.is_info_day
-                          ? `Mövzu: ${slot.info_topic || "Məlumat videosu"}`
+                          ? `Mövzu: ${draft?.title || slot.info_topic || "Məlumat videosu"}`
                           : draft
                             ? `#${draft.bina_id} • ${draft.title}${draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}`
                             : "Hazır video yoxdur"}

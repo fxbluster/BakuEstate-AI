@@ -98,9 +98,9 @@ export const BAKU_SCHEDULE_PRIORS: Record<
 };
 
 const INFO_DAY_TOPICS_BY_NICHE: Record<ActiveChannelNiche, string> = {
-  AFFORDABLE: "Eyni pula Bakıda 1 otaq, yoxsa Xırdalanda 3 otaq?",
-  GENERAL: "Kupçasız ev alanda alıcıların düşdüyü 3 tələ",
-  LUXURY: "Yeni tikili vs Köhnə tikili — 5 ildə gizli xərclər",
+  AFFORDABLE: "Kupçasız ev alarkən 3 təhlükəli tələ",
+  GENERAL: "Bakı yoxsa Xırdalan? Hansı daha sərfəlidir?",
+  LUXURY: "Yeni yoxsa köhnə tikili? 5 illik fərq",
 };
 
 function getBakuWeekdayUtc(dateBaku: string): number {
@@ -1364,7 +1364,7 @@ export function buildGrowthRoadmapPayload(params: {
             needs_draft: remainingPlatforms.length > 0 && draftsCount === 0,
             suggested_draft: draftItem,
             is_info_day: isInfoSlot,
-            info_topic: isInfoSlot ? INFO_DAY_TOPICS_BY_NICHE[n] : undefined,
+            info_topic: isInfoSlot ? (draftItem?.title || INFO_DAY_TOPICS_BY_NICHE[n]) : undefined,
             is_today: isToday,
             reason: isInfoSlot
               ? `${win.label} • Məlumat Videosu`
