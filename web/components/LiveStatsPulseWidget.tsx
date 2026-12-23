@@ -681,9 +681,33 @@ export function TodayVideosRailCard({
     () => roadmap?.commented_recent_publications ?? [],
     [roadmap]
   );
+  const [igPendingCount, setIgPendingCount] = useState<number>(0);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/social/comments", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json: { ok?: boolean; comments?: unknown[] }) => {
+        if (active && json.ok && Array.isArray(json.comments)) {
+          setIgPendingCount(json.comments.length);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [roadmap?.baku_now_iso]);
+
   if (!roadmap) return null;
   const vidNotices = notices.filter((n) => n.kind === "views" || n.kind === "likes");
-  const totalRecentComments = recentComments.reduce((sum, c) => sum + c.comments, 0);
+  const ttAcks = roadmap.tt_comment_acks ?? {};
+  const ttPendingCount = recentComments
+    .filter((c) => String(c.channel || "").toUpperCase().includes("TIKTOK"))
+    .reduce((sum, c) => {
+      const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
+      const acked = ttAcks[key]?.acked_total ?? 0;
+      return sum + Math.max(0, Number(c.comments || 0) - acked);
+    }, 0);
+  const totalRecentComments = igPendingCount + ttPendingCount;
 
   return (
     <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 backdrop-blur-md p-4 space-y-3">
