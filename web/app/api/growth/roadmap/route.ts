@@ -108,6 +108,12 @@ export async function PUT(request: Request) {
             body.info_day_weekday === null ? null : Number(body.info_day_weekday),
         }
       : {}),
+    ...(body.info_cadence_days !== undefined
+      ? {
+          info_cadence_days:
+            body.info_cadence_days === null ? null : Number(body.info_cadence_days),
+        }
+      : {}),
     skip_info_day_dates: nextSkipDates,
   };
 

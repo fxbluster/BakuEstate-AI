@@ -184,6 +184,11 @@ export function GrowthRoadmapPanel({
   const [remindersEnabled, setRemindersEnabled] = useState<boolean>(
     roadmap.config.telegram_reminders_enabled
   );
+  const [infoCadenceDays, setInfoCadenceDays] = useState<string>(
+    roadmap.config.info_cadence_days === null
+      ? "off"
+      : String(roadmap.config.info_cadence_days ?? 3)
+  );
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
@@ -240,6 +245,8 @@ export function GrowthRoadmapPanel({
           monthly_view_target: Number(viewTarget) || 10000,
           monthly_lead_target: Number(leadTarget) || 5,
           telegram_reminders_enabled: remindersEnabled,
+          info_cadence_days:
+            infoCadenceDays === "off" ? null : Number(infoCadenceDays) || 3,
         }),
       });
       const json = await res.json().catch(() => null);
@@ -390,7 +397,7 @@ export function GrowthRoadmapPanel({
               <div className="space-y-1.5 py-4">
                 <div className="flex items-center gap-2 text-lg font-bold text-emerald-300">
                   <CheckCircle2 className="h-5 w-5" />
-                  <span>Bu günün 3 videosu tamamlandı!</span>
+                  <span>Bu günün {roadmap.daily_listing_cap} videosu tamamlandı!</span>
                 </div>
                 <p className="text-xs text-slate-300">
                   Günlük limit ({roadmap.daily_listing_cap} elan) doldurulub. Sabahkı pik saata qədər yeni elan videolarını hazırlaya bilərsən.
@@ -709,9 +716,16 @@ export function GrowthRoadmapPanel({
                       ) : null}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      {bucket.slots.some((s) => s.is_info_day)
-                        ? `${bucket.slots.length} məlumat (${bucket.slots.length * 2} post)`
-                        : `${bucket.slots.length} video (${bucket.slots.length * 2} post)`}
+                      {(() => {
+                        const infoCount = bucket.slots.filter((s) => s.is_info_day).length;
+                        const listingCount = bucket.slots.length - infoCount;
+                        if (infoCount > 0 && listingCount > 0) {
+                          return `${infoCount} məlumat + ${listingCount} elan (${bucket.slots.length * 2} post)`;
+                        }
+                        return infoCount > 0
+                          ? `${infoCount} məlumat (${infoCount * 2} post)`
+                          : `${listingCount} video (${listingCount * 2} post)`;
+                      })()}
                     </div>
                   </div>
                 ) : (
@@ -1009,9 +1023,9 @@ export function GrowthRoadmapPanel({
                   </label>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                   <label className="space-y-1 text-xs">
-                    <span className="text-slate-400">Günlük elan limiti</span>
+                    <span className="text-slate-400">Günlük video limiti</span>
                     <input
                       type="number"
                       min={1}
@@ -1021,6 +1035,19 @@ export function GrowthRoadmapPanel({
                       placeholder={`Avto (${roadmap.daily_listing_cap})`}
                       className="w-full rounded-xl border border-slate-800 bg-obsidian-900 px-3 py-2 text-slate-100"
                     />
+                  </label>
+                  <label className="space-y-1 text-xs">
+                    <span className="text-slate-400">Məlumat tezliyi</span>
+                    <select
+                      value={infoCadenceDays}
+                      onChange={(e) => setInfoCadenceDays(e.target.value)}
+                      className="w-full rounded-xl border border-slate-800 bg-obsidian-900 px-3 py-2 text-slate-100"
+                    >
+                      <option value="2">2 gündən bir</option>
+                      <option value="3">3 gündən bir</option>
+                      <option value="7">7 gündən bir</option>
+                      <option value="off">Bağlı</option>
+                    </select>
                   </label>
                   <label className="space-y-1 text-xs">
                     <span className="text-slate-400">Həftəlik video hədəfi</span>
