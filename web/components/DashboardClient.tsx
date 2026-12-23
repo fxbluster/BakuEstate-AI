@@ -155,17 +155,22 @@ export function DashboardClient({
   const [liveFlowActive, setLiveFlowActive] = useState<boolean>(false);
   const prevFlowActiveRef = useRef<boolean>(false);
   const prevReadyCountRef = useRef<number | null>(null);
-  const [dailyTicks, setDailyTicks] = useState<ActiveChannelNiche[]>(
-    initialRoadmap?.daily_ticks ?? []
+  const [dailyTicks, setDailyTicks] = useState<string[]>(
+    (initialRoadmap?.daily_ticks ?? []) as string[]
   );
-  const [scheduledTicks, setScheduledTicks] = useState<ActiveChannelNiche[]>(
-    initialRoadmap?.scheduled_ticks ?? []
+  const [scheduledTicks, setScheduledTicks] = useState<string[]>(
+    (initialRoadmap?.scheduled_ticks ?? []) as string[]
   );
   const [scheduledTimes, setScheduledTimes] = useState<
-    Partial<Record<ActiveChannelNiche, string>>
-  >(initialRoadmap?.scheduled_times ?? {});
-  const [schedulePickerNiche, setSchedulePickerNiche] =
-    useState<ActiveChannelNiche | null>(null);
+    Partial<Record<string, string>>
+  >((initialRoadmap?.scheduled_times ?? {}) as Partial<Record<string, string>>);
+  const [schedulePickerNiche, setSchedulePickerNiche] = useState<string | null>(null);
+  const [infoJob, setInfoJob] = useState<{
+    id: string;
+    status: "PENDING" | "CLAIMED" | "RUNNING" | "COMPLETED" | "FAILED";
+    error_text?: string | null;
+  } | null>(null);
+  const [infoJobBusy, setInfoJobBusy] = useState<boolean>(false);
   const [scheduleTimeDraft, setScheduleTimeDraft] = useState<string>("");
   const [tickBusyNiche, setTickBusyNiche] = useState<string | null>(null);
   const [lastLivenessAt, setLastLivenessAt] = useState<string | null>(
@@ -225,9 +230,61 @@ export function DashboardClient({
     };
   }, [lastLivenessAt]);
 
-  async function handleToggleSlotTick(dateBaku: string, niche: ActiveChannelNiche) {
+  useEffect(() => {
+    let active = true;
+    fetch("/api/info-videos/status", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json: { ok?: boolean; job?: { id: string; status: "PENDING" | "CLAIMED" | "RUNNING" | "COMPLETED" | "FAILED"; error_text?: string | null } | null }) => {
+        if (active && json.ok && json.job) setInfoJob(json.job);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleTriggerInfoVideos() {
+    if (infoJobBusy) return;
+    setInfoJobBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/info-videos/trigger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_date_baku: initialRoadmap?.baku_today,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        job?: { id: string; status: "PENDING" | "CLAIMED" | "RUNNING" | "COMPLETED" | "FAILED"; error_text?: string | null };
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.job) {
+        throw new Error(json.error || "Məlumat videoları növbəyə salına bilmədi.");
+      }
+      setInfoJob(json.job);
+      setFeedback({
+        type: "ok",
+        text:
+          json.job.status === "PENDING"
+            ? "Növbəyə salındı — AntiGravity açıq olanda lokal körpü başlayacaq."
+            : `İş statusu: ${json.job.status}`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "err",
+        text: err instanceof Error ? err.message : "Xəta baş verdi",
+      });
+    } finally {
+      setInfoJobBusy(false);
+    }
+  }
+
+  async function handleToggleSlotTick(dateBaku: string, niche: string, slotKey?: string) {
+    const busyKey = slotKey || niche;
     if (tickBusyNiche) return;
-    setTickBusyNiche(niche);
+    setTickBusyNiche(busyKey);
     setFeedback(null);
     try {
       const res = await fetch("/api/pipeline/daily-auto", {
@@ -236,12 +293,13 @@ export function DashboardClient({
         body: JSON.stringify({
           action: "toggle_tick",
           date_baku: dateBaku,
-          niche,
+          niche: niche.split(":")[0],
+          ...(slotKey ? { slot_key: slotKey } : {}),
         }),
       });
       const json = (await res.json()) as {
         success?: boolean;
-        daily_ticks?: ActiveChannelNiche[];
+        daily_ticks?: string[];
         error?: string;
       };
       if (!res.ok || !json.success) {
@@ -260,11 +318,13 @@ export function DashboardClient({
 
   async function handleConfirmScheduledTime(
     dateBaku: string,
-    niche: ActiveChannelNiche,
-    scheduledTime: string
+    niche: string,
+    scheduledTime: string,
+    slotKey?: string
   ) {
+    const busyKey = slotKey || niche;
     if (tickBusyNiche) return;
-    setTickBusyNiche(niche);
+    setTickBusyNiche(busyKey);
     setFeedback(null);
     try {
       const res = await fetch("/api/pipeline/daily-auto", {
@@ -273,14 +333,15 @@ export function DashboardClient({
         body: JSON.stringify({
           action: "set_scheduled_time",
           date_baku: dateBaku,
-          niche,
+          niche: niche.split(":")[0],
+          ...(slotKey ? { slot_key: slotKey } : {}),
           scheduled_time: scheduledTime,
         }),
       });
       const json = (await res.json()) as {
         success?: boolean;
-        scheduled_ticks?: ActiveChannelNiche[];
-        scheduled_times?: Partial<Record<ActiveChannelNiche, string>>;
+        scheduled_ticks?: string[];
+        scheduled_times?: Partial<Record<string, string>>;
         error?: string;
       };
       if (!res.ok || !json.success) {
@@ -305,11 +366,13 @@ export function DashboardClient({
 
   async function handleToggleScheduledTick(
     dateBaku: string,
-    niche: ActiveChannelNiche,
-    scheduledTime?: string | null
+    niche: string,
+    scheduledTime?: string | null,
+    slotKey?: string
   ) {
+    const busyKey = slotKey || niche;
     if (tickBusyNiche) return;
-    setTickBusyNiche(niche);
+    setTickBusyNiche(busyKey);
     setFeedback(null);
     try {
       const res = await fetch("/api/pipeline/daily-auto", {
@@ -318,14 +381,15 @@ export function DashboardClient({
         body: JSON.stringify({
           action: "toggle_scheduled_tick",
           date_baku: dateBaku,
-          niche,
+          niche: niche.split(":")[0],
+          ...(slotKey ? { slot_key: slotKey } : {}),
           ...(scheduledTime ? { scheduled_time: scheduledTime } : {}),
         }),
       });
       const json = (await res.json()) as {
         success?: boolean;
-        scheduled_ticks?: ActiveChannelNiche[];
-        scheduled_times?: Partial<Record<ActiveChannelNiche, string>>;
+        scheduled_ticks?: string[];
+        scheduled_times?: Partial<Record<string, string>>;
         error?: string;
       };
       if (!res.ok || !json.success) {
@@ -580,16 +644,21 @@ export function DashboardClient({
   const schedulePlan = useMemo(
     () =>
       computeDynamicSchedulePlan({
-        slots: todaySlots.map((s) => ({
-          niche: s.niche,
-          account_handle: s.account_handle,
-          default_time_baku: s.time_baku,
-          is_done: dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0,
-          is_scheduled: scheduledTicks.includes(s.niche),
-          scheduled_time: scheduledTimes[s.niche] ?? null,
-        })),
+        slots: todaySlots.map((s) => {
+          const sk = s.slot_key || s.niche;
+          return {
+            niche: s.niche,
+            slot_key: s.slot_key,
+            account_handle: s.account_handle,
+            default_time_baku: s.time_baku,
+            is_done: dailyTicks.includes(sk) || dailyTicks.includes(s.niche) || s.platforms_remaining.length === 0,
+            is_scheduled: scheduledTicks.includes(sk) || scheduledTicks.includes(s.niche),
+            scheduled_time: scheduledTimes[sk] ?? scheduledTimes[s.niche] ?? null,
+          };
+        }),
         lastPublishedTimeBaku: initialRoadmap?.last_published_today?.time_baku ?? null,
         leadMinutes: MIN_SCHEDULE_LEAD_MINUTES,
+        perAccountSpacing: (initialRoadmap?.daily_listing_cap ?? 3) >= 6,
       }),
     [
       todaySlots,
@@ -597,6 +666,7 @@ export function DashboardClient({
       scheduledTicks,
       scheduledTimes,
       initialRoadmap?.last_published_today?.time_baku,
+      initialRoadmap?.daily_listing_cap,
     ]
   );
 
@@ -1576,13 +1646,35 @@ export function DashboardClient({
                 min. +{MIN_SCHEDULE_LEAD_MINUTES} dəq (IG limiti 20 dəq) • 2 saat fasilə
               </span>
             </div>
-            <Link
-              href="/analytics?tab=roadmap"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-gold-300 hover:text-gold-200"
-            >
-              <span>Yol Xəritəsi</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex items-center gap-2">
+              {initialRoadmap?.is_info_day_today && (
+                <button
+                  type="button"
+                  disabled={infoJobBusy || infoJob?.status === "PENDING" || infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"}
+                  onClick={() => void handleTriggerInfoVideos()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 disabled:opacity-60"
+                >
+                  {infoJobBusy
+                    ? "Göndərilir..."
+                    : infoJob?.status === "PENDING"
+                      ? "AntiGravity gözlənilir"
+                      : infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"
+                        ? "Hazırlanır..."
+                        : infoJob?.status === "COMPLETED"
+                          ? "3/3 Hazır ✓"
+                          : infoJob?.status === "FAILED"
+                            ? "Xəta — Yenidən cəhd et"
+                            : "Məlumat Videolarını Hazırla"}
+                </button>
+              )}
+              <Link
+                href="/analytics?tab=roadmap"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-gold-300 hover:text-gold-200"
+              >
+                <span>Yol Xəritəsi</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
 
           {todaySlots.length === 0 ? (
@@ -1595,17 +1687,23 @@ export function DashboardClient({
             <div className="space-y-2">
               {todaySlots.map((slot, idx) => {
                 const draft = slot.suggested_draft;
+                const slotKey = slot.slot_key || slot.niche;
                 const tt = slot.platform_times?.TIKTOK || slot.time_baku;
                 const ig = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
                 const isTicked =
-                  dailyTicks.includes(slot.niche) || slot.platforms_remaining.length === 0;
-                const isScheduled = !isTicked && scheduledTicks.includes(slot.niche);
-                const plan = schedulePlan[slot.niche];
-                const isPickerOpen = schedulePickerNiche === slot.niche;
+                  dailyTicks.includes(slotKey) ||
+                  (!slot.slot_key && dailyTicks.includes(slot.niche)) ||
+                  slot.platforms_remaining.length === 0;
+                const isScheduled =
+                  !isTicked &&
+                  (scheduledTicks.includes(slotKey) ||
+                    (!slot.slot_key && scheduledTicks.includes(slot.niche)));
+                const plan = schedulePlan[slotKey] ?? schedulePlan[slot.niche];
+                const isPickerOpen = schedulePickerNiche === slotKey;
                 const isCurrent =
                   !isTicked &&
                   !isScheduled &&
-                  initialRoadmap?.today_next_slot?.niche === slot.niche &&
+                  (initialRoadmap?.today_next_slot?.slot_key || initialRoadmap?.today_next_slot?.niche) === slotKey &&
                   initialRoadmap?.today_next_slot?.date_baku === slot.date_baku;
                 return (
                   <div
@@ -1738,12 +1836,12 @@ export function DashboardClient({
                       {!isTicked && (
                         <button
                           type="button"
-                          disabled={tickBusyNiche === slot.niche}
+                          disabled={tickBusyNiche === slotKey}
                           onClick={() => {
                             if (isPickerOpen) {
                               setSchedulePickerNiche(null);
                             } else {
-                              setSchedulePickerNiche(slot.niche);
+                              setSchedulePickerNiche(slotKey);
                               setScheduleTimeDraft(
                                 plan?.scheduled_time ||
                                   plan?.recommended_time ||
@@ -1768,8 +1866,8 @@ export function DashboardClient({
 
                       <button
                         type="button"
-                        disabled={tickBusyNiche === slot.niche}
-                        onClick={() => handleToggleSlotTick(slot.date_baku, slot.niche)}
+                        disabled={tickBusyNiche === slotKey}
+                        onClick={() => handleToggleSlotTick(slot.date_baku, slot.niche, slot.slot_key)}
                         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
                           isTicked
                             ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
@@ -1795,12 +1893,13 @@ export function DashboardClient({
                         />
                         <button
                           type="button"
-                          disabled={tickBusyNiche === slot.niche || !scheduleTimeDraft}
+                          disabled={tickBusyNiche === slotKey || !scheduleTimeDraft}
                           onClick={() =>
                             handleConfirmScheduledTime(
                               slot.date_baku,
                               slot.niche,
-                              scheduleTimeDraft
+                              scheduleTimeDraft,
+                              slot.slot_key
                             )
                           }
                           className="rounded-md bg-sky-500 px-2.5 py-1 font-bold text-obsidian-950 hover:bg-sky-400 disabled:opacity-50"
@@ -1810,9 +1909,9 @@ export function DashboardClient({
                         {isScheduled && (
                           <button
                             type="button"
-                            disabled={tickBusyNiche === slot.niche}
+                            disabled={tickBusyNiche === slotKey}
                             onClick={() =>
-                              handleToggleScheduledTick(slot.date_baku, slot.niche)
+                              handleToggleScheduledTick(slot.date_baku, slot.niche, null, slot.slot_key)
                             }
                             className="rounded-md border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 font-semibold text-rose-200 hover:bg-rose-500/25"
                           >

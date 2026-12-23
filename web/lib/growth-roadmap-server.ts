@@ -3,8 +3,12 @@ import {
   addDaysToBakuDate,
   buildGrowthRoadmapPayload,
   buildHourlyPerfFromPublications,
+  deriveGrowthPhase,
   getOperationalBakuDateParts,
   normalizeActiveNiche,
+  normalizeGrowthPlanConfig,
+  parseSlotKeyFromStorage,
+  resolveDailyListingCap,
   type HourlyPerfRow,
   type RoadmapPublicationInput,
 } from "@/lib/growth-roadmap";
@@ -13,6 +17,7 @@ import type {
   GrowthRoadmapPayload,
   IgAccountInsightsSummary,
   ReadyDraftPreview,
+  SlotKey,
   TikTokAccountInsightsSummary,
 } from "@/lib/types";
 
@@ -33,7 +38,7 @@ export async function loadAgencyGrowthRoadmap(
     supabase
       .from("publications")
       .select(
-        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, post_url, render_versions(hook_type, duration_bucket), listings(title, price_azn_normalized, district_normalized, area)"
+        "listing_id, channel, channel_niche, target_account_handle, published_at, status, views_count, likes_count, comments_count, shares_count, saves_count, avg_watch_sec, reach_count, post_url, render_versions(hook_type, duration_bucket), listings(bina_id, title, price_azn_normalized, district_normalized, area)"
       )
       .eq("agency_id", agencyId)
       .eq("status", "PUBLISHED"),
@@ -87,12 +92,14 @@ export async function loadAgencyGrowthRoadmap(
     const rv = Array.isArray(rvRaw) ? rvRaw[0] : rvRaw;
     const listingRaw = r.listings as
       | {
+          bina_id?: string | null;
           title?: string | null;
           price_azn_normalized?: number | null;
           district_normalized?: string | null;
           area?: number | null;
         }
       | Array<{
+          bina_id?: string | null;
           title?: string | null;
           price_azn_normalized?: number | null;
           district_normalized?: string | null;
@@ -103,6 +110,7 @@ export async function loadAgencyGrowthRoadmap(
     const listing = Array.isArray(listingRaw) ? listingRaw[0] : listingRaw;
     return {
       listing_id: (r.listing_id as string | null) ?? null,
+      bina_id: listing?.bina_id ?? null,
       channel: (r.channel as string | null) ?? null,
       channel_niche: (r.channel_niche as string | null) ?? null,
       target_account_handle: (r.target_account_handle as string | null) ?? null,
@@ -131,6 +139,12 @@ export async function loadAgencyGrowthRoadmap(
     LUXURY: 0,
   };
   const readyDraftItemsByNiche: Partial<Record<ActiveChannelNiche, ReadyDraftPreview>> = {};
+  const readyInfoDraftsByNiche: Record<ActiveChannelNiche, number> = {
+    AFFORDABLE: 0,
+    GENERAL: 0,
+    LUXURY: 0,
+  };
+  const readyInfoDraftItemsByNiche: Partial<Record<ActiveChannelNiche, ReadyDraftPreview>> = {};
   const seenDraftIds = new Set<string>();
   const publishedListingIds = new Set(
     publications
@@ -158,27 +172,32 @@ export async function loadAgencyGrowthRoadmap(
     seenDraftIds.add(row.id);
     const niche = normalizeActiveNiche(row.canonical_niche);
     const isInfoDraft = String(row.bina_id || "").startsWith("INFO-");
-    if (!isInfoDraft) {
+    const photos = Array.isArray(row.photo_urls) ? row.photo_urls : [];
+    const firstPhoto = typeof photos[0] === "string" ? photos[0] : null;
+    const parsedPrice =
+      row.price_azn_normalized !== null && row.price_azn_normalized !== undefined
+        ? Number(row.price_azn_normalized)
+        : NaN;
+    const preview: ReadyDraftPreview | null = row.bina_id
+      ? {
+          listing_id: row.id,
+          bina_id: row.bina_id,
+          title: row.title?.trim() || `Elan #${row.bina_id}`,
+          price_azn: Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : null,
+          district: row.district_normalized ?? null,
+          thumbnail_url: firstPhoto,
+        }
+      : null;
+    if (isInfoDraft) {
+      readyInfoDraftsByNiche[niche] += 1;
+      if (preview && !readyInfoDraftItemsByNiche[niche]) {
+        readyInfoDraftItemsByNiche[niche] = preview;
+      }
+    } else {
       readyDraftsByNiche[niche] += 1;
-    }
-    const existingDraft = readyDraftItemsByNiche[niche];
-    const shouldReplaceWithInfo =
-      isInfoDraft && (!existingDraft || !String(existingDraft.bina_id || "").startsWith("INFO-"));
-    if ((!existingDraft || shouldReplaceWithInfo) && row.bina_id) {
-      const photos = Array.isArray(row.photo_urls) ? row.photo_urls : [];
-      const firstPhoto = typeof photos[0] === "string" ? photos[0] : null;
-      const parsedPrice =
-        row.price_azn_normalized !== null && row.price_azn_normalized !== undefined
-          ? Number(row.price_azn_normalized)
-          : NaN;
-      readyDraftItemsByNiche[niche] = {
-        listing_id: row.id,
-        bina_id: row.bina_id,
-        title: row.title?.trim() || `Elan #${row.bina_id}`,
-        price_azn: Number.isFinite(parsedPrice) && parsedPrice > 0 ? parsedPrice : null,
-        district: row.district_normalized ?? null,
-        thumbnail_url: firstPhoto,
-      };
+      if (preview && !readyDraftItemsByNiche[niche]) {
+        readyDraftItemsByNiche[niche] = preview;
+      }
     }
   }
 
@@ -196,30 +215,43 @@ export async function loadAgencyGrowthRoadmap(
     | Record<string, TikTokAccountInsightsSummary>
     | undefined;
   const bakuToday = getOperationalBakuDateParts(now).date_baku;
+  const earliestPub =
+    publications
+      .filter((p) => p.status === "PUBLISHED" && p.published_at)
+      .map((p) => p.published_at!)
+      .sort((a, b) => a.localeCompare(b))[0] || null;
+  const cfg = normalizeGrowthPlanConfig(growthPlanRaw, earliestPub, now);
+  const startMs = Date.parse(cfg.started_at);
+  const daysSinceStart = Number.isFinite(startMs)
+    ? Math.max(1, Math.floor((now.getTime() - startMs) / 86_400_000) + 1)
+    : 1;
+  const dualSlotActive = resolveDailyListingCap(daysSinceStart, cfg.daily_listing_cap_override) >= 6;
+  void deriveGrowthPhase(daysSinceStart);
+
   const rawDailyTicks = (
     nicheRules.daily_ticks as Record<string, unknown> | undefined
   )?.[bakuToday];
-  const dailyTicks: ActiveChannelNiche[] = Array.isArray(rawDailyTicks)
+  const dailyTicks: (ActiveChannelNiche | SlotKey | string)[] = Array.isArray(rawDailyTicks)
     ? rawDailyTicks
-        .map((n) => normalizeActiveNiche(String(n)))
+        .map((n) => parseSlotKeyFromStorage(String(n), dualSlotActive))
         .filter((v, i, arr) => arr.indexOf(v) === i)
     : [];
   const rawScheduledTicks = (
     nicheRules.scheduled_ticks as Record<string, unknown> | undefined
   )?.[bakuToday];
-  const scheduledTicks: ActiveChannelNiche[] = Array.isArray(rawScheduledTicks)
+  const scheduledTicks: (ActiveChannelNiche | SlotKey | string)[] = Array.isArray(rawScheduledTicks)
     ? rawScheduledTicks
-        .map((n) => normalizeActiveNiche(String(n)))
+        .map((n) => parseSlotKeyFromStorage(String(n), dualSlotActive))
         .filter((v, i, arr) => arr.indexOf(v) === i)
     : [];
   const rawScheduledTimes = (
     nicheRules.scheduled_times as Record<string, unknown> | undefined
   )?.[bakuToday];
-  const scheduledTimes: Partial<Record<ActiveChannelNiche, string>> = {};
+  const scheduledTimes: Partial<Record<ActiveChannelNiche | SlotKey | string, string>> = {};
   if (rawScheduledTimes && typeof rawScheduledTimes === "object" && !Array.isArray(rawScheduledTimes)) {
     for (const [k, v] of Object.entries(rawScheduledTimes as Record<string, unknown>)) {
       if (typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.trim())) {
-        scheduledTimes[normalizeActiveNiche(k)] = v.trim();
+        scheduledTimes[parseSlotKeyFromStorage(k, dualSlotActive)] = v.trim();
       }
     }
   }
@@ -231,6 +263,8 @@ export async function loadAgencyGrowthRoadmap(
     hourlyRows,
     readyDraftsByNiche,
     readyDraftItemsByNiche,
+    readyInfoDraftsByNiche,
+    readyInfoDraftItemsByNiche,
     leads30d: leadsRes.count || 0,
     channelHandles,
     igAccountInsights:

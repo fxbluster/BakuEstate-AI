@@ -10,6 +10,8 @@ import type {
   GrowthRoadmapPayload,
   ReadyDraftPreview,
   RecommendedSlot,
+  SlotKey,
+  SlotKind,
 } from "@/lib/types";
 
 export const BAYESIAN_PRIOR_WEIGHT = 10;
@@ -274,6 +276,27 @@ export function addDaysToBakuDate(dateBaku: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+export function makeSlotKey(niche: ActiveChannelNiche, kind: SlotKind): SlotKey {
+  return `${niche}:${kind}`;
+}
+
+export function normalizeSlotKey(raw: string | null | undefined): SlotKey | null {
+  const s = String(raw || "").trim().toUpperCase();
+  const m = /^(AFFORDABLE|GENERAL|LUXURY):(INFO|LISTING)$/.exec(s);
+  if (!m) return null;
+  return `${m[1]}:${m[2]}` as SlotKey;
+}
+
+export function parseSlotKeyFromStorage(
+  raw: string,
+  dualSlotActive: boolean
+): ActiveChannelNiche | SlotKey {
+  const sk = normalizeSlotKey(raw);
+  if (sk) return sk;
+  const niche = normalizeActiveNiche(raw);
+  return dualSlotActive ? makeSlotKey(niche, "LISTING") : niche;
+}
+
 export function normalizeActiveNiche(raw: string | null | undefined): ActiveChannelNiche {
   const upper = String(raw || "").trim().toUpperCase();
   if (upper === "LUXURY") return "LUXURY";
@@ -380,6 +403,14 @@ export function normalizeGrowthPlanConfig(
             raw.info_day_weekday <= 6
           ? Math.round(raw.info_day_weekday)
           : 3,
+    info_cadence_days:
+      raw?.info_cadence_days === null
+        ? null
+        : raw?.info_cadence_days === 2 ||
+            raw?.info_cadence_days === 3 ||
+            raw?.info_cadence_days === 7
+          ? raw.info_cadence_days
+          : 3,
   };
 }
 
@@ -477,6 +508,7 @@ export function computeBayesianHourScores(
 
 export interface RoadmapPublicationInput {
   listing_id?: string | null;
+  bina_id?: string | null;
   channel?: string | null;
   channel_niche?: string | null;
   target_account_handle?: string | null;
@@ -660,6 +692,15 @@ export function computeAbSummary(
   };
 }
 
+function computeMedian(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? sorted[mid]
+    : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 export function computeSocialDiagnostics(params: {
   publishedRows: RoadmapPublicationInput[];
   leads30d: number;
@@ -671,6 +712,7 @@ export function computeSocialDiagnostics(params: {
   igViews?: number;
   profileLinkTaps7d?: number;
   hasIgAccountInsights?: boolean;
+  now?: Date;
 }): NonNullable<GrowthRoadmapPayload["diagnostics"]> {
   const {
     publishedRows,
@@ -819,6 +861,63 @@ export function computeSocialDiagnostics(params: {
     });
   }
 
+  // Segmented Info vs Listing Reels gate (requires n >= 6 Info Reels at >= 72h across >= 2 accounts)
+  const evalNowMs = (params.now ?? new Date()).getTime();
+  const minAgeMs = 72 * 3_600_000;
+  const listingIgViewsByNiche: Record<ActiveChannelNiche, number[]> = {
+    AFFORDABLE: [],
+    GENERAL: [],
+    LUXURY: [],
+  };
+  const infoIgViews72h: Array<{ niche: ActiveChannelNiche; views: number }> = [];
+  const infoTtViews72h: number[] = [];
+
+  for (const p of publishedRows) {
+    const isInfo = String(p.bina_id || "").startsWith("INFO-");
+    const niche = normalizeActiveNiche(p.channel_niche);
+    const ch = p.channel === "TIKTOK" ? "TIKTOK" : "INSTAGRAM_REELS";
+    const views = Math.max(0, Number(p.views_count || 0));
+    if (!isInfo && ch === "INSTAGRAM_REELS") {
+      listingIgViewsByNiche[niche].push(views);
+    } else if (isInfo && p.published_at) {
+      const pubMs = Date.parse(p.published_at);
+      if (Number.isFinite(pubMs) && evalNowMs - pubMs >= minAgeMs) {
+        if (ch === "INSTAGRAM_REELS") infoIgViews72h.push({ niche, views });
+        else infoTtViews72h.push(views);
+      }
+    }
+  }
+
+  const infoIgAccounts = new Set(infoIgViews72h.map((x) => x.niche));
+  const qualifyingListingViews = Array.from(infoIgAccounts)
+    .filter((n) => listingIgViewsByNiche[n].length >= 3)
+    .flatMap((n) => listingIgViewsByNiche[n]);
+  const allAccountsQualified =
+    infoIgAccounts.size >= 2 &&
+    Array.from(infoIgAccounts).every((n) => listingIgViewsByNiche[n].length >= 3);
+
+  if (infoIgViews72h.length >= 6 && allAccountsQualified && infoTtViews72h.length > 0) {
+    const igInfoMedian = computeMedian(infoIgViews72h.map((x) => x.views));
+    const ttInfoMedian = computeMedian(infoTtViews72h);
+    const listingIgMedian = computeMedian(qualifyingListingViews);
+    if (
+      ttInfoMedian > 0 &&
+      listingIgMedian > 0 &&
+      igInfoMedian < 0.2 * ttInfoMedian &&
+      igInfoMedian < 0.25 * listingIgMedian
+    ) {
+      diagnostics.push({
+        id: "tiktok-only-info",
+        code: "TIKTOK_ONLY_INFO",
+        severity: "warn",
+        title: "Məlumat Videolarını Instagram-da Yalnız Test Kimi Saxlayın",
+        evidence: `72 saatlıq ${infoIgViews72h.length} Məlumat Reels-in median baxışı (${Math.round(igInfoMedian)}) TikTok medianından (${Math.round(ttInfoMedian)}) və adi elan Reels medianından (${Math.round(listingIgMedian)}) çox aşağıdır.`,
+        action:
+          "Məlumat videolarını yalnız TikTok-da davam etdirin, Instagram-ı isə adi elan Reels-lərində saxlayın.",
+      });
+    }
+  }
+
   if (diagnostics.length === 0) {
     diagnostics.push({
       id: "healthy-cadence",
@@ -917,6 +1016,63 @@ const DAY_WINDOWS: Record<BakuDayType, [DayWindowDef, DayWindowDef, DayWindowDef
   ],
 };
 
+const DAY_WINDOWS_DUAL: Record<BakuDayType, DayWindowDef[]> = {
+  WEEKDAY: [
+    { label: "Nahar INFO • 12:00–13:30", ttMin: 12 * 60, igMin: 13 * 60, endHour: 14 },
+    { label: "Nahar INFO • 12:45–14:15", ttMin: 12 * 60 + 45, igMin: 13 * 60 + 45, endHour: 14 },
+    { label: "Günorta INFO • 13:30–15:00", ttMin: 13 * 60 + 30, igMin: 14 * 60 + 30, endHour: 15 },
+    { label: "Axşam ELAN • 18:30–20:00", ttMin: 18 * 60 + 30, igMin: 19 * 60 + 30, endHour: 20 },
+    { label: "Axşam ELAN • 19:15–20:45", ttMin: 19 * 60 + 15, igMin: 20 * 60 + 15, endHour: 21 },
+    { label: "Axşam ELAN • 20:00–21:30", ttMin: 20 * 60, igMin: 21 * 60, endHour: 22 },
+  ],
+  FRIDAY: [
+    { label: "Günorta INFO • 11:30–13:00", ttMin: 11 * 60 + 30, igMin: 12 * 60 + 30, endHour: 13 },
+    { label: "Günorta INFO • 12:15–13:45", ttMin: 12 * 60 + 15, igMin: 13 * 60 + 15, endHour: 14 },
+    { label: "Günorta INFO • 13:00–14:30", ttMin: 13 * 60, igMin: 14 * 60, endHour: 15 },
+    { label: "Axşam ELAN • 18:00–19:30", ttMin: 18 * 60, igMin: 19 * 60, endHour: 20 },
+    { label: "Axşam ELAN • 18:45–20:15", ttMin: 18 * 60 + 45, igMin: 19 * 60 + 45, endHour: 20 },
+    { label: "Axşam ELAN • 19:30–21:00", ttMin: 19 * 60 + 30, igMin: 20 * 60 + 30, endHour: 21 },
+  ],
+  SATURDAY: [
+    { label: "Səhər INFO • 11:00–12:30", ttMin: 11 * 60, igMin: 12 * 60, endHour: 13 },
+    { label: "Səhər INFO • 11:45–13:15", ttMin: 11 * 60 + 45, igMin: 12 * 60 + 45, endHour: 13 },
+    { label: "Günorta INFO • 12:30–14:00", ttMin: 12 * 60 + 30, igMin: 13 * 60 + 30, endHour: 14 },
+    { label: "Axşam ELAN • 17:30–19:00", ttMin: 17 * 60 + 30, igMin: 18 * 60 + 30, endHour: 19 },
+    { label: "Axşam ELAN • 18:15–19:45", ttMin: 18 * 60 + 15, igMin: 19 * 60 + 15, endHour: 20 },
+    { label: "Axşam ELAN • 19:00–20:30", ttMin: 19 * 60, igMin: 20 * 60, endHour: 21 },
+  ],
+  SUNDAY: [
+    { label: "Səhər INFO • 11:30–13:00", ttMin: 11 * 60 + 30, igMin: 12 * 60 + 30, endHour: 13 },
+    { label: "Səhər INFO • 12:15–13:45", ttMin: 12 * 60 + 15, igMin: 13 * 60 + 15, endHour: 14 },
+    { label: "Günorta INFO • 13:00–14:30", ttMin: 13 * 60, igMin: 14 * 60, endHour: 15 },
+    { label: "Axşam ELAN • 18:00–19:30", ttMin: 18 * 60, igMin: 19 * 60, endHour: 20 },
+    { label: "Axşam ELAN • 18:45–20:15", ttMin: 18 * 60 + 45, igMin: 19 * 60 + 45, endHour: 20 },
+    { label: "Axşam ELAN • 19:30–21:00", ttMin: 19 * 60 + 30, igMin: 20 * 60 + 30, endHour: 21 },
+  ],
+};
+
+function utcDayIndexFromDateStr(dateStr: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (!m) return null;
+  return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000);
+}
+
+export function isPhase2InfoDay(params: {
+  dateBaku: string;
+  startedAtIso: string;
+  infoCadenceDays: number | null | undefined;
+  skipInfoDayDates: Set<string>;
+}): boolean {
+  const { dateBaku, startedAtIso, infoCadenceDays, skipInfoDayDates } = params;
+  if (!infoCadenceDays || infoCadenceDays <= 0) return false;
+  if (skipInfoDayDates.has(dateBaku)) return false;
+  const targetDay = utcDayIndexFromDateStr(dateBaku);
+  const startDay = utcDayIndexFromDateStr(startedAtIso);
+  if (targetDay === null || startDay === null) return false;
+  const diff = targetDay - startDay;
+  return diff >= 0 && diff % infoCadenceDays === 0;
+}
+
 const NICHE_WINDOW_INDEX: Record<ActiveChannelNiche, 0 | 1 | 2> = {
   AFFORDABLE: 0,
   GENERAL: 1,
@@ -972,13 +1128,15 @@ export function buildGrowthRoadmapPayload(params: {
   hourlyRows?: HourlyPerfRow[];
   readyDraftsByNiche: Record<ActiveChannelNiche, number>;
   readyDraftItemsByNiche?: Partial<Record<ActiveChannelNiche, ReadyDraftPreview | null>>;
+  readyInfoDraftsByNiche?: Record<ActiveChannelNiche, number>;
+  readyInfoDraftItemsByNiche?: Partial<Record<ActiveChannelNiche, ReadyDraftPreview | null>>;
   leads30d: number;
   channelHandles?: Partial<Record<ActiveChannelNiche, string>>;
   igAccountInsights?: GrowthRoadmapPayload["ig_account_insights"];
   tiktokAccountInsights?: GrowthRoadmapPayload["tiktok_account_insights"];
-  dailyTicks?: ActiveChannelNiche[];
-  scheduledTicks?: ActiveChannelNiche[];
-  scheduledTimes?: Partial<Record<ActiveChannelNiche, string>>;
+  dailyTicks?: (ActiveChannelNiche | SlotKey | string)[];
+  scheduledTicks?: (ActiveChannelNiche | SlotKey | string)[];
+  scheduledTimes?: Partial<Record<ActiveChannelNiche | SlotKey | string, string>>;
 }): GrowthRoadmapPayload {
   const now = params.now ?? new Date();
   const bakuNow = getOperationalBakuDateParts(now);
@@ -1013,6 +1171,15 @@ export function buildGrowthRoadmapPayload(params: {
     AFFORDABLE: new Set(),
     GENERAL: new Set(),
     LUXURY: new Set(),
+  };
+  const completedPlatformsTodayBySlot = new Map<SlotKey, Set<"INSTAGRAM_REELS" | "TIKTOK">>();
+  const getCompletedBySlot = (sk: SlotKey): Set<"INSTAGRAM_REELS" | "TIKTOK"> => {
+    let set = completedPlatformsTodayBySlot.get(sk);
+    if (!set) {
+      set = new Set();
+      completedPlatformsTodayBySlot.set(sk, set);
+    }
+    return set;
   };
   const postsThisWeekByNiche: Record<ActiveChannelNiche, number> = {
     AFFORDABLE: 0,
@@ -1063,6 +1230,8 @@ export function buildGrowthRoadmapPayload(params: {
     if (pBaku.date_baku === bakuNow.date_baku) {
       if (p.listing_id) todayListingsSet.add(p.listing_id);
       completedPlatformsTodayByNiche[niche].add(ch);
+      const kind: SlotKind = String(p.bina_id || "").startsWith("INFO-") ? "INFO" : "LISTING";
+      getCompletedBySlot(makeSlotKey(niche, kind)).add(ch);
     }
     if (pBaku.date_baku >= bakuNow.week_start_baku) {
       weekListingsSet.add(videoKey);
@@ -1137,13 +1306,77 @@ export function buildGrowthRoadmapPayload(params: {
     const dateBaku = addDaysToBakuDate(bakuNow.date_baku, dayOffset);
     const dayType = getBakuDayType(dateBaku);
     const isInfoDay =
-      infoDayWeekday !== null &&
-      getBakuWeekdayUtc(dateBaku) === infoDayWeekday &&
-      !skipInfoDayDates.has(dateBaku);
+      dailyCap >= 6
+        ? isPhase2InfoDay({
+            dateBaku,
+            startedAtIso: config.started_at,
+            infoCadenceDays: config.info_cadence_days,
+            skipInfoDayDates,
+          })
+        : infoDayWeekday !== null &&
+          getBakuWeekdayUtc(dateBaku) === infoDayWeekday &&
+          !skipInfoDayDates.has(dateBaku);
     const isToday = dayOffset === 0;
     const slotsForDay = isToday ? remainingTodayListings : dailyCap;
 
     const daySlots: RecommendedSlot[] = [];
+    if (dailyCap >= 6) {
+      const dualWindows = DAY_WINDOWS_DUAL[dayType] || DAY_WINDOWS_DUAL.WEEKDAY;
+      const planKinds: SlotKind[] = isInfoDay ? ["INFO", "LISTING"] : ["LISTING"];
+      for (let kIdx = 0; kIdx < planKinds.length; kIdx++) {
+        const kind = planKinds[kIdx];
+        ACTIVE_CHANNEL_NICHES.forEach((n, nIdx) => {
+          const slotKey = makeSlotKey(n, kind);
+          const win = dualWindows[kind === "INFO" ? nIdx : 3 + nIdx];
+          const completedToday = isToday ? Array.from(getCompletedBySlot(slotKey)) : [];
+          const remainingPlatforms = (["INSTAGRAM_REELS", "TIKTOK"] as const).filter(
+            (ch) => !completedToday.includes(ch)
+          );
+          const primaryMin =
+            remainingPlatforms.length === 1 && remainingPlatforms[0] === "INSTAGRAM_REELS"
+              ? win.igMin
+              : win.ttMin;
+          const isInfoSlot = kind === "INFO";
+          const draftsCount = isInfoSlot
+            ? params.readyInfoDraftsByNiche?.[n] || 0
+            : params.readyDraftsByNiche[n] || 0;
+          const draftItem = isInfoSlot
+            ? (params.readyInfoDraftItemsByNiche?.[n] ?? null)
+            : (params.readyDraftItemsByNiche?.[n] ?? null);
+          daySlots.push({
+            date_baku: dateBaku,
+            day_type: dayType,
+            window_label: win.label,
+            is_past_window: isToday && bakuNow.hour_baku >= win.endHour,
+            time_baku: formatMinutesAsHHMM(primaryMin),
+            hour_baku: Math.floor(primaryMin / 60),
+            platform_times: {
+              TIKTOK: formatMinutesAsHHMM(win.ttMin),
+              INSTAGRAM_REELS: formatMinutesAsHHMM(win.igMin),
+            },
+            niche: n,
+            slot_kind: kind,
+            slot_key: slotKey,
+            account_handle: handles[n],
+            platforms_remaining: remainingPlatforms,
+            platforms_completed: completedToday,
+            ready_drafts_count: draftsCount,
+            needs_draft: remainingPlatforms.length > 0 && draftsCount === 0,
+            suggested_draft: draftItem,
+            is_info_day: isInfoSlot,
+            info_topic: isInfoSlot ? INFO_DAY_TOPICS_BY_NICHE[n] : undefined,
+            is_today: isToday,
+            reason: isInfoSlot
+              ? `${win.label} • Məlumat Videosu`
+              : `${win.label} • TT ${formatMinutesAsHHMM(win.ttMin)} / IG ${formatMinutesAsHHMM(win.igMin)}`,
+          });
+        });
+      }
+      daySlots.sort((a, b) => a.time_baku.localeCompare(b.time_baku));
+      rolling7dSlots.push(...daySlots);
+      continue;
+    }
+
     const usedNichesForDay = new Set<ActiveChannelNiche>();
     if (isToday && dailyCap <= 3) {
       for (const n of ACTIVE_CHANNEL_NICHES) {
@@ -1284,11 +1517,16 @@ export function buildGrowthRoadmapPayload(params: {
       (s) =>
         s.is_today &&
         s.platforms_remaining.length > 0 &&
+        !tickSet.has(s.slot_key || s.niche) &&
         !tickSet.has(s.niche) &&
         !s.is_past_window
     ) ||
     rolling7dSlots.find(
-      (s) => s.is_today && s.platforms_remaining.length > 0 && !tickSet.has(s.niche)
+      (s) =>
+        s.is_today &&
+        s.platforms_remaining.length > 0 &&
+        !tickSet.has(s.slot_key || s.niche) &&
+        !tickSet.has(s.niche)
     ) ||
     null;
   const engagementHealth = computeEngagementHealth(publishedRows);
@@ -1460,9 +1698,16 @@ export function buildGrowthRoadmapPayload(params: {
     scheduled_ticks: params.scheduledTicks ?? [],
     scheduled_times: params.scheduledTimes ?? {},
     is_info_day_today:
-      infoDayWeekday !== null &&
-      getBakuWeekdayUtc(bakuNow.date_baku) === infoDayWeekday &&
-      !skipInfoDayDates.has(bakuNow.date_baku),
+      dailyCap >= 6
+        ? isPhase2InfoDay({
+            dateBaku: bakuNow.date_baku,
+            startedAtIso: config.started_at,
+            infoCadenceDays: config.info_cadence_days,
+            skipInfoDayDates,
+          })
+        : infoDayWeekday !== null &&
+          getBakuWeekdayUtc(bakuNow.date_baku) === infoDayWeekday &&
+          !skipInfoDayDates.has(bakuNow.date_baku),
     is_weekly_review_day: getBakuWeekdayUtc(bakuNow.date_baku) === 0,
   };
 }
@@ -1495,15 +1740,17 @@ export function formatGrowthContextForAdvisor(
   const ticks = new Set(payload.daily_ticks || []);
   const scheduledTicks = new Set(payload.scheduled_ticks || []);
   const todaySlots = payload.rolling_7d_slots.filter((s) => s.is_today);
+  const isSlotTicked = (set: Set<string>, s: RecommendedSlot) =>
+    set.has(s.slot_key || s.niche) || (payload.daily_listing_cap <= 3 && set.has(s.niche));
   const doneCount = todaySlots.filter(
-    (s) => ticks.has(s.niche) || s.platforms_remaining.length === 0
+    (s) => isSlotTicked(ticks, s) || s.platforms_remaining.length === 0
   ).length;
   const kokpitSummary =
     todaySlots.length > 0
       ? `CompletedToday=${doneCount}/${todaySlots.length}; ScheduledToday=[${(payload.scheduled_ticks || []).join(",")}]; TodayKokpit=[${todaySlots
           .map((s) => {
-            const done = ticks.has(s.niche) || s.platforms_remaining.length === 0;
-            const sched = !done && scheduledTicks.has(s.niche);
+            const done = isSlotTicked(ticks, s) || s.platforms_remaining.length === 0;
+            const sched = !done && isSlotTicked(scheduledTicks, s);
             const draftStr = s.is_info_day
               ? `INFO_DAY("${s.info_topic || "Məlumat"}")`
               : s.suggested_draft
@@ -1521,7 +1768,15 @@ export function formatGrowthContextForAdvisor(
           .join(" | ")}].`
       : "TodayKokpit=[ALL_DONE].";
 
-  const rhythmFlags = `AutoRender09_10=${extras?.autoRenderEnabled === true ? "ON" : extras?.autoRenderEnabled === false ? "OFF" : "UNKNOWN"}, InfoDayToday=${payload.is_info_day_today ? "YES(Wed)" : "NO"}, WeeklyReviewDay=${payload.is_weekly_review_day ? "YES(Sun)" : "NO"}, DailyTicks=[${(payload.daily_ticks || []).join(",")}].`;
+  const infoLabel =
+    payload.daily_listing_cap >= 6
+      ? payload.is_info_day_today
+        ? `YES(every ${payload.config.info_cadence_days ?? 3}d)`
+        : "NO"
+      : payload.is_info_day_today
+        ? "YES(Wed)"
+        : "NO";
+  const rhythmFlags = `AutoRender09_10=${extras?.autoRenderEnabled === true ? "ON" : extras?.autoRenderEnabled === false ? "OFF" : "UNKNOWN"}, InfoDayToday=${infoLabel}, WeeklyReviewDay=${payload.is_weekly_review_day ? "YES(Sun)" : "NO"}, DailyTicks=[${(payload.daily_ticks || []).join(",")}].`;
 
   let twoHourRuleLine = "";
   if (payload.last_published_today) {
@@ -1532,9 +1787,13 @@ export function formatGrowthContextForAdvisor(
     const nextBaku = `${String(nextD.getUTCHours()).padStart(2, "0")}:${String(
       nextD.getUTCMinutes()
     ).padStart(2, "0")}`;
+    const spacingScope =
+      payload.daily_listing_cap >= 6
+        ? "Eyni hesabda minimum 2 saat fasilə (Phase 2)"
+        : "Hesablar arası minimum 2 saat fasilə";
     twoHourRuleLine =
       remainMin > 0
-        ? `LastPublishedToday=${last.account_handle} at ${last.time_baku} Bakı (${last.minutes_ago}m ago). TWO_HOUR_RULE_ACTIVE: Hesablar arası minimum 2 saat fasilə qanununa görə ${nextBaku} Bakı vaxtınadək (${remainMin} dəq) növbəti paylaşım etmək OLMAZ (əgər ${nextBaku} artıq gecə 22:00-dan sonraya düşürsə, qalan hesabı BU GÜN PAYLAŞMAQ OLMAZ — sabaha saxla).`
+        ? `LastPublishedToday=${last.account_handle} at ${last.time_baku} Bakı (${last.minutes_ago}m ago). TWO_HOUR_RULE_ACTIVE: ${spacingScope} qanununa görə ${nextBaku} Bakı vaxtınadək (${remainMin} dəq) növbəti paylaşım etmək OLMAZ (əgər ${nextBaku} artıq gecə 22:00-dan sonraya düşürsə, qalan hesabı BU GÜN PAYLAŞMAQ OLMAZ — sabaha saxla).`
         : `LastPublishedToday=${last.account_handle} at ${last.time_baku} Bakı (${last.minutes_ago}m ago, 2h cooldown cleared).`;
   }
 

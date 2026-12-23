@@ -53,7 +53,7 @@ export function SharePackModal({
       }\n\n📲 Ətraflı məlumat və baxış üçün şərhə 'EV' yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #mənzilsatışı #daşınmazəmlak #bakuestate`
     );
 
-    if (target.isInfoDay || !target.binaId) {
+    if (!target.binaId) {
       setLoading(false);
       setCaption(
         `📌 ${target.infoTopic || "Bakı Əmlak Məlumat Videosu"}\n\n📲 Ətraflı məlumat və suallar üçün şərhə yazın, DM göndərin və ya WhatsApp-a yazın: +994 99 101 41 59\n\n#bakıevlər #əmlakməlumatı #daşınmazəmlak #bakuestate`
@@ -215,7 +215,7 @@ export function SharePackModal({
                   {error}
                 </div>
               )}
-              {!target.isInfoDay && (
+              {Boolean(target.binaId) && (
               <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-obsidian-950/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                   {coverSrc ? (
@@ -268,6 +268,12 @@ export function SharePackModal({
                   )}
                 </div>
               </div>
+              )}
+
+              {Boolean(render?.ab_metadata && typeof (render.ab_metadata as Record<string, unknown>).source_note === "string") && (
+                <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100/90">
+                  {String((render?.ab_metadata as Record<string, unknown>).source_note)}
+                </p>
               )}
 
               {/* Caption */}

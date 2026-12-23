@@ -1,4 +1,4 @@
-import type { ActiveChannelNiche } from "@/lib/types";
+import type { ActiveChannelNiche, SlotKey } from "@/lib/types";
 
 /**
  * Instagram requires at least 20 minutes lead time for scheduling Reels.
@@ -69,6 +69,7 @@ export function isValidScheduledTimeHHMM(value: string | null | undefined): bool
 
 export interface SchedulePlanSlotInput {
   niche: ActiveChannelNiche;
+  slot_key?: SlotKey;
   account_handle: string;
   default_time_baku: string;
   is_done: boolean;
@@ -78,6 +79,7 @@ export interface SchedulePlanSlotInput {
 
 export interface ComputedSlotSchedule {
   niche: ActiveChannelNiche;
+  slot_key?: SlotKey;
   status: "DONE" | "SCHEDULED" | "TO_SCHEDULE";
   recommended_time: string;
   scheduled_time: string | null;
@@ -88,10 +90,9 @@ export interface ComputedSlotSchedule {
 /**
  * Computes concrete recommended schedule times for every slot today:
  * - Never earlier than (now + 25 min) rounded up to the next 5-minute mark.
- * - Keeps at least `spacingMinutes` (120 min) between published posts,
- *   already-scheduled posts, and the remaining recommended posts.
- * - Automatically recalculates remaining slots whenever a post is scheduled
- *   or published at a different time.
+ * - Keeps at least `spacingMinutes` (120 min) between posts.
+ *   In Phase 2 (`perAccountSpacing: true`), spacing is enforced per account so
+ *   all 3 accounts can run morning INFO + evening LISTING windows in parallel.
  */
 export function computeDynamicSchedulePlan(params: {
   slots: SchedulePlanSlotInput[];
@@ -99,28 +100,40 @@ export function computeDynamicSchedulePlan(params: {
   now?: Date;
   leadMinutes?: number;
   spacingMinutes?: number;
-}): Partial<Record<ActiveChannelNiche, ComputedSlotSchedule>> {
+  perAccountSpacing?: boolean;
+}): Partial<Record<ActiveChannelNiche | SlotKey | string, ComputedSlotSchedule>> {
   const now = params.now ?? new Date();
   const leadMinutes = params.leadMinutes ?? MIN_SCHEDULE_LEAD_MINUTES;
   const spacingMinutes = params.spacingMinutes ?? ACCOUNT_SPACING_MINUTES;
+  const perAccountSpacing = Boolean(params.perAccountSpacing);
   const minNow = getMinAllowedScheduleMinutes(now, leadMinutes);
 
-  const occupied: number[] = [];
+  const globalOccupied: number[] = [];
+  const occupiedByNiche: Record<ActiveChannelNiche, number[]> = {
+    AFFORDABLE: [],
+    GENERAL: [],
+    LUXURY: [],
+  };
   const lastPubMin = parseHHMMToMinutes(params.lastPublishedTimeBaku);
-  if (lastPubMin !== null) {
-    occupied.push(lastPubMin);
+  if (lastPubMin !== null && !perAccountSpacing) {
+    globalOccupied.push(lastPubMin);
   }
 
   for (const s of params.slots) {
     if (!s.is_done && s.is_scheduled) {
       const schedMin = parseHHMMToMinutes(s.scheduled_time);
       if (schedMin !== null) {
-        occupied.push(schedMin);
+        if (perAccountSpacing) {
+          occupiedByNiche[s.niche].push(schedMin);
+        } else {
+          globalOccupied.push(schedMin);
+        }
       }
     }
   }
 
-  const pickNextFreeMinute = (startCandidate: number): number => {
+  const pickNextFreeMinute = (startCandidate: number, niche: ActiveChannelNiche): number => {
+    const occupied = perAccountSpacing ? occupiedByNiche[niche] : globalOccupied;
     let m = ceilToNext5Minutes(Math.max(startCandidate, minNow));
     // Guard against infinite loop
     for (let i = 0; i < 20; i++) {
@@ -131,15 +144,17 @@ export function computeDynamicSchedulePlan(params: {
     return m;
   };
 
-  const result: Partial<Record<ActiveChannelNiche, ComputedSlotSchedule>> = {};
+  const result: Partial<Record<ActiveChannelNiche | SlotKey | string, ComputedSlotSchedule>> = {};
 
   for (const s of params.slots) {
+    const mapKey = s.slot_key || s.niche;
     const defaultMin = parseHHMMToMinutes(s.default_time_baku);
     const isPastDefault = defaultMin !== null && defaultMin < minNow;
 
     if (s.is_done) {
-      result[s.niche] = {
+      result[mapKey] = {
         niche: s.niche,
+        slot_key: s.slot_key,
         status: "DONE",
         recommended_time: s.default_time_baku,
         scheduled_time: s.scheduled_time ?? null,
@@ -153,8 +168,9 @@ export function computeDynamicSchedulePlan(params: {
       const schedTime = isValidScheduledTimeHHMM(s.scheduled_time)
         ? String(s.scheduled_time).trim()
         : s.default_time_baku;
-      result[s.niche] = {
+      result[mapKey] = {
         niche: s.niche,
+        slot_key: s.slot_key,
         status: "SCHEDULED",
         recommended_time: schedTime,
         scheduled_time: schedTime,
@@ -165,12 +181,17 @@ export function computeDynamicSchedulePlan(params: {
     }
 
     const baseCandidate = defaultMin !== null ? Math.max(defaultMin, minNow) : minNow;
-    const chosenMin = pickNextFreeMinute(baseCandidate);
-    occupied.push(chosenMin);
+    const chosenMin = pickNextFreeMinute(baseCandidate, s.niche);
+    if (perAccountSpacing) {
+      occupiedByNiche[s.niche].push(chosenMin);
+    } else {
+      globalOccupied.push(chosenMin);
+    }
 
     const overflowsDay = chosenMin >= 24 * 60;
-    result[s.niche] = {
+    result[mapKey] = {
       niche: s.niche,
+      slot_key: s.slot_key,
       status: "TO_SCHEDULE",
       recommended_time: overflowsDay ? "23:55" : formatMinutesToHHMM(chosenMin),
       scheduled_time: null,

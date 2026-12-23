@@ -81,6 +81,7 @@ export async function POST(request: Request) {
     enabled?: boolean;
     date_baku?: string;
     niche?: string;
+    slot_key?: string;
     scheduled_time?: string | null;
     event_id?: string;
   };
@@ -155,12 +156,16 @@ export async function POST(request: Request) {
     const isScheduled = body.action === "toggle_scheduled_tick" || isSetTime;
     const fieldKey = isScheduled ? "scheduled_ticks" : "daily_ticks";
     const dateBaku = String(body.date_baku || "").trim();
-    const niche = String(body.niche || "").trim().toUpperCase();
+    const rawSlotKey = typeof body.slot_key === "string" ? body.slot_key.trim().toUpperCase() : "";
+    const rawNiche = String(body.niche || "").trim().toUpperCase();
+    const isValidSlotKey = /^(AFFORDABLE|GENERAL|LUXURY):(INFO|LISTING)$/.test(rawSlotKey);
+    const isValidNiche = ["AFFORDABLE", "GENERAL", "LUXURY"].includes(rawNiche);
+    const niche = isValidSlotKey ? rawSlotKey : rawNiche;
     const rawTime = typeof body.scheduled_time === "string" ? body.scheduled_time.trim() : "";
     const hasValidTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime);
-    if (!dateBaku || !["AFFORDABLE", "GENERAL", "LUXURY"].includes(niche)) {
+    if (!dateBaku || (!isValidSlotKey && !isValidNiche)) {
       return NextResponse.json(
-        { success: false, error: "date_baku və niche düzgün deyil." },
+        { success: false, error: "date_baku və niche/slot_key düzgün deyil." },
         { status: 400 }
       );
     }

@@ -316,6 +316,8 @@ export interface Listing {
   owner_next_checkin_at: string | null;
   owner_notes: string | null;
   last_auto_rendered_at: string | null;
+  source_type?: "BINA_AZ" | "OFF_MARKET";
+  canonical_niche?: ChannelNiche;
   created_at: string;
   updated_at: string;
 }
@@ -346,6 +348,7 @@ export interface RenderVersion {
   script_text: string | null;
   local_video_path: string | null;
   storage_object_path: string | null;
+  storage_provider?: string | null;
   video_cdn_url: string | null;
   duration_seconds: number | null;
   status: RenderStatus;
@@ -578,6 +581,47 @@ export type GrowthPhase =
   | "SCALE_60D"
   | "FUNNEL_90D";
 
+export type SlotKind = "INFO" | "LISTING";
+export type SlotKey = `${ActiveChannelNiche}:${SlotKind}`;
+export type InfoCadenceDays = 2 | 3 | 7;
+
+export type InfoVideoJobStatus =
+  | "PENDING"
+  | "CLAIMED"
+  | "RUNNING"
+  | "COMPLETED"
+  | "FAILED";
+
+export interface InfoVideoTopicSpec {
+  niche: ActiveChannelNiche;
+  bina_id: string;
+  topic_slug: string;
+  title: string;
+  hook_idea: string;
+  source_note: string;
+}
+
+export interface InfoVideoJobRow {
+  id: string;
+  agency_id: string;
+  idempotency_key: string;
+  target_date_baku: string;
+  status: InfoVideoJobStatus;
+  requested_niches: ActiveChannelNiche[];
+  topics_json: InfoVideoTopicSpec[];
+  worker_id: string | null;
+  attempts: number;
+  max_attempts: number;
+  locked_at: string | null;
+  heartbeat_at: string | null;
+  conversation_id: string | null;
+  result_json: Record<string, unknown> | null;
+  error_text: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface GrowthPlanConfig {
   started_at: string;
   daily_listing_cap_override: number | null;
@@ -589,6 +633,7 @@ export interface GrowthPlanConfig {
   skip_info_day_dates?: string[];
   niche_priority_order?: ActiveChannelNiche[];
   info_day_weekday?: number | null;
+  info_cadence_days?: InfoCadenceDays | null;
 }
 
 export interface BayesianHourScore {
@@ -617,6 +662,7 @@ export interface ReadyDraftPreview {
   price_azn: number | null;
   district: string | null;
   thumbnail_url: string | null;
+  source_note?: string | null;
 }
 
 export interface RecommendedSlot {
@@ -631,6 +677,8 @@ export interface RecommendedSlot {
     TIKTOK?: string;
   };
   niche: ActiveChannelNiche;
+  slot_kind?: SlotKind;
+  slot_key?: SlotKey;
   account_handle: string;
   platforms_remaining: ("INSTAGRAM_REELS" | "TIKTOK")[];
   platforms_completed: ("INSTAGRAM_REELS" | "TIKTOK")[];
@@ -645,6 +693,8 @@ export interface RecommendedSlot {
 
 export interface ChannelCadenceItem {
   niche: ActiveChannelNiche;
+  slot_kind?: SlotKind;
+  slot_key?: SlotKey;
   account_handle: string;
   channel: "INSTAGRAM_REELS" | "TIKTOK";
   posts_this_week: number;
@@ -738,6 +788,7 @@ export interface GrowthRoadmapPayload {
   };
   diagnostics?: Array<{
     id: string;
+    code?: string;
     severity: "info" | "warn" | "action";
     title: string;
     evidence: string;
@@ -761,9 +812,9 @@ export interface GrowthRoadmapPayload {
       updated_count: number;
     };
   };
-  daily_ticks?: ActiveChannelNiche[];
-  scheduled_ticks?: ActiveChannelNiche[];
-  scheduled_times?: Partial<Record<ActiveChannelNiche, string>>;
+  daily_ticks?: (ActiveChannelNiche | SlotKey | string)[];
+  scheduled_ticks?: (ActiveChannelNiche | SlotKey | string)[];
+  scheduled_times?: Partial<Record<ActiveChannelNiche | SlotKey | string, string>>;
   is_info_day_today?: boolean;
   is_weekly_review_day?: boolean;
 }
