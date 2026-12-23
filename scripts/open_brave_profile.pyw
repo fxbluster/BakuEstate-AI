@@ -6,7 +6,13 @@ from urllib.parse import parse_qs, urlparse
 
 BRAVE_EXE = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
 ALLOWED_PROFILES = {"Default", "Profile 3", "Profile 4"}
-ALLOWED_HOSTS = {"www.tiktok.com", "tiktok.com", "business.facebook.com"}
+ALLOWED_HOSTS = {
+    "www.tiktok.com",
+    "tiktok.com",
+    "business.facebook.com",
+    "www.instagram.com",
+    "instagram.com",
+}
 
 
 def resolve_launch_args(raw_uri: str) -> tuple[str, list[str]] | None:
