@@ -157,8 +157,14 @@ export async function loadAgencyGrowthRoadmap(
     }
     seenDraftIds.add(row.id);
     const niche = normalizeActiveNiche(row.canonical_niche);
-    readyDraftsByNiche[niche] += 1;
-    if (!readyDraftItemsByNiche[niche] && row.bina_id) {
+    const isInfoDraft = String(row.bina_id || "").startsWith("INFO-");
+    if (!isInfoDraft) {
+      readyDraftsByNiche[niche] += 1;
+    }
+    const existingDraft = readyDraftItemsByNiche[niche];
+    const shouldReplaceWithInfo =
+      isInfoDraft && (!existingDraft || !String(existingDraft.bina_id || "").startsWith("INFO-"));
+    if ((!existingDraft || shouldReplaceWithInfo) && row.bina_id) {
       const photos = Array.isArray(row.photo_urls) ? row.photo_urls : [];
       const firstPhoto = typeof photos[0] === "string" ? photos[0] : null;
       const parsedPrice =

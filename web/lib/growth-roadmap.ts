@@ -1181,7 +1181,11 @@ export function buildGrowthRoadmapPayload(params: {
               !isInfoDay &&
               remainingForNiche.length > 0 &&
               (params.readyDraftsByNiche[n] || 0) === 0,
-            suggested_draft: isInfoDay ? null : (params.readyDraftItemsByNiche?.[n] ?? null),
+            suggested_draft: isInfoDay
+              ? String(params.readyDraftItemsByNiche?.[n]?.bina_id || "").startsWith("INFO-")
+                ? (params.readyDraftItemsByNiche?.[n] ?? null)
+                : null
+              : (params.readyDraftItemsByNiche?.[n] ?? null),
             is_info_day: isInfoDay,
             info_topic: isInfoDay ? INFO_DAY_TOPICS_BY_NICHE[n] : undefined,
             is_today: true,
