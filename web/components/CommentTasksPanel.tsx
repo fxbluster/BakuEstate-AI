@@ -11,6 +11,7 @@ import {
   MessageCircle,
   RefreshCw,
   RotateCcw,
+  Sparkles,
 } from "lucide-react";
 import { buildSmartCommentReply } from "@/lib/comment-reply";
 import type { GrowthRoadmapPayload } from "@/lib/types";
@@ -138,6 +139,9 @@ export function CommentTasksPanel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [ttAcks, setTtAcks] = useState<Record<string, number>>({});
   const [ttDrafts, setTtDrafts] = useState<Record<string, string>>({});
+  const [aiReplies, setAiReplies] = useState<Record<string, string>>({});
+  const [aiBusyKey, setAiBusyKey] = useState<string | null>(null);
+  const [aiErrors, setAiErrors] = useState<Record<string, string>>({});
   const [showReplied, setShowReplied] = useState(false);
 
   useEffect(() => {
@@ -234,6 +238,59 @@ export function CommentTasksPanel({
     writeTtAcks(next);
   };
 
+  const handleGenerateAiReply = async (params: {
+    key: string;
+    commentText: string;
+    platform: "Instagram" | "TikTok";
+    accountHandle: string;
+    listingTitle?: string | null;
+    district?: string | null;
+    priceAzn?: number | null;
+    areaSqm?: number | null;
+    isInfoVideo?: boolean;
+  }) => {
+    const txt = params.commentText.trim();
+    if (!txt) return;
+    setAiBusyKey(params.key);
+    setAiErrors((prev) => ({ ...prev, [params.key]: "" }));
+    try {
+      const res = await fetch("/api/social/comments/reply-ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          commentText: txt,
+          platform: params.platform,
+          accountHandle: params.accountHandle,
+          listingTitle: params.listingTitle ?? null,
+          district: params.district ?? null,
+          priceAzn: params.priceAzn ?? null,
+          areaSqm: params.areaSqm ?? null,
+          isInfoVideo: Boolean(params.isInfoVideo),
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        reply?: string;
+        error?: string;
+      };
+      if (res.ok && json.ok && json.reply) {
+        setAiReplies((prev) => ({ ...prev, [params.key]: json.reply! }));
+      } else {
+        setAiErrors((prev) => ({
+          ...prev,
+          [params.key]: json.error || "AI cavabı hazırlana bilmədi.",
+        }));
+      }
+    } catch {
+      setAiErrors((prev) => ({
+        ...prev,
+        [params.key]: "Şəbəkə xətası baş verdi.",
+      }));
+    } finally {
+      setAiBusyKey(null);
+    }
+  };
+
   const totalPending = igPending.length + ttPending.length;
   const totalReplied = igReplied.length + ttReplied.length;
 
@@ -311,7 +368,32 @@ export function CommentTasksPanel({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => void handleCopy(g.groupKey, g.suggested_reply)}
+                    disabled={aiBusyKey === g.groupKey}
+                    onClick={() =>
+                      void handleGenerateAiReply({
+                        key: g.groupKey,
+                        commentText: g.texts.join(" | "),
+                        platform: "Instagram",
+                        accountHandle: g.account_handle,
+                        listingTitle: g.listing_title,
+                        isInfoVideo: String(g.listing_title || "")
+                          .toLowerCase()
+                          .includes("məlumat"),
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-violet-400/35 bg-violet-500/15 px-2.5 py-1 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/25 transition disabled:opacity-40"
+                  >
+                    <Sparkles className="h-3 w-3" />{" "}
+                    {aiBusyKey === g.groupKey ? "Yazılır..." : "AI Cavab"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopy(
+                        g.groupKey,
+                        aiReplies[g.groupKey] || g.suggested_reply
+                      )
+                    }
                     className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition"
                   >
                     {copiedId === g.groupKey ? (
@@ -352,14 +434,20 @@ export function CommentTasksPanel({
               </div>
 
               <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 leading-relaxed">
-                {g.suggested_reply}
+                {aiReplies[g.groupKey] || g.suggested_reply}
               </div>
+              {aiErrors[g.groupKey] && (
+                <p className="text-[11px] text-rose-300">{aiErrors[g.groupKey]}</p>
+              )}
             </div>
           ))}
 
           {ttPending.map((t) => {
             const draft = ttDrafts[t.key] ?? "";
-            const smartReply = draft.trim()
+            const isInfoVideo =
+              !(typeof t.price_azn === "number" && t.price_azn > 0) ||
+              String(t.listing_title || "").toLowerCase().includes("məlumat");
+            const fallbackReply = draft.trim()
               ? buildSmartCommentReply({
                   commentText: draft,
                   listingTitle: t.listing_title ?? null,
@@ -368,6 +456,7 @@ export function CommentTasksPanel({
                   areaSqm: t.area_sqm ?? null,
                 }).suggestedReply
               : "";
+            const activeReply = aiReplies[t.key] || fallbackReply;
             const listingLabel = [
               t.district,
               t.price_azn
@@ -422,23 +511,77 @@ export function CommentTasksPanel({
                   </div>
                 </div>
 
-                <input
-                  value={draft}
-                  onChange={(e) =>
-                    setTtDrafts((prev) => ({ ...prev, [t.key]: e.target.value }))
-                  }
-                  placeholder="TikTok şərhini bura yapışdır — bu elana uyğun hazır cavab dərhal çıxacaq..."
-                  className="w-full rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    value={draft}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTtDrafts((prev) => ({ ...prev, [t.key]: val }));
+                      if (aiReplies[t.key]) {
+                        setAiReplies((prev) => ({ ...prev, [t.key]: "" }));
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && draft.trim()) {
+                        e.preventDefault();
+                        void handleGenerateAiReply({
+                          key: t.key,
+                          commentText: draft,
+                          platform: "TikTok",
+                          accountHandle: t.account_handle,
+                          listingTitle: t.listing_title ?? null,
+                          district: t.district ?? null,
+                          priceAzn: t.price_azn ?? null,
+                          areaSqm: t.area_sqm ?? null,
+                          isInfoVideo,
+                        });
+                      }
+                    }}
+                    placeholder="TikTok şərhini bura yapışdır — Enter və ya AI Cavab bas..."
+                    className="flex-1 rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={!draft.trim() || aiBusyKey === t.key}
+                    onClick={() =>
+                      void handleGenerateAiReply({
+                        key: t.key,
+                        commentText: draft,
+                        platform: "TikTok",
+                        accountHandle: t.account_handle,
+                        listingTitle: t.listing_title ?? null,
+                        district: t.district ?? null,
+                        priceAzn: t.price_azn ?? null,
+                        areaSqm: t.area_sqm ?? null,
+                        isInfoVideo,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-500/15 px-3 py-2 text-[11px] font-semibold text-violet-200 hover:bg-violet-500/25 transition disabled:opacity-40 shrink-0"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {aiBusyKey === t.key ? "Yazılır..." : "AI Cavab"}
+                  </button>
+                </div>
 
-                {smartReply && (
+                {aiErrors[t.key] && (
+                  <p className="text-[11px] text-rose-300">{aiErrors[t.key]}</p>
+                )}
+
+                {activeReply && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2">
-                    <p className="text-xs text-emerald-100 flex-1 leading-relaxed">
-                      {smartReply}
-                    </p>
+                    <div className="flex-1 space-y-0.5">
+                      {aiReplies[t.key] && (
+                        <span className="inline-block text-[10px] font-semibold text-violet-300">
+                          ✨ AI cavab
+                        </span>
+                      )}
+                      <p className="text-xs text-emerald-100 leading-relaxed">
+                        {activeReply}
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => void handleCopy(t.key, smartReply)}
+                      onClick={() => void handleCopy(t.key, activeReply)}
                       className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition shrink-0"
                     >
                       {copiedId === t.key ? (

@@ -114,6 +114,19 @@ export function buildSmartCommentReply(
     };
   }
 
+  const isHowToCheckRegistry =
+    /(yoxla|reyestr|e-emlak|emlak\.gov|ASAN|asan xidm|baxmaq olar)/i.test(raw) &&
+    /kup[cç]a|[cç][ıi]xar[ıi][şs]|s[əe]n[əe]d|m[üu]lk/.test(text);
+
+  if (isHowToCheckRegistry) {
+    return {
+      intentCategory: "DOCUMENT_QUERY",
+      isIntentLead: false,
+      suggestedReply:
+        "Salam! Çıxarışın reyestr nömrəsi və ya qeydiyyat məlumatı ilə e-emlak.gov.az elektron xidmətindən, ya da birbaşa ASAN Xidmətdə Əmlak Məsələləri Dövlət Xidmətindən yoxlatmaq olar. Əsas məqam — yüklülük (girov/həbs) olmamasıdır.",
+    };
+  }
+
   if (isDocumentQuery) {
     return {
       intentCategory: "DOCUMENT_QUERY",
