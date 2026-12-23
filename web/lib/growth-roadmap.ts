@@ -1239,9 +1239,12 @@ export function buildGrowthRoadmapPayload(params: {
         remainingPlatforms,
       });
 
+      const candidateDraft = params.readyDraftItemsByNiche?.[chosenNiche] ?? null;
       const suggestedDraft = isInfoDay
-        ? null
-        : (params.readyDraftItemsByNiche?.[chosenNiche] ?? null);
+        ? String(candidateDraft?.bina_id || "").startsWith("INFO-")
+          ? candidateDraft
+          : null
+        : candidateDraft;
 
       daySlots.push({
         date_baku: dateBaku,
