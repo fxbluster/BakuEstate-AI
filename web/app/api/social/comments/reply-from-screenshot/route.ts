@@ -94,6 +94,8 @@ QAYDALAR:
 
 YALNIZ AŞAĞIDAKI JSON FORMATINDA CAVAB VER:
 {
+  "total_visible_comments": 6,
+  "own_reply_count": 3,
   "threads": [
     {
       "author": "istifadəçi adı",
@@ -104,7 +106,8 @@ YALNIZ AŞAĞIDAKI JSON FORMATINDA CAVAB VER:
       "reply": "kopyalayıb göndərməyə hazır təbii Azərbaycan dilində cavab"
     }
   ]
-}`;
+}
+(Qeyd: "total_visible_comments" — şəkildə başlıqda görünən ümumi yorum sayıdır, məs: "6 yorum"; "own_reply_count" — şəkildə bizim öz hesablarımızın yazdığı cavabların sayıdır.)`;
 
   try {
     const ai = new GoogleGenAI({ apiKey });
@@ -127,10 +130,29 @@ YALNIZ AŞAĞIDAKI JSON FORMATINDA CAVAB VER:
 
     const text = String(response.text || "").trim();
     const cleaned = text.replace(/^```json\s*/i, "").replace(/\s*```$/i, "").trim();
-    const parsed = JSON.parse(cleaned) as { threads?: ScreenshotCommentThread[] };
+    const parsed = JSON.parse(cleaned) as {
+      total_visible_comments?: number;
+      own_reply_count?: number;
+      threads?: ScreenshotCommentThread[];
+    };
     const threads = Array.isArray(parsed?.threads) ? parsed.threads : [];
+    const totalVisible =
+      typeof parsed?.total_visible_comments === "number" &&
+      Number.isFinite(parsed.total_visible_comments)
+        ? Math.max(0, Math.round(parsed.total_visible_comments))
+        : null;
+    const ownReplyCount =
+      typeof parsed?.own_reply_count === "number" &&
+      Number.isFinite(parsed.own_reply_count)
+        ? Math.max(0, Math.round(parsed.own_reply_count))
+        : 0;
 
-    return NextResponse.json({ ok: true, threads });
+    return NextResponse.json({
+      ok: true,
+      threads,
+      total_visible_comments: totalVisible,
+      own_reply_count: ownReplyCount,
+    });
   } catch (err) {
     return NextResponse.json(
       {

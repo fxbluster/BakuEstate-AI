@@ -18,6 +18,28 @@ import { buildSmartCommentReply } from "@/lib/comment-reply";
 import type { GrowthRoadmapPayload } from "@/lib/types";
 
 const TT_ACK_STORAGE_KEY = "bakuestate_tt_comment_acks_v1";
+const TT_OWN_STORAGE_KEY = "bakuestate_tt_own_replies_v1";
+
+function readTtNumMap(storageKey: string): Record<string, number> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, number>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTtNumMap(storageKey: string, map: Record<string, number>) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(map));
+  } catch {
+    // ignore quota errors
+  }
+}
 
 function resolveBraveProfile(accountHandle: string | null | undefined): string {
   const h = String(accountHandle || "").toLowerCase();
@@ -66,24 +88,11 @@ interface IgCommentGroup {
 }
 
 function readTtAcks(): Record<string, number> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(TT_ACK_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, number>;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return readTtNumMap(TT_ACK_STORAGE_KEY);
 }
 
 function writeTtAcks(map: Record<string, number>) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(TT_ACK_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore quota errors
-  }
+  writeTtNumMap(TT_ACK_STORAGE_KEY, map);
 }
 
 function groupIgComments(rows: IgCommentRow[]): IgCommentGroup[] {
@@ -139,6 +148,8 @@ export function CommentTasksPanel({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [ttAcks, setTtAcks] = useState<Record<string, number>>({});
+  const [ttOwnReplies, setTtOwnReplies] = useState<Record<string, number>>({});
+  const [ttCopiedReplyIds, setTtCopiedReplyIds] = useState<Record<string, string[]>>({});
   const [ttDrafts, setTtDrafts] = useState<Record<string, string>>({});
   const [aiReplies, setAiReplies] = useState<Record<string, string>>({});
   const [threadHistories, setThreadHistories] = useState<
@@ -164,6 +175,7 @@ export function CommentTasksPanel({
 
   useEffect(() => {
     setTtAcks(readTtAcks());
+    setTtOwnReplies(readTtNumMap(TT_OWN_STORAGE_KEY));
   }, []);
 
   const loadIgComments = useCallback(async () => {
@@ -207,18 +219,27 @@ export function CommentTasksPanel({
       .map((c) => {
         const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
         const acked = ttAcks[key] ?? 0;
+        const ownCount = ttOwnReplies[key] ?? 0;
+        const viewerComments = Math.max(0, c.comments - ownCount);
         const unread = Math.max(0, c.comments - acked);
-        return { ...c, key, unread, isReplied: unread === 0 };
+        return { ...c, key, ownCount, viewerComments, unread, isReplied: unread === 0 };
       });
-  }, [roadmap, ttAcks]);
+  }, [roadmap, ttAcks, ttOwnReplies]);
 
   const ttPending = useMemo(() => ttAll.filter((t) => !t.isReplied), [ttAll]);
   const ttReplied = useMemo(() => ttAll.filter((t) => t.isReplied), [ttAll]);
 
-  const handleCopy = async (id: string, text: string) => {
+  const handleCopy = async (id: string, text: string, trackTtKey?: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
+      if (trackTtKey) {
+        setTtCopiedReplyIds((prev) => {
+          const list = prev[trackTtKey] ?? [];
+          if (list.includes(id)) return prev;
+          return { ...prev, [trackTtKey]: [...list, id] };
+        });
+      }
       window.setTimeout(
         () => setCopiedId((prev) => (prev === id ? null : prev)),
         1800
@@ -250,10 +271,29 @@ export function CommentTasksPanel({
     }
   };
 
-  const handleSetTtReplied = (key: string, count: number) => {
-    const next = { ...ttAcks, [key]: count };
-    setTtAcks(next);
-    writeTtAcks(next);
+  const handleSetTtReplied = (key: string, currentTotal: number, reset = false) => {
+    if (reset) {
+      const next = { ...ttAcks, [key]: 0 };
+      setTtAcks(next);
+      writeTtAcks(next);
+      setTtCopiedReplyIds((prev) => ({ ...prev, [key]: [] }));
+      return;
+    }
+    const pendingCopied = (ttCopiedReplyIds[key] ?? []).length;
+    const nextAckTotal = Math.max(ttAcks[key] ?? 0, currentTotal + pendingCopied);
+    const nextAcks = { ...ttAcks, [key]: nextAckTotal };
+    setTtAcks(nextAcks);
+    writeTtAcks(nextAcks);
+
+    if (pendingCopied > 0) {
+      const nextOwn = {
+        ...ttOwnReplies,
+        [key]: (ttOwnReplies[key] ?? 0) + pendingCopied,
+      };
+      setTtOwnReplies(nextOwn);
+      writeTtNumMap(TT_OWN_STORAGE_KEY, nextOwn);
+      setTtCopiedReplyIds((prev) => ({ ...prev, [key]: [] }));
+    }
   };
 
   const handleReadScreenshot = async (params: {
@@ -291,6 +331,8 @@ export function CommentTasksPanel({
       });
       const json = (await res.json()) as {
         ok?: boolean;
+        total_visible_comments?: number | null;
+        own_reply_count?: number;
         threads?: Array<{
           author: string;
           latest_comment: string;
@@ -303,6 +345,23 @@ export function CommentTasksPanel({
       };
       if (res.ok && json.ok && Array.isArray(json.threads)) {
         setSsThreads((prev) => ({ ...prev, [params.key]: json.threads! }));
+        const seenOwn = Number(json.own_reply_count ?? 0);
+        if (seenOwn > (ttOwnReplies[params.key] ?? 0)) {
+          const nextOwn = { ...ttOwnReplies, [params.key]: seenOwn };
+          setTtOwnReplies(nextOwn);
+          writeTtNumMap(TT_OWN_STORAGE_KEY, nextOwn);
+        }
+        const allAnswered =
+          json.threads.length > 0 && json.threads.every((th) => !th.needs_reply);
+        if (allAnswered && typeof json.total_visible_comments === "number") {
+          const nextAck = Math.max(
+            ttAcks[params.key] ?? 0,
+            json.total_visible_comments
+          );
+          const nextAcks = { ...ttAcks, [params.key]: nextAck };
+          setTtAcks(nextAcks);
+          writeTtAcks(nextAcks);
+        }
       } else {
         setAiErrors((prev) => ({
           ...prev,
@@ -599,6 +658,11 @@ export function CommentTasksPanel({
                       className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition"
                     >
                       <CheckCircle2 className="h-3 w-3" /> Edildi
+                      {(ttCopiedReplyIds[t.key]?.length ?? 0) > 0 && (
+                        <span className="ml-0.5 font-mono text-[10px] text-emerald-300">
+                          (+{ttCopiedReplyIds[t.key].length} öz)
+                        </span>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -734,7 +798,7 @@ export function CommentTasksPanel({
                             <button
                               type="button"
                               onClick={() =>
-                                void handleCopy(`${t.key}-ss-${idx}`, th.reply)
+                                void handleCopy(`${t.key}-ss-${idx}`, th.reply, t.key)
                               }
                               className="inline-flex items-center gap-1 rounded-md border border-gold-400/40 bg-gold-500/15 px-2 py-0.5 text-[10px] font-semibold text-gold-200 hover:bg-gold-500/25"
                             >
@@ -803,7 +867,7 @@ export function CommentTasksPanel({
                     </div>
                     <button
                       type="button"
-                      onClick={() => void handleCopy(t.key, activeReply)}
+                      onClick={() => void handleCopy(t.key, activeReply, t.key)}
                       className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition shrink-0"
                     >
                       {copiedId === t.key ? (
@@ -877,7 +941,8 @@ export function CommentTasksPanel({
                   {t.account_handle}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  {t.comments} şərh · {t.date_baku}
+                  {t.viewerComments} izləyici şərhi
+                  {t.ownCount > 0 ? ` (${t.ownCount} öz cavabın çıxılıb)` : ""} · {t.date_baku}
                 </span>
                 <span className="text-[10px] text-emerald-300">✓ Edildi</span>
               </div>
@@ -892,7 +957,7 @@ export function CommentTasksPanel({
                 )}
                 <button
                   type="button"
-                  onClick={() => handleSetTtReplied(t.key, 0)}
+                  onClick={() => handleSetTtReplied(t.key, 0, true)}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
                 >
                   <RotateCcw className="h-3 w-3" /> Geri al
