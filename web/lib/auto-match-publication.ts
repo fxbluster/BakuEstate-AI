@@ -37,6 +37,44 @@ function formatPriceVariants(rawPrice: number | null | undefined): string[] {
   return Array.from(new Set([plain, spaced, comma, dotted]));
 }
 
+const INFO_STOP_WORDS = new Set([
+  "melumat",
+  "yoxsa",
+  "hansi",
+  "daha",
+  "ucun",
+  "olan",
+  "nece",
+  "kimi",
+  "bizi",
+  "izle",
+  "salam",
+]);
+
+function extractInfoTopicTokens(title: string): string[] {
+  const cleaned = normalizeText(title).replace(/^melumat\s*:\s*/i, "");
+  const parts = cleaned.split(/[^a-z0-9]+/g).filter(Boolean);
+  const seen = new Set<string>();
+  const tokens: string[] = [];
+  for (const part of parts) {
+    if (part.length < 4 || INFO_STOP_WORDS.has(part) || seen.has(part)) continue;
+    seen.add(part);
+    tokens.push(part);
+  }
+  return tokens;
+}
+
+function tokenMatchesCaption(normCaption: string, captionWords: Set<string>, token: string): boolean {
+  if (captionWords.has(token)) return true;
+  if (token.length >= 6) {
+    const stem = token.slice(0, 5);
+    for (const word of captionWords) {
+      if (word.startsWith(stem)) return true;
+    }
+  }
+  return token.length >= 5 && normCaption.includes(token);
+}
+
 export function scoreCaptionMatch(
   caption: string | null | undefined,
   listing: DraftListingCandidate
@@ -46,8 +84,30 @@ export function scoreCaptionMatch(
 
   let score = 0;
 
-  if (listing.bina_id && norm.includes(String(listing.bina_id).trim())) {
-    score += 3;
+  if (listing.bina_id) {
+    const binaNorm = normalizeText(String(listing.bina_id));
+    if (binaNorm && norm.includes(binaNorm)) {
+      score += 3;
+    }
+  }
+
+  const isInfoVideo = Boolean(
+    listing.bina_id && String(listing.bina_id).trim().toUpperCase().startsWith("INFO-")
+  );
+  if (isInfoVideo && listing.title) {
+    const topicTokens = extractInfoTopicTokens(listing.title);
+    if (topicTokens.length > 0) {
+      const captionWords = new Set(norm.split(/[^a-z0-9]+/g).filter(Boolean));
+      let hits = 0;
+      for (const tok of topicTokens) {
+        if (tokenMatchesCaption(norm, captionWords, tok)) {
+          hits += 1;
+        }
+      }
+      if (hits >= 2) {
+        score += Math.min(5, hits + 1);
+      }
+    }
   }
 
   const priceVariants = formatPriceVariants(

@@ -32,6 +32,45 @@ const DRAFTS: DraftListingCandidate[] = [
     canonical_niche: "LUXURY",
     latest_render_id: "rv-2",
   },
+  {
+    id: "info-1",
+    bina_id: "INFO-20261223-1",
+    title: "Məlumat: Kupçasız ev alarkən 3 təhlükəli tələ",
+    location: "Bakı",
+    district_normalized: null,
+    price: 0,
+    price_azn_normalized: 0,
+    area: null,
+    rooms: null,
+    canonical_niche: "AFFORDABLE",
+    latest_render_id: "rv-info-1",
+  },
+  {
+    id: "info-2",
+    bina_id: "INFO-20261223-2",
+    title: "Məlumat: Bakı yoxsa Xırdalan? Hansı daha sərfəlidir?",
+    location: "Bakı",
+    district_normalized: null,
+    price: 0,
+    price_azn_normalized: 0,
+    area: null,
+    rooms: null,
+    canonical_niche: "GENERAL",
+    latest_render_id: "rv-info-2",
+  },
+  {
+    id: "info-3",
+    bina_id: "INFO-20261223-3",
+    title: "Məlumat: Yeni yoxsa köhnə tikili? 5 illik fərq",
+    location: "Bakı",
+    district_normalized: null,
+    price: 0,
+    price_azn_normalized: 0,
+    area: null,
+    rooms: null,
+    canonical_niche: "LUXURY",
+    latest_render_id: "rv-info-3",
+  },
 ];
 
 describe("auto-match-publication", () => {
@@ -45,6 +84,35 @@ describe("auto-match-publication", () => {
     const caption = "20 Yanvar m. premium obyekt 1 100 000 AZN • 366 m2";
     const match = findBestDraftMatch(caption, "LUXURY", DRAFTS);
     expect(match?.id).toBe("l-2");
+  });
+
+  it("matches INFO-* video by case-insensitive bina_id", () => {
+    const match = findBestDraftMatch("Video kodu: info-20261223-1", "AFFORDABLE", DRAFTS);
+    expect(match?.id).toBe("info-1");
+  });
+
+  it("matches INFO-* videos by title topic words even without price/code", () => {
+    expect(
+      findBestDraftMatch(
+        "Ev alacaq dostuna göndər.\n\nKupçasız ev alarkən 3 əsas tələyə diqqət edin.",
+        "AFFORDABLE",
+        DRAFTS
+      )?.id
+    ).toBe("info-1");
+    expect(
+      findBestDraftMatch(
+        "Sizcə Bakıda 1 otaq, yoxsa Xırdalanda 3 otaq? Hansı daha sərfəli gəlir?",
+        "GENERAL",
+        DRAFTS
+      )?.id
+    ).toBe("info-2");
+    expect(
+      findBestDraftMatch(
+        "5 il sonra hansı daha çox qazandırır? Yeni tikili yoxsa köhnə tikili?",
+        "LUXURY",
+        DRAFTS
+      )?.id
+    ).toBe("info-3");
   });
 
   it("returns null when caption has insufficient matching signals", () => {
