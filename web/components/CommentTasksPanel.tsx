@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Copy,
   ExternalLink,
+  ImagePlus,
   MessageCircle,
   RefreshCw,
   RotateCcw,
@@ -145,6 +146,20 @@ export function CommentTasksPanel({
   >({});
   const [aiBusyKey, setAiBusyKey] = useState<string | null>(null);
   const [aiErrors, setAiErrors] = useState<Record<string, string>>({});
+  const [ssThreads, setSsThreads] = useState<
+    Record<
+      string,
+      Array<{
+        author: string;
+        latest_comment: string;
+        context_summary: string;
+        needs_reply: boolean;
+        is_follow_up: boolean;
+        reply: string;
+      }>
+    >
+  >({});
+  const [ssBusyKey, setSsBusyKey] = useState<string | null>(null);
   const [showReplied, setShowReplied] = useState(false);
 
   useEffect(() => {
@@ -239,6 +254,70 @@ export function CommentTasksPanel({
     const next = { ...ttAcks, [key]: count };
     setTtAcks(next);
     writeTtAcks(next);
+  };
+
+  const handleReadScreenshot = async (params: {
+    key: string;
+    file: File;
+    accountHandle: string;
+    listingTitle?: string | null;
+    district?: string | null;
+    priceAzn?: number | null;
+    areaSqm?: number | null;
+    isInfoVideo?: boolean;
+  }) => {
+    setSsBusyKey(params.key);
+    setAiErrors((prev) => ({ ...prev, [params.key]: "" }));
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Şəkil oxuna bilmədi."));
+        reader.readAsDataURL(params.file);
+      });
+      const res = await fetch("/api/social/comments/reply-from-screenshot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: dataUrl,
+          mimeType: params.file.type || "image/png",
+          accountHandle: params.accountHandle,
+          listingTitle: params.listingTitle ?? null,
+          district: params.district ?? null,
+          priceAzn: params.priceAzn ?? null,
+          areaSqm: params.areaSqm ?? null,
+          isInfoVideo: Boolean(params.isInfoVideo),
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        threads?: Array<{
+          author: string;
+          latest_comment: string;
+          context_summary: string;
+          needs_reply: boolean;
+          is_follow_up: boolean;
+          reply: string;
+        }>;
+        error?: string;
+      };
+      if (res.ok && json.ok && Array.isArray(json.threads)) {
+        setSsThreads((prev) => ({ ...prev, [params.key]: json.threads! }));
+      } else {
+        setAiErrors((prev) => ({
+          ...prev,
+          [params.key]: json.error || "Ekran görüntüsü oxuna bilmədi.",
+        }));
+      }
+    } catch (err) {
+      setAiErrors((prev) => ({
+        ...prev,
+        [params.key]:
+          err instanceof Error ? err.message : "Şəbəkə xətası baş verdi.",
+      }));
+    } finally {
+      setSsBusyKey(null);
+    }
   };
 
   const handleGenerateAiReply = async (params: {
@@ -524,7 +603,7 @@ export function CommentTasksPanel({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
                     value={draft}
                     onChange={(e) => {
@@ -532,6 +611,29 @@ export function CommentTasksPanel({
                       setTtDrafts((prev) => ({ ...prev, [t.key]: val }));
                       if (aiReplies[t.key]) {
                         setAiReplies((prev) => ({ ...prev, [t.key]: "" }));
+                      }
+                    }}
+                    onPaste={(e) => {
+                      const items = e.clipboardData?.items;
+                      if (!items) return;
+                      for (let i = 0; i < items.length; i++) {
+                        if (items[i].type.startsWith("image/")) {
+                          const file = items[i].getAsFile();
+                          if (file) {
+                            e.preventDefault();
+                            void handleReadScreenshot({
+                              key: t.key,
+                              file,
+                              accountHandle: t.account_handle,
+                              listingTitle: t.listing_title ?? null,
+                              district: t.district ?? null,
+                              priceAzn: t.price_azn ?? null,
+                              areaSqm: t.area_sqm ?? null,
+                              isInfoVideo,
+                            });
+                            break;
+                          }
+                        }
                       }
                     }}
                     onKeyDown={(e) => {
@@ -550,9 +652,34 @@ export function CommentTasksPanel({
                         });
                       }
                     }}
-                    placeholder="TikTok şərhini bura yapışdır — Enter və ya AI Cavab bas..."
-                    className="flex-1 rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
+                    placeholder="Şərh yapışdır və ya ekran görüntüsünü Ctrl+V et..."
+                    className="flex-1 min-w-[200px] rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
                   />
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-2 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition shrink-0">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    <span>{ssBusyKey === t.key ? "Oxunur..." : "SS Yüklə"}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={ssBusyKey === t.key}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        void handleReadScreenshot({
+                          key: t.key,
+                          file,
+                          accountHandle: t.account_handle,
+                          listingTitle: t.listing_title ?? null,
+                          district: t.district ?? null,
+                          priceAzn: t.price_azn ?? null,
+                          areaSqm: t.area_sqm ?? null,
+                          isInfoVideo,
+                        });
+                      }}
+                    />
+                  </label>
                   <button
                     type="button"
                     disabled={!draft.trim() || aiBusyKey === t.key}
@@ -575,6 +702,71 @@ export function CommentTasksPanel({
                     {aiBusyKey === t.key ? "Yazılır..." : "AI Cavab"}
                   </button>
                 </div>
+
+                {(ssThreads[t.key]?.length ?? 0) > 0 && (
+                  <div className="space-y-2 rounded-lg border border-sky-500/25 bg-obsidian-900/70 p-2.5">
+                    {ssThreads[t.key].map((th, idx) => (
+                      <div
+                        key={`${t.key}-ss-${idx}`}
+                        className={`rounded-lg border px-3 py-2 text-xs space-y-1.5 ${
+                          th.needs_reply
+                            ? "border-emerald-500/30 bg-emerald-500/10"
+                            : "border-white/[0.06] bg-obsidian-950/50 opacity-70"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-amber-200">
+                              {th.author}
+                            </span>
+                            {th.is_follow_up && (
+                              <span className="rounded bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-violet-200">
+                                Davam
+                              </span>
+                            )}
+                            {!th.needs_reply && (
+                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                                Artıq cavablanıb ✓
+                              </span>
+                            )}
+                          </div>
+                          {th.needs_reply && th.reply && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleCopy(`${t.key}-ss-${idx}`, th.reply)
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-gold-400/40 bg-gold-500/15 px-2 py-0.5 text-[10px] font-semibold text-gold-200 hover:bg-gold-500/25"
+                            >
+                              {copiedId === `${t.key}-ss-${idx}` ? (
+                                <>
+                                  <Check className="h-3 w-3" /> Kopyalandı
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" /> Kopyala
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-300">
+                          “{th.latest_comment}”
+                        </p>
+                        {th.context_summary && (
+                          <p className="text-[10px] text-slate-400">
+                            {th.context_summary}
+                          </p>
+                        )}
+                        {th.needs_reply && th.reply && (
+                          <p className="text-xs text-emerald-100 leading-relaxed">
+                            {th.reply}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {aiErrors[t.key] && (
                   <p className="text-[11px] text-rose-300">{aiErrors[t.key]}</p>
