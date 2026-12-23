@@ -36,7 +36,7 @@ export async function loadUnpublishedDraftCandidates(
         .in("pipeline_status", ["DRAFT_READY", "DISPATCHED"]),
       supabase
         .from("render_versions")
-        .select("id, listing_id, status")
+        .select("id, listing_id, status, ab_metadata")
         .eq("agency_id", agencyId)
         .eq("status", "COMPLETED")
         .order("version_num", { ascending: false }),
@@ -56,11 +56,25 @@ export async function loadUnpublishedDraftCandidates(
       .filter(Boolean)
   );
 
-  const renderByListing = new Map<string, string>();
+  const renderByListing = new Map<
+    string,
+    { id: string; custom_caption: string | null }
+  >();
   for (const rv of latestRenders ?? []) {
     const lid = String(rv.listing_id || "");
     if (lid && !renderByListing.has(lid)) {
-      renderByListing.set(lid, String(rv.id));
+      const meta =
+        rv.ab_metadata && typeof rv.ab_metadata === "object"
+          ? (rv.ab_metadata as Record<string, unknown>)
+          : null;
+      const customCaption =
+        typeof meta?.caption_az === "string" && meta.caption_az.trim()
+          ? meta.caption_az.trim()
+          : null;
+      renderByListing.set(lid, {
+        id: String(rv.id),
+        custom_caption: customCaption,
+      });
     }
   }
 
@@ -68,8 +82,8 @@ export async function loadUnpublishedDraftCandidates(
   for (const l of draftListings ?? []) {
     const lid = String(l.id);
     if (publishedListingIds.has(lid)) continue;
-    const latestRenderId = renderByListing.get(lid) ?? null;
-    if (!latestRenderId) continue;
+    const latestRender = renderByListing.get(lid) ?? null;
+    if (!latestRender) continue;
     candidates.push({
       id: lid,
       bina_id: l.bina_id ? String(l.bina_id) : null,
@@ -82,7 +96,8 @@ export async function loadUnpublishedDraftCandidates(
       area: l.area !== null ? Number(l.area) : null,
       rooms: l.rooms !== null ? Number(l.rooms) : null,
       canonical_niche: l.canonical_niche ?? "GENERAL",
-      latest_render_id: latestRenderId,
+      latest_render_id: latestRender.id,
+      custom_caption: latestRender.custom_caption,
     });
   }
 

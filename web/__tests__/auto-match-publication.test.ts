@@ -44,6 +44,8 @@ const DRAFTS: DraftListingCandidate[] = [
     rooms: null,
     canonical_niche: "AFFORDABLE",
     latest_render_id: "rv-info-1",
+    custom_caption:
+      "Ev axtaran dostuna göndər və yadda saxla.\nQiymətə yox, əvvəl sənədə baxmaq lazımdır — boşuna problem yaşamayasınız.\n\n#bakıevlər #kupça #evalmaq #emlakbaku #daşınmazəmlak",
   },
   {
     id: "info-2",
@@ -57,6 +59,8 @@ const DRAFTS: DraftListingCandidate[] = [
     rooms: null,
     canonical_niche: "GENERAL",
     latest_render_id: "rv-info-2",
+    custom_caption:
+      "Sənin üçün vacib olan nədir: məsafə, yoxsa rahatlıq?\nŞəhərdə 20 dəqiqəlik yol, yoxsa Xırdalanda daha geniş otaqlar — əslində hər kəsin gündəlik həyatından asılıdır.\n\n#bakı #xırdalan #mənzil #emlakbaku #daşınmazəmlak",
   },
   {
     id: "info-3",
@@ -70,6 +74,8 @@ const DRAFTS: DraftListingCandidate[] = [
     rooms: null,
     canonical_niche: "LUXURY",
     latest_render_id: "rv-info-3",
+    custom_caption:
+      "Bir gün mənzil alanda işinə yarayar — indidən yadda saxla.\nÇoxu yalnız ilk günkü qiymətə baxır, amma 5 il sonrakı təmir və bazar dəyəri fərqi tamamilə dəyişir.\n\n#yenitikili #köhnətikili #bakıevlər #emlakbaku #daşınmazəmlak",
   },
 ];
 
@@ -89,6 +95,30 @@ describe("auto-match-publication", () => {
   it("matches INFO-* video by case-insensitive bina_id", () => {
     const match = findBestDraftMatch("Video kodu: info-20261223-1", "AFFORDABLE", DRAFTS);
     expect(match?.id).toBe("info-1");
+  });
+
+  it("matches INFO-* videos by their exact ab_metadata.caption_az text", () => {
+    expect(
+      findBestDraftMatch(
+        "Ev axtaran dostuna göndər və yadda saxla.\nQiymətə yox, əvvəl sənədə baxmaq lazımdır — boşuna problem yaşamayasınız.\n\n#bakıevlər #kupça #evalmaq #emlakbaku #daşınmazəmlak",
+        "AFFORDABLE",
+        DRAFTS
+      )?.id
+    ).toBe("info-1");
+    expect(
+      findBestDraftMatch(
+        "Sənin üçün vacib olan nədir: məsafə, yoxsa rahatlıq?\nŞəhərdə 20 dəqiqəlik yol, yoxsa Xırdalanda daha geniş otaqlar — əslində hər kəsin gündəlik həyatından asılıdır.",
+        "GENERAL",
+        DRAFTS
+      )?.id
+    ).toBe("info-2");
+    expect(
+      findBestDraftMatch(
+        "Bir gün mənzil alanda işinə yarayar — indidən yadda saxla.\nÇoxu yalnız ilk günkü qiymətə baxır, amma 5 il sonrakı təmir və bazar dəyəri fərqi tamamilə dəyişir.\n\n#yenitikili #köhnətikili",
+        "LUXURY",
+        DRAFTS
+      )?.id
+    ).toBe("info-3");
   });
 
   it("matches INFO-* videos by title topic words even without price/code", () => {

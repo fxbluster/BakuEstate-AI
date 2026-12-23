@@ -10,6 +10,7 @@ export interface DraftListingCandidate {
   rooms: number | null;
   canonical_niche: string | null;
   latest_render_id: string | null;
+  custom_caption?: string | null;
 }
 
 function normalizeText(raw: string): string {
@@ -94,18 +95,56 @@ export function scoreCaptionMatch(
   const isInfoVideo = Boolean(
     listing.bina_id && String(listing.bina_id).trim().toUpperCase().startsWith("INFO-")
   );
-  if (isInfoVideo && listing.title) {
-    const topicTokens = extractInfoTopicTokens(listing.title);
-    if (topicTokens.length > 0) {
-      const captionWords = new Set(norm.split(/[^a-z0-9]+/g).filter(Boolean));
-      let hits = 0;
-      for (const tok of topicTokens) {
-        if (tokenMatchesCaption(norm, captionWords, tok)) {
-          hits += 1;
+  if (isInfoVideo || listing.custom_caption) {
+    const rawCustom = String(listing.custom_caption || "").trim();
+    const customNorm = normalizeText(rawCustom);
+    if (customNorm) {
+      const customLines = rawCustom
+        .split(/\r?\n/)
+        .map((l) => normalizeText(l.replace(/#\S+/g, "")))
+        .filter((l) => l.length >= 16);
+      const customBodyNoTags = customNorm.replace(/#\S+/g, "").replace(/\s+/g, " ").trim();
+      const postNoTags = norm.replace(/#\S+/g, "").replace(/\s+/g, " ").trim();
+
+      if (
+        (customBodyNoTags.length >= 20 && postNoTags.includes(customBodyNoTags)) ||
+        customLines.some((line) => postNoTags.includes(line))
+      ) {
+        score += 5;
+      } else {
+        const refWords = Array.from(
+          new Set(
+            customNorm
+              .split(/[^a-z0-9]+/g)
+              .filter((w) => w.length >= 4 && !INFO_STOP_WORDS.has(w))
+          )
+        );
+        if (refWords.length > 0) {
+          const captionWords = new Set(norm.split(/[^a-z0-9]+/g).filter(Boolean));
+          let hits = 0;
+          for (const w of refWords) {
+            if (tokenMatchesCaption(norm, captionWords, w)) hits += 1;
+          }
+          if (hits >= 3 || (hits >= 2 && hits / refWords.length >= 0.35)) {
+            score += Math.min(5, hits + 1);
+          }
         }
       }
-      if (hits >= 2) {
-        score += Math.min(5, hits + 1);
+    }
+
+    if (isInfoVideo && listing.title && score < 3) {
+      const topicTokens = extractInfoTopicTokens(listing.title);
+      if (topicTokens.length > 0) {
+        const captionWords = new Set(norm.split(/[^a-z0-9]+/g).filter(Boolean));
+        let hits = 0;
+        for (const tok of topicTokens) {
+          if (tokenMatchesCaption(norm, captionWords, tok)) {
+            hits += 1;
+          }
+        }
+        if (hits >= 2) {
+          score += Math.min(5, hits + 1);
+        }
       }
     }
   }
