@@ -817,6 +817,7 @@ export interface GrowthRoadmapPayload {
   scheduled_times?: Partial<Record<ActiveChannelNiche | SlotKey | string, string>>;
   is_info_day_today?: boolean;
   is_weekly_review_day?: boolean;
+  tt_comment_acks?: Record<string, { acked_total: number; own_replies: number }>;
 }
 
 export interface TikTokAccountInsightsSummary {

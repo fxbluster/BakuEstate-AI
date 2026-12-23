@@ -174,9 +174,22 @@ export function CommentTasksPanel({
   const [showReplied, setShowReplied] = useState(false);
 
   useEffect(() => {
-    setTtAcks(readTtAcks());
-    setTtOwnReplies(readTtNumMap(TT_OWN_STORAGE_KEY));
-  }, []);
+    const localAcks = readTtAcks();
+    const localOwn = readTtNumMap(TT_OWN_STORAGE_KEY);
+    const serverAcks = roadmap?.tt_comment_acks ?? {};
+    const mergedAcks: Record<string, number> = { ...localAcks };
+    const mergedOwn: Record<string, number> = { ...localOwn };
+    for (const [k, v] of Object.entries(serverAcks)) {
+      if (v && typeof v.acked_total === "number") {
+        mergedAcks[k] = Math.max(mergedAcks[k] ?? 0, v.acked_total);
+      }
+      if (v && typeof v.own_replies === "number") {
+        mergedOwn[k] = Math.max(mergedOwn[k] ?? 0, v.own_replies);
+      }
+    }
+    setTtAcks(mergedAcks);
+    setTtOwnReplies(mergedOwn);
+  }, [roadmap?.tt_comment_acks]);
 
   const loadIgComments = useCallback(async () => {
     setLoading(true);
@@ -271,12 +284,25 @@ export function CommentTasksPanel({
     }
   };
 
+  const persistTtAck = (key: string, ackedTotal: number, ownReplies: number) => {
+    void fetch("/api/social/comments/tt-ack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        key,
+        acked_total: ackedTotal,
+        own_replies: ownReplies,
+      }),
+    }).catch(() => {});
+  };
+
   const handleSetTtReplied = (key: string, currentTotal: number, reset = false) => {
     if (reset) {
       const next = { ...ttAcks, [key]: 0 };
       setTtAcks(next);
       writeTtAcks(next);
       setTtCopiedReplyIds((prev) => ({ ...prev, [key]: [] }));
+      persistTtAck(key, 0, ttOwnReplies[key] ?? 0);
       return;
     }
     const pendingCopied = (ttCopiedReplyIds[key] ?? []).length;
@@ -285,15 +311,17 @@ export function CommentTasksPanel({
     setTtAcks(nextAcks);
     writeTtAcks(nextAcks);
 
+    const nextOwnCount = (ttOwnReplies[key] ?? 0) + pendingCopied;
     if (pendingCopied > 0) {
       const nextOwn = {
         ...ttOwnReplies,
-        [key]: (ttOwnReplies[key] ?? 0) + pendingCopied,
+        [key]: nextOwnCount,
       };
       setTtOwnReplies(nextOwn);
       writeTtNumMap(TT_OWN_STORAGE_KEY, nextOwn);
       setTtCopiedReplyIds((prev) => ({ ...prev, [key]: [] }));
     }
+    persistTtAck(key, nextAckTotal, nextOwnCount);
   };
 
   const handleReadScreenshot = async (params: {
@@ -346,8 +374,9 @@ export function CommentTasksPanel({
       if (res.ok && json.ok && Array.isArray(json.threads)) {
         setSsThreads((prev) => ({ ...prev, [params.key]: json.threads! }));
         const seenOwn = Number(json.own_reply_count ?? 0);
-        if (seenOwn > (ttOwnReplies[params.key] ?? 0)) {
-          const nextOwn = { ...ttOwnReplies, [params.key]: seenOwn };
+        const nextOwnCount = Math.max(ttOwnReplies[params.key] ?? 0, seenOwn);
+        if (nextOwnCount > (ttOwnReplies[params.key] ?? 0)) {
+          const nextOwn = { ...ttOwnReplies, [params.key]: nextOwnCount };
           setTtOwnReplies(nextOwn);
           writeTtNumMap(TT_OWN_STORAGE_KEY, nextOwn);
         }
@@ -361,6 +390,9 @@ export function CommentTasksPanel({
           const nextAcks = { ...ttAcks, [params.key]: nextAck };
           setTtAcks(nextAcks);
           writeTtAcks(nextAcks);
+          persistTtAck(params.key, nextAck, nextOwnCount);
+        } else if (nextOwnCount > (ttOwnReplies[params.key] ?? 0)) {
+          persistTtAck(params.key, ttAcks[params.key] ?? 0, nextOwnCount);
         }
       } else {
         setAiErrors((prev) => ({

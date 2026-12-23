@@ -282,5 +282,9 @@ export async function loadAgencyGrowthRoadmap(
   if (socialSyncHealth && typeof socialSyncHealth === "object") {
     roadmap.social_sync_health = socialSyncHealth as typeof roadmap.social_sync_health;
   }
+  const ttCommentAcks = nicheRules.tt_comment_acks;
+  if (ttCommentAcks && typeof ttCommentAcks === "object" && !Array.isArray(ttCommentAcks)) {
+    roadmap.tt_comment_acks = ttCommentAcks as typeof roadmap.tt_comment_acks;
+  }
   return roadmap;
 }
