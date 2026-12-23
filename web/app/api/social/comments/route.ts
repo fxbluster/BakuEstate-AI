@@ -36,7 +36,18 @@ export async function GET(request: Request) {
     );
   }
 
-  const comments = (rows || []).map((r: Record<string, unknown>) => {
+  const ownHandles = new Set([
+    "baku.serfeli.evler",
+    "bakuestate.official",
+    "bakuestate.premium",
+  ]);
+
+  const comments = (rows || [])
+    .filter((r: Record<string, unknown>) => {
+      const author = String(r.author_handle || "").replace(/^@/, "").toLowerCase();
+      return !ownHandles.has(author);
+    })
+    .map((r: Record<string, unknown>) => {
     const pubRaw = r.publications as
       | Record<string, unknown>
       | Array<Record<string, unknown>>

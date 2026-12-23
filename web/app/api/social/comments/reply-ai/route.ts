@@ -14,6 +14,7 @@ interface ReplyAiBody {
   priceAzn?: number | null;
   areaSqm?: number | null;
   isInfoVideo?: boolean;
+  threadHistory?: Array<{ role?: "user" | "admin"; text?: string }>;
 }
 
 export async function POST(request: Request) {
@@ -59,16 +60,27 @@ export async function POST(request: Request) {
     `Video növü: ${isInfoVideo ? "Məlumat / maarifləndirici video" : "Satış elanı"}`,
   ].filter(Boolean);
 
+  const rawHistory = Array.isArray(body.threadHistory) ? body.threadHistory : [];
+  const cleanHistory = rawHistory
+    .filter((m) => m && typeof m.text === "string" && m.text.trim())
+    .slice(-6)
+    .map((m) => `${m.role === "admin" ? "Admin (biz)" : "İzləyici"}: "${String(m.text).trim()}"`);
+  const historyBlock =
+    cleanHistory.length > 0
+      ? `\nƏVVƏLKİ YAZIŞMA (davam edən dialoq):\n${cleanHistory.join("\n")}\n`
+      : "";
+  const isFollowUp = cleanHistory.length > 0;
+
   const prompt = `Sən Bakı daşınmaz əmlak səhifəsinin (${body.accountHandle || "@bakuestate.official"}) sosial media adminisən.
 Aşağıdakı şərhə qısa, təbii, səmimi və FAYDALI Azərbaycan dilində cavab yaz (maksimum 1-2 cümlə, dırnaqsız, təkcə hazır cavab mətni).
 
 KONTEKST:
-${contextLines.join("\n")}
-
-İZLƏYİCİNİN ŞƏRHİ:
+${contextLines.join("\n")}${historyBlock}
+İZLƏYİCİNİN ${isFollowUp ? "YENİ / TƏKRAR" : ""} ŞƏRHİ:
 "${commentText}"
 
 QAYDALAR:
+${isFollowUp ? "- Bu izləyici ilə artıq söhbət gedir! Yenidən 'Salam!' yazma; birbaşa əvvəlki fikrə bağlanıb dialoqu təbii şəkildə davam etdir (məs: qısa bir sualla qarşı tərəfi danışdır)." : "- İlk cavabdırsa səmimi və qısa gir."}
 - Əgər şərh məlumat/sual xarakterlidirsə (məs: sənəd, çıxarış, reyestr, bazar, kredit, qayda), suala BİRBAŞA və konkret cavab ver.
 - Məlumat videosundadırsa reklam etmə və məcbur WhatsApp nömrəsi yazma — yalnız izləyici özü almaq/satmaq/əlaqə istəsə WhatsApp yaz (${DEFAULT_WHATSAPP}).
 - Satış elanıdırsa və qiymət/sahə/baxış soruşulursa, verilmiş rəqəmləri dəqiq yaz və baxış üçün WhatsApp (${DEFAULT_WHATSAPP}) qeyd et.

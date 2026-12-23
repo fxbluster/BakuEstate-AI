@@ -355,7 +355,7 @@ export async function POST(request: Request) {
       updatedCount += 1;
     }
 
-    // Fetch actual Instagram comment texts & generate ready-to-send replies
+    // Fetch actual Instagram comment texts, exclude our own accounts, & count only external comments
     if (commentsCount > 0 && cred?.access_token) {
       try {
         const tokenParam = encodeURIComponent(cred.access_token);
@@ -371,6 +371,12 @@ export async function POST(request: Request) {
           )
             .replace(/^@/, "")
             .toLowerCase();
+          const ownHandles = new Set([
+            "baku.serfeli.evler",
+            "bakuestate.official",
+            "bakuestate.premium",
+            ...(ownHandle ? [ownHandle] : []),
+          ]);
           const listingRaw = (pub as { listings?: unknown }).listings as
             | Record<string, unknown>
             | Array<Record<string, unknown>>
@@ -378,6 +384,7 @@ export async function POST(request: Request) {
             | undefined;
           const listing = Array.isArray(listingRaw) ? listingRaw[0] : listingRaw;
 
+          let externalCommentCount = 0;
           for (const c of commJson.data as Array<{
             id?: string;
             username?: string;
@@ -388,7 +395,8 @@ export async function POST(request: Request) {
             const cText = String(c.text || "").trim();
             const cUser = String(c.username || "").trim().replace(/^@/, "");
             if (!cid || !cText || !cUser) continue;
-            if (ownHandle && cUser.toLowerCase() === ownHandle) continue;
+            if (ownHandles.has(cUser.toLowerCase())) continue;
+            externalCommentCount += 1;
 
             const smart = buildSmartCommentReply({
               commentText: cText,
@@ -415,6 +423,15 @@ export async function POST(request: Request) {
               }
             );
             if (!rpcErr) commentsSyncedCount += 1;
+          }
+
+          // Store only non-owner top-level comment count so our own replies don't trigger alerts
+          if (externalCommentCount !== commentsCount) {
+            await supabase
+              .from("publications")
+              .update({ comments_count: externalCommentCount })
+              .eq("id", pub.id)
+              .eq("agency_id", agencyId);
           }
         }
       } catch {

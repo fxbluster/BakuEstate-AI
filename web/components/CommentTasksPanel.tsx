@@ -140,6 +140,9 @@ export function CommentTasksPanel({
   const [ttAcks, setTtAcks] = useState<Record<string, number>>({});
   const [ttDrafts, setTtDrafts] = useState<Record<string, string>>({});
   const [aiReplies, setAiReplies] = useState<Record<string, string>>({});
+  const [threadHistories, setThreadHistories] = useState<
+    Record<string, Array<{ role: "user" | "admin"; text: string }>>
+  >({});
   const [aiBusyKey, setAiBusyKey] = useState<string | null>(null);
   const [aiErrors, setAiErrors] = useState<Record<string, string>>({});
   const [showReplied, setShowReplied] = useState(false);
@@ -251,6 +254,7 @@ export function CommentTasksPanel({
   }) => {
     const txt = params.commentText.trim();
     if (!txt) return;
+    const priorHistory = threadHistories[params.key] ?? [];
     setAiBusyKey(params.key);
     setAiErrors((prev) => ({ ...prev, [params.key]: "" }));
     try {
@@ -266,6 +270,7 @@ export function CommentTasksPanel({
           priceAzn: params.priceAzn ?? null,
           areaSqm: params.areaSqm ?? null,
           isInfoVideo: Boolean(params.isInfoVideo),
+          threadHistory: priorHistory,
         }),
       });
       const json = (await res.json()) as {
@@ -275,6 +280,14 @@ export function CommentTasksPanel({
       };
       if (res.ok && json.ok && json.reply) {
         setAiReplies((prev) => ({ ...prev, [params.key]: json.reply! }));
+        setThreadHistories((prev) => ({
+          ...prev,
+          [params.key]: [
+            ...(prev[params.key] ?? []),
+            { role: "user" as const, text: txt },
+            { role: "admin" as const, text: json.reply! },
+          ].slice(-6),
+        }));
       } else {
         setAiErrors((prev) => ({
           ...prev,
@@ -565,6 +578,23 @@ export function CommentTasksPanel({
 
                 {aiErrors[t.key] && (
                   <p className="text-[11px] text-rose-300">{aiErrors[t.key]}</p>
+                )}
+
+                {(threadHistories[t.key]?.length ?? 0) >= 2 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-obsidian-900/60 px-2.5 py-1.5 text-[11px] text-slate-400">
+                    <span>
+                      Söhbət yadda saxlanılır ({Math.floor((threadHistories[t.key]?.length ?? 0) / 2)} cavab) — növbəti şərhi yapışdıranda davamını yazacaq
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setThreadHistories((prev) => ({ ...prev, [t.key]: [] }))
+                      }
+                      className="text-slate-300 underline hover:text-white"
+                    >
+                      Sıfırla
+                    </button>
+                  </div>
                 )}
 
                 {activeReply && (
