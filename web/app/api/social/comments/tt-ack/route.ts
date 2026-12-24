@@ -14,7 +14,12 @@ function mergeThreads(
   prev: SavedTtThread[] | undefined,
   incoming: SavedTtThread[]
 ): SavedTtThread[] {
-  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
   const map = new Map<string, SavedTtThread>();
   for (const t of prev ?? []) {
     if (!t?.author || !t?.latest_comment) continue;
