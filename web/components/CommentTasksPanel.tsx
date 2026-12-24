@@ -344,7 +344,7 @@ export function CommentTasksPanel({
       return;
     }
     const pendingCopied = (ttCopiedReplyIds[key] ?? []).length;
-    const nextAckTotal = Math.max(ttAcks[key] ?? 0, currentTotal + pendingCopied);
+    const nextAckTotal = Math.max(ttAcks[key] ?? 0, currentTotal);
     const nextAcks = { ...ttAcks, [key]: nextAckTotal };
     setTtAcks(nextAcks);
     writeTtAcks(nextAcks);
