@@ -1788,26 +1788,29 @@ export function DashboardClient({
               </span>
             </div>
             <div className="flex items-center gap-2">
-              {initialRoadmap?.is_info_day_today && (
-                <button
-                  type="button"
-                  disabled={infoJobBusy || infoJob?.status === "PENDING" || infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"}
-                  onClick={() => void handleTriggerInfoVideos()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 disabled:opacity-60"
-                >
-                  {infoJobBusy
-                    ? "Göndərilir..."
-                    : infoJob?.status === "PENDING"
-                      ? "AntiGravity gözlənilir"
-                      : infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"
-                        ? "Hazırlanır..."
-                        : infoJob?.status === "COMPLETED"
-                          ? "3/3 Hazır ✓"
-                          : infoJob?.status === "FAILED"
-                            ? "Xəta — Yenidən cəhd et"
-                            : "Məlumat Videolarını Hazırla"}
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={infoJobBusy || infoJob?.status === "PENDING" || infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"}
+                onClick={() => void handleTriggerInfoVideos()}
+                title={
+                  initialRoadmap?.is_info_day_today
+                    ? "Bu günün 3 məlumat videosunu hazırla"
+                    : "Növbəti Məlumat günü üçün 3 videonu əvvəlcədən hazırla"
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 disabled:opacity-60"
+              >
+                {infoJobBusy
+                  ? "Göndərilir..."
+                  : infoJob?.status === "PENDING"
+                    ? "AntiGravity gözlənilir"
+                    : infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"
+                      ? "Hazırlanır..."
+                      : infoJob?.status === "COMPLETED"
+                        ? "3/3 Hazır ✓"
+                        : infoJob?.status === "FAILED"
+                          ? "Xəta — Yenidən cəhd et"
+                          : "Məlumat Videolarını Hazırla"}
+              </button>
               <Link
                 href="/analytics?tab=roadmap"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-gold-300 hover:text-gold-200"
