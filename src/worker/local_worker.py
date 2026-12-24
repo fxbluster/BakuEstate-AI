@@ -2348,6 +2348,12 @@ class BakuLocalWorker:
         Returns dict with keys: 'status', 'price', 'price_dropped'.
         """
         clean_id = str(bina_id).strip()
+        if clean_id.upper().startswith("INFO-"):
+            return {
+                "status": "ACTIVE",
+                "price": current_price,
+                "price_dropped": False,
+            }
         scraper = getattr(self.pipeline, "scraper", None)
         if not scraper:
             scraper = getattr(self, "bina_scraper", None)
