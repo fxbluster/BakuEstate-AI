@@ -383,10 +383,6 @@ export function CommentTasksPanel({
       const existingForKey = ssThreads[params.key] ?? [];
       const normKey = (a: string, c: string) =>
         `${a.toLowerCase().trim()}::${c.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()}`;
-      const knownComments = existingForKey.map((t) => ({
-        author: t.author,
-        latest_comment: t.latest_comment,
-      }));
       const res = await fetch("/api/social/comments/reply-from-screenshot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -399,7 +395,6 @@ export function CommentTasksPanel({
           priceAzn: params.priceAzn ?? null,
           areaSqm: params.areaSqm ?? null,
           isInfoVideo: Boolean(params.isInfoVideo),
-          knownComments,
         }),
       });
       const json = (await res.json()) as {
@@ -418,20 +413,28 @@ export function CommentTasksPanel({
         error?: string;
       };
       if (res.ok && json.ok && Array.isArray(json.threads)) {
-        const existingMap = new Map(
+        // Merge incoming screenshot threads into existing saved threads so nothing disappears
+        const mergedMap = new Map(
           existingForKey.map((t) => [normKey(t.author, t.latest_comment), t])
         );
-        const filteredThreads = json.threads.map((th) => {
-          const prev = existingMap.get(normKey(th.author, th.latest_comment));
-          if (prev && !prev.needs_reply) {
-            return {
+        for (const th of json.threads) {
+          const nk = normKey(th.author, th.latest_comment);
+          const prev = mergedMap.get(nk);
+          if (prev) {
+            mergedMap.set(nk, {
               ...prev,
-              needs_reply: false,
-            };
+              needs_reply: th.needs_reply,
+              action_hint: th.action_hint ?? prev.action_hint,
+              reply: th.reply || prev.reply,
+              context_summary: th.context_summary || prev.context_summary,
+              is_follow_up: th.is_follow_up || prev.is_follow_up,
+            });
+          } else {
+            mergedMap.set(nk, th);
           }
-          return th;
-        });
-        setSsThreads((prev) => ({ ...prev, [params.key]: filteredThreads }));
+        }
+        const mergedThreads = Array.from(mergedMap.values());
+        setSsThreads((prev) => ({ ...prev, [params.key]: mergedThreads }));
         const seenOwn = Number(json.own_reply_count ?? 0);
         const nextOwnCount = Math.max(ttOwnReplies[params.key] ?? 0, seenOwn);
         if (nextOwnCount > (ttOwnReplies[params.key] ?? 0)) {
@@ -443,7 +446,7 @@ export function CommentTasksPanel({
           params.key,
           ttAcks[params.key] ?? 0,
           nextOwnCount,
-          filteredThreads
+          mergedThreads
         );
       } else {
         setAiErrors((prev) => ({

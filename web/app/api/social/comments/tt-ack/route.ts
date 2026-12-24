@@ -112,10 +112,7 @@ export async function POST(request: Request) {
         ? incomingThreads
         : mergeThreads(prevEntry?.threads, incomingThreads)
       : prevEntry?.threads;
-  const derivedOwnReplies =
-    nextThreads && nextThreads.length > 0 && ackedTotal >= nextThreads.length
-      ? Math.max(0, ackedTotal - nextThreads.length)
-      : ownReplies;
+  const derivedOwnReplies = Math.max(ownReplies, prevEntry?.own_replies ?? 0);
 
   existingAcks[key] = {
     acked_total: ackedTotal,
