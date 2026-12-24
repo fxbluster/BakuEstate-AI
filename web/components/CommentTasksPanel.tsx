@@ -538,11 +538,14 @@ export function CommentTasksPanel({
         igGroup: g,
       });
     }
-    for (const t of ttReplied) {
+    for (const t of ttAll) {
+      if (roadmap?.tt_comment_acks?.[t.key]?.hidden) continue;
       const savedThreads = ssThreads[t.key] ?? [];
       if (savedThreads.length > 0) {
-        const byAuthor = new Map<string, typeof savedThreads>();
-        for (const th of savedThreads) {
+        const repliedThreads = savedThreads.filter((th) => !th.needs_reply);
+        if (repliedThreads.length === 0) continue;
+        const byAuthor = new Map<string, typeof repliedThreads>();
+        for (const th of repliedThreads) {
           const aKey = String(th.author || "").trim().toLowerCase() || "unknown";
           const list = byAuthor.get(aKey) ?? [];
           list.push(th);
@@ -559,7 +562,7 @@ export function CommentTasksPanel({
             groupIdx,
           });
         });
-      } else {
+      } else if (t.isReplied) {
         entries.push({
           key: `rep-${t.key}`,
           sortKey: `${t.date_baku}T${t.time_baku}:00`,
@@ -570,7 +573,7 @@ export function CommentTasksPanel({
     }
     entries.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
     return entries;
-  }, [igReplied, ttReplied, ssThreads]);
+  }, [igReplied, ttAll, ssThreads, roadmap?.tt_comment_acks]);
 
   const totalPending = igPending.length + ttPending.length;
   const totalReplied = repliedEntries.length;
