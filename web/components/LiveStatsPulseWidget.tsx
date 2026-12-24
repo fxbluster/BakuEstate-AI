@@ -852,25 +852,34 @@ export function TodayVideosRailCard({
                     </span>
                     <DeltaPill delta={lkDelta} />
                   </span>
-                  {v.comments > 0 && (
-                    v.postUrl ? (
+                  {(() => {
+                    const ch = v.platform === "TT" ? "TIKTOK" : "INSTAGRAM_REELS";
+                    const ackKey = `${v.handle}:${ch}:${roadmap.baku_today}:${v.timeBaku}`;
+                    const own = v.platform === "TT" ? (roadmap.tt_comment_acks?.[ackKey]?.own_replies ?? 0) : 0;
+                    const displayComments = Math.max(0, Number(v.comments || 0) - own);
+                    if (displayComments <= 0) return null;
+                    const titleText =
+                      own > 0
+                        ? `${displayComments} izləyici şərhi (${own} öz cavabın çıxılıb)`
+                        : "Şərhə bax və cavabla";
+                    return v.postUrl ? (
                       <a
                         href={v.postUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title="Şərhə bax və cavabla"
+                        title={titleText}
                         className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 transition"
                       >
                         <MessageCircle className="h-3 w-3" />
-                        <span className="font-semibold">{v.comments}</span>
+                        <span className="font-semibold">{displayComments}</span>
                       </a>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-amber-300">
+                      <span title={titleText} className="inline-flex items-center gap-1 text-amber-300">
                         <MessageCircle className="h-3 w-3" />
-                        <span className="font-semibold">{v.comments}</span>
+                        <span className="font-semibold">{displayComments}</span>
                       </span>
-                    )
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
             );
@@ -942,6 +951,9 @@ export function OlderVideosRailCard({
         <div className="divide-y divide-white/[0.06] overflow-x-hidden">
           {items.map((v, idx) => {
             const isTT = String(v.channel || "").toUpperCase().includes("TIKTOK");
+            const ackKey = `${v.account_handle}:${v.channel}:${v.date_baku}:${v.time_baku}`;
+            const ownReplies = isTT ? (roadmap.tt_comment_acks?.[ackKey]?.own_replies ?? 0) : 0;
+            const displayComments = Math.max(0, Number(v.comments || 0) - ownReplies);
             const vwDelta = typeof v.views_delta === "number" && v.views_delta > 0 ? v.views_delta : 0;
             const lkDelta = typeof v.likes_delta === "number" && v.likes_delta > 0 ? v.likes_delta : 0;
             const cmDelta = typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0;
@@ -980,24 +992,36 @@ export function OlderVideosRailCard({
                       <span className="text-[10px] font-semibold text-emerald-300">+{lkDelta}</span>
                     )}
                   </span>
-                  {v.comments > 0 ? (
+                  {displayComments > 0 ? (
                     v.post_url ? (
                       <a
                         href={v.post_url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        title={
+                          ownReplies > 0
+                            ? `${displayComments} izləyici şərhi (${ownReplies} öz cavabın çıxılıb)`
+                            : undefined
+                        }
                         className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200"
                       >
                         <MessageCircle className="h-3 w-3" />
-                        <span className="font-semibold">{v.comments}</span>
+                        <span className="font-semibold">{displayComments}</span>
                         {cmDelta > 0 && (
                           <span className="text-[10px] text-emerald-300">+{cmDelta}</span>
                         )}
                       </a>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-amber-300">
+                      <span
+                        title={
+                          ownReplies > 0
+                            ? `${displayComments} izləyici şərhi (${ownReplies} öz cavabın çıxılıb)`
+                            : undefined
+                        }
+                        className="inline-flex items-center gap-1 text-amber-300"
+                      >
                         <MessageCircle className="h-3 w-3" />
-                        <span className="font-semibold">{v.comments}</span>
+                        <span className="font-semibold">{displayComments}</span>
                         {cmDelta > 0 && (
                           <span className="text-[10px] text-emerald-300">+{cmDelta}</span>
                         )}
