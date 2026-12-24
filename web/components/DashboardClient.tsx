@@ -1640,6 +1640,33 @@ export function DashboardClient({
 
             <button
               type="button"
+              disabled={infoJobBusy || infoJob?.status === "PENDING" || infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"}
+              onClick={() => void handleTriggerInfoVideos()}
+              title={
+                initialRoadmap?.is_info_day_today
+                  ? "Bu günün 3 məlumat videosunu hazırla"
+                  : "Növbəti Məlumat günü üçün 3 videonu əvvəlcədən hazırla"
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition disabled:opacity-60"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>
+                {infoJobBusy
+                  ? "Göndərilir..."
+                  : infoJob?.status === "PENDING"
+                    ? "AntiGravity gözlənilir"
+                    : infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"
+                      ? "Hazırlanır..."
+                      : infoJob?.status === "COMPLETED"
+                        ? "Məlumat: 3/3 Hazır ✓"
+                        : infoJob?.status === "FAILED"
+                          ? "Məlumat: Xəta — Yenidən"
+                          : "Məlumat Videosu Hazırla"}
+              </span>
+            </button>
+
+            <button
+              type="button"
               disabled={now3Busy}
               onClick={handleTriggerNow3Videos}
               className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400 transition disabled:opacity-60"
@@ -1702,6 +1729,45 @@ export function DashboardClient({
                 </p>
               </>
             )}
+            {(() => {
+              const infoSlots = (initialRoadmap?.rolling_7d_slots ?? []).filter(
+                (s) => s.is_info_day
+              );
+              if (infoSlots.length === 0) return null;
+              const nextDate = infoSlots[0].date_baku;
+              const sameDay = infoSlots.filter((s) => s.date_baku === nextDate);
+              const readyCount = sameDay.filter(
+                (s) => (s.ready_drafts_count ?? 0) > 0 || Boolean(s.suggested_draft?.bina_id)
+              ).length;
+              const totalCount = Math.min(3, sameDay.length);
+              const bakuToday = initialRoadmap?.baku_today ?? "";
+              const isToday = nextDate === bakuToday;
+              let isTomorrow = false;
+              if (bakuToday) {
+                const t = new Date(`${bakuToday}T12:00:00Z`);
+                t.setUTCDate(t.getUTCDate() + 1);
+                isTomorrow = t.toISOString().slice(0, 10) === nextDate;
+              }
+              const whenLabel = isToday
+                ? "Bu gün"
+                : isTomorrow
+                  ? "Sabah"
+                  : nextDate.slice(5);
+              return (
+                <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                  <span
+                    className={`rounded-full border px-2 py-0.5 font-semibold ${
+                      readyCount >= totalCount
+                        ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                        : "border-sky-400/35 bg-sky-500/15 text-sky-200"
+                    }`}
+                  >
+                    {whenLabel} Məlumat günü ({nextDate.slice(5)}) • {readyCount}/{totalCount}{" "}
+                    {readyCount >= totalCount ? "hazırdır ✓" : "hazır deyil"}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
           <button
             type="button"
@@ -1788,29 +1854,6 @@ export function DashboardClient({
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={infoJobBusy || infoJob?.status === "PENDING" || infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"}
-                onClick={() => void handleTriggerInfoVideos()}
-                title={
-                  initialRoadmap?.is_info_day_today
-                    ? "Bu günün 3 məlumat videosunu hazırla"
-                    : "Növbəti Məlumat günü üçün 3 videonu əvvəlcədən hazırla"
-                }
-                className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 disabled:opacity-60"
-              >
-                {infoJobBusy
-                  ? "Göndərilir..."
-                  : infoJob?.status === "PENDING"
-                    ? "AntiGravity gözlənilir"
-                    : infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"
-                      ? "Hazırlanır..."
-                      : infoJob?.status === "COMPLETED"
-                        ? "3/3 Hazır ✓"
-                        : infoJob?.status === "FAILED"
-                          ? "Xəta — Yenidən cəhd et"
-                          : "Məlumat Videolarını Hazırla"}
-              </button>
               <Link
                 href="/analytics?tab=roadmap"
                 className="inline-flex items-center gap-1 text-xs font-semibold text-gold-300 hover:text-gold-200"
