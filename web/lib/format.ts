@@ -466,6 +466,7 @@ export const HOOK_TYPE_LABELS: Record<HookType, string> = {
   PRICE_FIRST: "Qiymət İlkin (Price-First)",
   LOCATION_FIRST: "Məkan İlkin (Location-First)",
   LUXURY_LIFESTYLE: "Lüks Həyat Tərzi (Luxury)",
+  STORY_HOOK: "Maraq Oyadan Hekayə (Story Hook)",
 };
 
 export const DURATION_BUCKET_LABELS: Record<DurationBucket, string> = {
