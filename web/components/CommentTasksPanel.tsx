@@ -183,10 +183,11 @@ export function CommentTasksPanel({
     const serverThreads: typeof ssThreads = {};
     for (const [k, v] of Object.entries(serverAcks)) {
       if (v && typeof v.acked_total === "number") {
-        mergedAcks[k] = Math.max(mergedAcks[k] ?? 0, v.acked_total);
+        // Server Supabase is the single source of truth for ack counts
+        mergedAcks[k] = v.acked_total;
       }
       if (v && typeof v.own_replies === "number") {
-        mergedOwn[k] = Math.max(mergedOwn[k] ?? 0, v.own_replies);
+        mergedOwn[k] = v.own_replies;
       }
       if (v && Array.isArray(v.threads) && v.threads.length > 0) {
         serverThreads[k] = v.threads.map((th) => ({
@@ -201,7 +202,9 @@ export function CommentTasksPanel({
       }
     }
     setTtAcks(mergedAcks);
+    writeTtAcks(mergedAcks);
     setTtOwnReplies(mergedOwn);
+    writeTtNumMap(TT_OWN_STORAGE_KEY, mergedOwn);
     if (Object.keys(serverThreads).length > 0) {
       setSsThreads((prev) => ({ ...serverThreads, ...prev }));
     }
@@ -248,16 +251,12 @@ export function CommentTasksPanel({
       .map((c) => {
         const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
         const acked = ttAcks[key] ?? 0;
-        const savedThreads = ssThreads[key] ?? [];
+        const ownCount = ttOwnReplies[key] ?? 0;
         const unread = Math.max(0, c.comments - acked);
-        const viewerComments =
-          savedThreads.length > 0
-            ? savedThreads.length + unread
-            : Math.max(0, c.comments - (ttOwnReplies[key] ?? 0));
-        const ownCount = Math.max(0, c.comments - viewerComments);
+        const viewerComments = Math.max(0, c.comments - ownCount);
         return { ...c, key, ownCount, viewerComments, unread, isReplied: unread === 0 };
       });
-  }, [roadmap, ttAcks, ttOwnReplies, ssThreads]);
+  }, [roadmap, ttAcks, ttOwnReplies]);
 
   const ttPending = useMemo(() => ttAll.filter((t) => !t.isReplied), [ttAll]);
   const ttReplied = useMemo(

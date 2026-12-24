@@ -881,13 +881,8 @@ export function TodayVideosRailCard({
                     const ch = v.platform === "TT" ? "TIKTOK" : "INSTAGRAM_REELS";
                     const ackKey = `${v.handle}:${ch}:${roadmap.baku_today}:${v.timeBaku}`;
                     const ackEntry = v.platform === "TT" ? roadmap.tt_comment_acks?.[ackKey] : undefined;
-                    const threadCount = ackEntry?.threads?.length ?? 0;
-                    const pendingTt = ackEntry ? Math.max(0, Number(v.comments || 0) - (ackEntry.acked_total ?? 0)) : Number(v.comments || 0);
-                    const displayComments =
-                      v.platform === "TT" && threadCount > 0
-                        ? threadCount + pendingTt
-                        : Math.max(0, Number(v.comments || 0) - (v.platform === "TT" ? (ackEntry?.own_replies ?? 0) : 0));
-                    const own = v.platform === "TT" ? Math.max(0, Number(v.comments || 0) - displayComments) : 0;
+                    const own = v.platform === "TT" ? (ackEntry?.own_replies ?? 0) : 0;
+                    const displayComments = Math.max(0, Number(v.comments || 0) - own);
                     if (displayComments <= 0) return null;
                     const titleText =
                       own > 0
@@ -984,15 +979,11 @@ export function OlderVideosRailCard({
             const isTT = String(v.channel || "").toUpperCase().includes("TIKTOK");
             const ackKey = `${v.account_handle}:${v.channel}:${v.date_baku}:${v.time_baku}`;
             const ackEntry = isTT ? roadmap.tt_comment_acks?.[ackKey] : undefined;
-            const threadCount = ackEntry?.threads?.length ?? 0;
+            const ownReplies = isTT ? (ackEntry?.own_replies ?? 0) : 0;
             const pendingForVideo = isTT
               ? Math.max(0, Number(v.comments || 0) - (ackEntry?.acked_total ?? 0))
               : 0;
-            const displayComments =
-              isTT && threadCount > 0
-                ? threadCount + pendingForVideo
-                : Math.max(0, Number(v.comments || 0) - (isTT ? (ackEntry?.own_replies ?? 0) : 0));
-            const ownReplies = isTT ? Math.max(0, Number(v.comments || 0) - displayComments) : 0;
+            const displayComments = Math.max(0, Number(v.comments || 0) - ownReplies);
             const rawCmDelta = typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0;
             const vwDelta = typeof v.views_delta === "number" && v.views_delta > 0 ? v.views_delta : 0;
             const lkDelta = typeof v.likes_delta === "number" && v.likes_delta > 0 ? v.likes_delta : 0;
