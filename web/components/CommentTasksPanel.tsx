@@ -869,12 +869,8 @@ export function CommentTasksPanel({
 
                 {(ssThreads[t.key]?.length ?? 0) > 0 && (() => {
                   const allTh = ssThreads[t.key];
-                  const pendingTh = allTh.filter(
-                    (th) => th.needs_reply || th.action_hint === "like_only"
-                  );
-                  const repliedTh = allTh.filter(
-                    (th) => !th.needs_reply && th.action_hint !== "like_only"
-                  );
+                  const pendingTh = allTh.filter((th) => th.needs_reply);
+                  const repliedTh = allTh.filter((th) => !th.needs_reply);
                   const visibleTh = pendingTh.length > 0 ? pendingTh : [];
                   return (
                     <div className="space-y-2 rounded-lg border border-sky-500/25 bg-obsidian-900/70 p-2.5">
