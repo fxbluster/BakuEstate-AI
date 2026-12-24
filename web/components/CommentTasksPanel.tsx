@@ -256,7 +256,13 @@ export function CommentTasksPanel({
   }, [roadmap, ttAcks, ttOwnReplies]);
 
   const ttPending = useMemo(() => ttAll.filter((t) => !t.isReplied), [ttAll]);
-  const ttReplied = useMemo(() => ttAll.filter((t) => t.isReplied), [ttAll]);
+  const ttReplied = useMemo(
+    () =>
+      ttAll.filter(
+        (t) => t.isReplied && !roadmap?.tt_comment_acks?.[t.key]?.hidden
+      ),
+    [ttAll, roadmap?.tt_comment_acks]
+  );
 
   const handleCopy = async (id: string, text: string, trackTtKey?: string) => {
     try {

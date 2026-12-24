@@ -837,6 +837,7 @@ export interface GrowthRoadmapPayload {
     {
       acked_total: number;
       own_replies: number;
+      hidden?: boolean;
       threads?: Array<{
         author: string;
         latest_comment: string;
