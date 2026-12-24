@@ -1323,13 +1323,16 @@ export function buildGrowthRoadmapPayload(params: {
 
     const daySlots: RecommendedSlot[] = [];
     if (dailyCap >= 6) {
+      const singleWindows = DAY_WINDOWS[dayType] || DAY_WINDOWS.WEEKDAY;
       const dualWindows = DAY_WINDOWS_DUAL[dayType] || DAY_WINDOWS_DUAL.WEEKDAY;
       const planKinds: SlotKind[] = isInfoDay ? ["INFO", "LISTING"] : ["LISTING"];
       for (let kIdx = 0; kIdx < planKinds.length; kIdx++) {
         const kind = planKinds[kIdx];
         ACTIVE_CHANNEL_NICHES.forEach((n, nIdx) => {
           const slotKey = makeSlotKey(n, kind);
-          const win = dualWindows[kind === "INFO" ? nIdx : 3 + nIdx];
+          const win = isInfoDay
+            ? dualWindows[kind === "INFO" ? nIdx : 3 + nIdx]
+            : singleWindows[NICHE_WINDOW_INDEX[n]];
           const completedToday = isToday ? Array.from(getCompletedBySlot(slotKey)) : [];
           const remainingPlatforms = (["INSTAGRAM_REELS", "TIKTOK"] as const).filter(
             (ch) => !completedToday.includes(ch)
