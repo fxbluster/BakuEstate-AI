@@ -882,7 +882,11 @@ export function TodayVideosRailCard({
                     const ackKey = `${v.handle}:${ch}:${roadmap.baku_today}:${v.timeBaku}`;
                     const ackEntry = v.platform === "TT" ? roadmap.tt_comment_acks?.[ackKey] : undefined;
                     const own = v.platform === "TT" ? (ackEntry?.own_replies ?? 0) : 0;
-                    const displayComments = Math.max(0, Number(v.comments || 0) - own);
+                    const threadCount = v.platform === "TT" ? (ackEntry?.threads?.length ?? 0) : 0;
+                    const displayComments =
+                      v.platform === "TT"
+                        ? Math.max(threadCount, Number(v.comments || 0) - own)
+                        : Math.max(0, Number(v.comments || 0));
                     if (displayComments <= 0) return null;
                     const titleText =
                       own > 0
@@ -980,10 +984,13 @@ export function OlderVideosRailCard({
             const ackKey = `${v.account_handle}:${v.channel}:${v.date_baku}:${v.time_baku}`;
             const ackEntry = isTT ? roadmap.tt_comment_acks?.[ackKey] : undefined;
             const ownReplies = isTT ? (ackEntry?.own_replies ?? 0) : 0;
+            const threadCount = isTT ? (ackEntry?.threads?.length ?? 0) : 0;
             const pendingForVideo = isTT
               ? Math.max(0, Number(v.comments || 0) - (ackEntry?.acked_total ?? 0))
               : 0;
-            const displayComments = Math.max(0, Number(v.comments || 0) - ownReplies);
+            const displayComments = isTT
+              ? Math.max(threadCount, Number(v.comments || 0) - ownReplies)
+              : Math.max(0, Number(v.comments || 0));
             const rawCmDelta = typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0;
             const vwDelta = typeof v.views_delta === "number" && v.views_delta > 0 ? v.views_delta : 0;
             const lkDelta = typeof v.likes_delta === "number" && v.likes_delta > 0 ? v.likes_delta : 0;
