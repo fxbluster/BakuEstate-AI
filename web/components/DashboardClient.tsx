@@ -50,6 +50,7 @@ import type {
   ActiveChannelNiche,
   FollowUpTask,
   GrowthRoadmapPayload,
+  InfoVideoJobRow,
   Listing,
   ListingEvent,
   WorkerStatusRow,
@@ -166,11 +167,7 @@ export function DashboardClient({
     Partial<Record<string, string>>
   >((initialRoadmap?.scheduled_times ?? {}) as Partial<Record<string, string>>);
   const [schedulePickerNiche, setSchedulePickerNiche] = useState<string | null>(null);
-  const [infoJob, setInfoJob] = useState<{
-    id: string;
-    status: "PENDING" | "CLAIMED" | "RUNNING" | "COMPLETED" | "FAILED";
-    error_text?: string | null;
-  } | null>(null);
+  const [infoJob, setInfoJob] = useState<InfoVideoJobRow | null>(null);
   const [infoJobBusy, setInfoJobBusy] = useState<boolean>(false);
   const [scheduleTimeDraft, setScheduleTimeDraft] = useState<string>("");
   const [tickBusyNiche, setTickBusyNiche] = useState<string | null>(null);
@@ -354,8 +351,21 @@ export function DashboardClient({
     let active = true;
     fetch("/api/info-videos/status", { cache: "no-store" })
       .then((r) => r.json())
-      .then((json: { ok?: boolean; job?: { id: string; status: "PENDING" | "CLAIMED" | "RUNNING" | "COMPLETED" | "FAILED"; error_text?: string | null } | null }) => {
-        if (active && json.ok && json.job) setInfoJob(json.job);
+      .then((json: {
+        ok?: boolean;
+        job?: InfoVideoJobRow | null;
+        stage?: string | null;
+        stage_updated_at?: string | null;
+        error_code?: string | null;
+      }) => {
+        if (active && json.ok && json.job) {
+          setInfoJob({
+            ...json.job,
+            stage: json.stage ?? json.job.stage,
+            stage_updated_at: json.stage_updated_at ?? json.job.stage_updated_at,
+            error_code: json.error_code ?? json.job.error_code,
+          });
+        }
       })
       .catch(() => {});
     return () => {
@@ -377,7 +387,7 @@ export function DashboardClient({
       });
       const json = (await res.json()) as {
         ok?: boolean;
-        job?: { id: string; status: "PENDING" | "CLAIMED" | "RUNNING" | "COMPLETED" | "FAILED"; error_text?: string | null };
+        job?: InfoVideoJobRow;
         error?: string;
       };
       if (!res.ok || !json.ok || !json.job) {
@@ -1654,16 +1664,29 @@ export function DashboardClient({
                 {infoJobBusy
                   ? "Göndərilir..."
                   : infoJob?.status === "PENDING"
-                    ? "AntiGravity gözlənilir"
+                    ? `AntiGravity gözlənilir${infoJob.stage ? ` (${infoJob.stage})` : ""}`
                     : infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"
-                      ? "Hazırlanır..."
+                      ? `Hazırlanır${infoJob.stage ? ` · ${infoJob.stage}` : "..."}`
                       : infoJob?.status === "COMPLETED"
                         ? "Məlumat: 3/3 Hazır ✓"
                         : infoJob?.status === "FAILED"
-                          ? "Məlumat: Xəta — Yenidən"
+                          ? `Məlumat: Xəta${infoJob.error_code ? ` (${infoJob.error_code})` : ""} — Yenidən`
                           : "Məlumat Videosu Hazırla"}
               </span>
             </button>
+            {(infoJob?.stage || infoJob?.error_code) && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold ${
+                  infoJob?.error_code
+                    ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
+                    : "border-sky-500/30 bg-sky-500/10 text-sky-200"
+                }`}
+                title={infoJob?.error_text ?? undefined}
+              >
+                {infoJob?.stage && <span>Stage: {infoJob.stage}</span>}
+                {infoJob?.error_code && <span>{infoJob.error_code}</span>}
+              </span>
+            )}
 
             <button
               type="button"

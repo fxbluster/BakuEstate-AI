@@ -4,7 +4,11 @@ import { getOperationalBakuDateParts } from "@/lib/growth-roadmap";
 import { selectFreshInfoTopics } from "@/lib/info-topics";
 import { ACTIVE_CHANNEL_NICHES } from "@/lib/niche-router";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { ActiveChannelNiche, InfoVideoJobRow } from "@/lib/types";
+import type {
+  ActiveChannelNiche,
+  InfoExpectedVariantSpec,
+  InfoVideoJobRow,
+} from "@/lib/types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -73,6 +77,9 @@ export async function POST(request: Request) {
         .from("info_video_jobs")
         .update({
           status: "PENDING",
+          stage: "QUEUED",
+          stage_updated_at: new Date().toISOString(),
+          error_code: null,
           error_text: null,
           attempts: 0,
           worker_id: null,
@@ -137,6 +144,15 @@ export async function POST(request: Request) {
     recentUsage,
   });
 
+  const expectedVariants: InfoExpectedVariantSpec[] = topics.map((topic) => ({
+    bina_id: topic.bina_id,
+    platform_variant: "SHARED",
+    genome_id: null,
+    genome_spec_hash: null,
+  }));
+
+  const nowIso = new Date().toISOString();
+
   const { data: inserted, error: insertErr } = await supabase
     .from("info_video_jobs")
     .insert({
@@ -144,6 +160,10 @@ export async function POST(request: Request) {
       idempotency_key: idempotencyKey,
       target_date_baku: targetDateBaku,
       status: "PENDING",
+      contract_version: "2.0",
+      stage: "QUEUED",
+      stage_updated_at: nowIso,
+      expected_variants_json: expectedVariants,
       requested_niches: validNiches,
       topics_json: topics,
       created_by: auth.operator.operatorId ?? null,

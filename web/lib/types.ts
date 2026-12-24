@@ -212,7 +212,11 @@ export interface LeadTimelineEvent {
 
 export type TelemetryStatus = "PENDING" | "ACTIVE" | "FROZEN" | "ERROR";
 
-export type HookType = "PRICE_FIRST" | "LOCATION_FIRST" | "LUXURY_LIFESTYLE";
+export type HookType =
+  | "PRICE_FIRST"
+  | "LOCATION_FIRST"
+  | "LUXURY_LIFESTYLE"
+  | "STORY_HOOK";
 
 export type DurationBucket = "SHORT_25_30" | "LONG_40_50";
 
@@ -601,12 +605,116 @@ export interface InfoVideoTopicSpec {
   source_note: string;
 }
 
+export type InfoPlatformVariant = "SHARED" | "INSTAGRAM_REELS" | "TIKTOK";
+
+export type InfoFormatBlueprint =
+  | "myth_bust"
+  | "price_breakdown"
+  | "mistake_list"
+  | "comparison"
+  | "story_case";
+
+export type InfoHookArchetype =
+  | "WARNING_LOSS"
+  | "NUMBER_SHOCK"
+  | "QUESTION_SPLIT"
+  | "MYTH_FLIP";
+
+export type InfoPacingBucket =
+  | "FAST_18_25"
+  | "STANDARD_26_34"
+  | "DEEP_35_45";
+
+export type InfoCtaStyle =
+  | "SAVE_SEND"
+  | "COMMENT_CHOICE"
+  | "CHECKLIST_DM"
+  | "SOFT_DISPATCH";
+
+export type InfoVideoJobStage =
+  | "QUEUED"
+  | "REF_EXTRACT"
+  | "TTS"
+  | "RENDER"
+  | "QA"
+  | "UPLOAD"
+  | "COMPLETED"
+  | "FAILED";
+
+export interface InfoExpectedVariantSpec {
+  bina_id: string;
+  platform_variant: InfoPlatformVariant;
+  genome_id?: string | null;
+  genome_spec_hash?: string | null;
+}
+
+export interface VideoGenomeRow {
+  id: string;
+  agency_id: string;
+  genome_spec_hash: string;
+  schema_version: number;
+  parent_genome_id: string | null;
+  platform_variant: InfoPlatformVariant;
+  renderer_version: string;
+  reference_ids: Array<{ sha256: string; label?: string; dna_version?: string }>;
+  format_blueprint: InfoFormatBlueprint | string;
+  hook_archetype: InfoHookArchetype | string;
+  pacing_bucket: InfoPacingBucket | string;
+  cta_style: InfoCtaStyle | string;
+  palette_json: Record<string, unknown>;
+  typography_id: string;
+  motion_profile: string;
+  caption_style: string;
+  voice_id: string;
+  tts_speed: number;
+  sfx_pack_id: string;
+  mutation_diff: Array<Record<string, unknown>>;
+  mutated_dimension: string | null;
+  created_at: string;
+}
+
+export interface CreativePlaybookVersion {
+  version_id: string;
+  created_at: string;
+  source: string;
+  rules: Array<Record<string, unknown>>;
+  platform_overrides?: Partial<
+    Record<InfoPlatformVariant, Record<string, unknown>>
+  >;
+  note?: string | null;
+}
+
+export interface InfoQuarantineEntry {
+  reason?: string;
+  fail_rate?: number;
+  quarantined_until?: string;
+}
+
+export interface InfoQuarantineMap {
+  mutation_ops?: Record<string, InfoQuarantineEntry>;
+  references?: Record<string, InfoQuarantineEntry>;
+}
+
+export interface InfoVideoJobStatusPayload {
+  ok: boolean;
+  job: InfoVideoJobRow | null;
+  stage?: InfoVideoJobStage | string | null;
+  stage_updated_at?: string | null;
+  error_code?: string | null;
+  expected_variants_json?: InfoExpectedVariantSpec[];
+}
+
 export interface InfoVideoJobRow {
   id: string;
   agency_id: string;
   idempotency_key: string;
   target_date_baku: string;
   status: InfoVideoJobStatus;
+  contract_version?: string;
+  stage?: InfoVideoJobStage | string;
+  stage_updated_at?: string | null;
+  expected_variants_json?: InfoExpectedVariantSpec[];
+  error_code?: string | null;
   requested_niches: ActiveChannelNiche[];
   topics_json: InfoVideoTopicSpec[];
   worker_id: string | null;

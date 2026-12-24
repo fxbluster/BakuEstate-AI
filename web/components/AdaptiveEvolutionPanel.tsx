@@ -10,10 +10,17 @@ import {
   Hourglass,
   PauseCircle,
   Play,
+  RotateCcw,
+  ShieldAlert,
   Sparkles,
   TrendingUp,
   X,
 } from "lucide-react";
+import type {
+  CreativePlaybookVersion,
+  InfoPlatformVariant,
+  InfoQuarantineMap,
+} from "@/lib/types";
 import type { EnrichedPublication } from "./AnalyticsClient";
 
 export interface AdaptiveExperimentRecord {
@@ -74,13 +81,30 @@ export interface CreativeReplicationItem {
   expires_at?: string;
 }
 
+export interface InfoMacroGenLiftRow {
+  platform_variant: InfoPlatformVariant | string;
+  macro_gene: string;
+  value: string;
+  avg_lift?: number | null;
+  samples?: number;
+  status?: string;
+}
+
 export interface CreativePlaybook {
   version?: number;
+  version_id?: string;
+  active_version_id?: string;
   last_refreshed_at?: string;
   matured_videos_at_refresh?: number;
   proven_rules?: CreativePlaybookRule[];
   anti_patterns?: Array<{ rule_text?: string; avg_lift?: number }>;
   replication_queue?: CreativeReplicationItem[];
+  info_quarantine?: InfoQuarantineMap;
+  macro_gen_lift?: InfoMacroGenLiftRow[];
+  platform_overrides?: Partial<
+    Record<InfoPlatformVariant | string, Record<string, unknown>>
+  >;
+  versions?: CreativePlaybookVersion[];
 }
 
 export interface RecentCreativeRender {
@@ -238,16 +262,107 @@ export function AdaptiveEvolutionPanel({
   creativePlaybook = null,
   recentRenders = [],
   publications,
+  activeVersionId = null,
+  infoQuarantine = null,
+  infoMacroGenLift = null,
+  onRollbackSuccess,
 }: {
   evolution: AdaptiveEvolutionMap | null;
   creativePlaybook?: CreativePlaybook | null;
   recentRenders?: RecentCreativeRender[];
   publications: EnrichedPublication[];
+  activeVersionId?: string | null;
+  infoQuarantine?: InfoQuarantineMap | null;
+  infoMacroGenLift?: InfoMacroGenLiftRow[] | null;
+  onRollbackSuccess?: (targetVersionId: string) => void;
 }) {
   const nowMs = Date.now();
   const maturationMs = 48 * 60 * 60 * 1000;
   const [previewRender, setPreviewRender] = useState<RecentCreativeRender | null>(null);
   const [brokenThumbs, setBrokenThumbs] = useState<Record<string, boolean>>({});
+  const [rollbackBusy, setRollbackBusy] = useState(false);
+  const [rollbackStatus, setRollbackStatus] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+  const [currentActiveVersionId, setCurrentActiveVersionId] = useState<string>(
+    activeVersionId ??
+      creativePlaybook?.active_version_id ??
+      creativePlaybook?.version_id ??
+      `v${creativePlaybook?.version ?? 1}`
+  );
+
+  const effectiveQuarantine: InfoQuarantineMap =
+    infoQuarantine ?? creativePlaybook?.info_quarantine ?? {};
+  const quarantinedMutations = Object.entries(
+    effectiveQuarantine.mutation_ops ?? {}
+  );
+  const quarantinedRefs = Object.entries(effectiveQuarantine.references ?? {});
+
+  const effectiveLiftRows: InfoMacroGenLiftRow[] = useMemo(() => {
+    if (Array.isArray(infoMacroGenLift) && infoMacroGenLift.length > 0) {
+      return infoMacroGenLift;
+    }
+    if (
+      Array.isArray(creativePlaybook?.macro_gen_lift) &&
+      creativePlaybook.macro_gen_lift.length > 0
+    ) {
+      return creativePlaybook.macro_gen_lift;
+    }
+    const overrides = creativePlaybook?.platform_overrides ?? {};
+    const derived: InfoMacroGenLiftRow[] = [];
+    for (const [platform, cfg] of Object.entries(overrides)) {
+      if (!cfg || typeof cfg !== "object") continue;
+      for (const [gene, val] of Object.entries(cfg)) {
+        if (typeof val === "string" || typeof val === "number") {
+          derived.push({
+            platform_variant: platform,
+            macro_gene: gene,
+            value: String(val),
+            avg_lift: null,
+          });
+        }
+      }
+    }
+    return derived;
+  }, [infoMacroGenLift, creativePlaybook?.macro_gen_lift, creativePlaybook?.platform_overrides]);
+
+  async function handleRollbackToBaseline(
+    targetVersionId = "FIXED_V8_BASELINE"
+  ) {
+    if (rollbackBusy) return;
+    setRollbackBusy(true);
+    setRollbackStatus(null);
+    try {
+      const res = await fetch("/api/info-videos/rollback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target_version_id: targetVersionId }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        active_version_id?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Rollback alınmadı.");
+      }
+      const nextVer = json.active_version_id ?? targetVersionId;
+      setCurrentActiveVersionId(nextVer);
+      setRollbackStatus({
+        type: "ok",
+        text: `Aktiv versiya ${nextVer} olaraq yeniləndi.`,
+      });
+      onRollbackSuccess?.(nextVer);
+    } catch (err) {
+      setRollbackStatus({
+        type: "err",
+        text: err instanceof Error ? err.message : "Rollback xətası",
+      });
+    } finally {
+      setRollbackBusy(false);
+    }
+  }
 
   const nicheCards = useMemo(() => {
     return NICHE_META.map((meta) => {
@@ -523,12 +638,67 @@ export function AdaptiveEvolutionPanel({
       {/* Creative Playbook & Cross-Account Replications */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="exec-card p-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-100">Kreativ Playbook</h3>
-            <span className="text-[11px] text-slate-400">
-              v{creativePlaybook?.version ?? 1} · {creativePlaybook?.matured_videos_at_refresh ?? 0} yetişmiş video
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-slate-700 bg-obsidian-950/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
+                Aktiv: {currentActiveVersionId} ·{" "}
+                {creativePlaybook?.matured_videos_at_refresh ?? 0} yetişmiş video
+              </span>
+              <button
+                type="button"
+                disabled={rollbackBusy}
+                onClick={() => void handleRollbackToBaseline("FIXED_V8_BASELINE")}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition disabled:opacity-60"
+              >
+                <RotateCcw className="h-3 w-3" />
+                {rollbackBusy ? "Qaytarılır..." : "Rollback / Baseline"}
+              </button>
+            </div>
           </div>
+          {rollbackStatus && (
+            <div
+              className={`rounded-lg border px-3 py-1.5 text-[11px] ${
+                rollbackStatus.type === "ok"
+                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                  : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+              }`}
+            >
+              {rollbackStatus.text}
+            </div>
+          )}
+          {(quarantinedMutations.length > 0 || quarantinedRefs.length > 0) && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-amber-400">
+                <ShieldAlert className="h-3 w-3" /> Karantin (info_quarantine)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {quarantinedMutations.map(([op, entry]) => (
+                  <span
+                    key={`mut-${op}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200"
+                    title={entry?.reason ?? undefined}
+                  >
+                    <ShieldAlert className="h-3 w-3" />
+                    {op}
+                    {typeof entry?.fail_rate === "number"
+                      ? ` (${Math.round(entry.fail_rate * 100)}% fail)`
+                      : ""}
+                  </span>
+                ))}
+                {quarantinedRefs.map(([sha, entry]) => (
+                  <span
+                    key={`ref-${sha}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200"
+                    title={entry?.reason ?? undefined}
+                  >
+                    <ShieldAlert className="h-3 w-3" />
+                    ref:{sha.slice(0, 8)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           {(creativePlaybook?.proven_rules?.length ?? 0) > 0 ? (
             <div className="space-y-2">
               {creativePlaybook!.proven_rules!.map((rule, idx) => (
@@ -598,6 +768,81 @@ export function AdaptiveEvolutionPanel({
             </div>
           )}
         </div>
+      </div>
+
+      {/* Platform-Aware Info Macro-Gen Lift Table */}
+      <div className="exec-card p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-100">
+              Platforma üzrə Info Macro-Gen Lift (INSTAGRAM_REELS vs TIKTOK)
+            </h3>
+            <p className="text-xs text-slate-400">
+              Hər platforma öz 30 günlük medianına görə ayrı-ayrı qiymətləndirilir
+            </p>
+          </div>
+          <span className="text-xs text-slate-500">
+            {effectiveLiftRows.length} sətir
+          </span>
+        </div>
+
+        {effectiveLiftRows.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-5 text-center text-xs text-slate-400">
+            Hələ INSTAGRAM_REELS vs TIKTOK macro-gen lift məlumatı yoxdur.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
+                  <th className="py-2 pr-3">Platforma</th>
+                  <th className="py-2 pr-3">Macro-Gen</th>
+                  <th className="py-2 pr-3">Dəyər</th>
+                  <th className="py-2 pr-3">Lift</th>
+                  <th className="py-2 pr-3">Nümunə</th>
+                  <th className="py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {effectiveLiftRows.map((row, idx) => (
+                  <tr
+                    key={`${row.platform_variant}-${row.macro_gene}-${row.value}-${idx}`}
+                    className="text-slate-300"
+                  >
+                    <td className="py-2.5 pr-3">
+                      <span
+                        className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          row.platform_variant === "TIKTOK"
+                            ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                            : "border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300"
+                        }`}
+                      >
+                        {row.platform_variant}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 text-slate-400">
+                      {row.macro_gene}
+                    </td>
+                    <td className="py-2.5 pr-3 font-medium text-slate-100">
+                      {row.value}
+                    </td>
+                    <td className="py-2.5 pr-3 font-semibold text-emerald-300">
+                      {typeof row.avg_lift === "number"
+                        ? `${row.avg_lift.toFixed(2)}x`
+                        : "—"}
+                    </td>
+                    <td className="py-2.5 pr-3 text-slate-400">
+                      {typeof row.samples === "number" ? row.samples : "—"}
+                    </td>
+                    <td className="py-2.5 text-[11px] text-slate-300">
+                      {row.status ?? "ACTIVE"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Recent Videos — What AI Changed */}

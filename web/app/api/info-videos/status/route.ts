@@ -38,8 +38,16 @@ export async function GET(request: Request) {
     );
   }
 
+  const job = (data as InfoVideoJobRow | null) ?? null;
+
   return NextResponse.json({
     ok: true,
-    job: (data as InfoVideoJobRow | null) ?? null,
+    job,
+    stage: job?.stage ?? null,
+    stage_updated_at: job?.stage_updated_at ?? null,
+    error_code: job?.error_code ?? null,
+    expected_variants_json: Array.isArray(job?.expected_variants_json)
+      ? job.expected_variants_json
+      : [],
   });
 }
