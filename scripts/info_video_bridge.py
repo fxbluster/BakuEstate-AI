@@ -8,6 +8,7 @@ Uses the documented Antigravity ConversationService Connect HTTP+JSON endpoint:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import socket
 import sys
@@ -18,12 +19,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+logger = logging.getLogger(__name__)
+
 INFO_CACHE_ROOT = Path(r"C:\Users\HP\BakuEstate-AI\data\output\info_cache")
 IDLE_POLL_MIN_SEC = 15
 IDLE_POLL_MAX_SEC = 60
 IDLE_BACKOFF_AFTER = 5
 HEARTBEAT_INTERVAL_SEC = 60
 EXECUTION_TTL_SEC = 20 * 60
+STAGE_STALL_TIMEOUTS_SEC: dict[str, int] = {
+    "REF_EXTRACT": 5 * 60,
+    "UPLOAD": 5 * 60,
+    "TTS": 10 * 60,
+    "RENDER": 10 * 60,
+    "QA": 10 * 60,
+}
 
 
 def utc_now_iso() -> str:
@@ -34,8 +44,52 @@ def next_idle_poll_seconds(empty_polls: int) -> int:
     return IDLE_POLL_MAX_SEC if empty_polls >= IDLE_BACKOFF_AFTER else IDLE_POLL_MIN_SEC
 
 
+def compute_execution_ttl(variant_count: int) -> int:
+    return max(1200, max(1, int(variant_count)) * 720)
+
+
+def _is_v2_contract(contract_version: Any) -> bool:
+    raw = str(contract_version or "1.0").strip()
+    parts = raw.split(".")
+    try:
+        major = int(parts[0])
+        minor = int(parts[1]) if len(parts) > 1 else 0
+    except ValueError:
+        return False
+    return (major, minor) >= (2, 0)
+
+
+def check_stage_stall(
+    stage: str | None,
+    stage_updated_at: str | datetime | None,
+    now: datetime | None = None,
+) -> bool:
+    if not stage or not stage_updated_at:
+        return False
+    limit = STAGE_STALL_TIMEOUTS_SEC.get(str(stage).upper())
+    if limit is None:
+        return False
+    if isinstance(stage_updated_at, datetime):
+        updated_dt = stage_updated_at
+    else:
+        raw = str(stage_updated_at).strip()
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        try:
+            updated_dt = datetime.fromisoformat(raw)
+        except ValueError:
+            return False
+    if updated_dt.tzinfo is None:
+        updated_dt = updated_dt.replace(tzinfo=timezone.utc)
+    now_dt = now if now is not None else datetime.now(timezone.utc)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+    return (now_dt - updated_dt).total_seconds() >= limit
+
+
 def build_structured_prompt(job: dict[str, Any]) -> str:
     agency_id = str(job["agency_id"])
+    contract_version = str(job.get("contract_version") or "1.0")
     topics = job.get("topics_json") or []
     safe_topics = [
         {
@@ -49,6 +103,30 @@ def build_structured_prompt(job: dict[str, Any]) -> str:
         for t in topics
         if isinstance(t, dict)
     ]
+    if _is_v2_contract(contract_version):
+        expected_variants = job.get("expected_variants_json") or []
+        variant_count = max(1, len(expected_variants) or len(safe_topics))
+        min_quota = max(1600, variant_count * 600)
+        return (
+            "Generate BakuEstate-AI Phase 2 Info Day videos using the `reel-studio-v8` skill.\n"
+            f"contract_version: {contract_version}\n"
+            f"job_id: {job.get('id')}\n"
+            f"agency_id: {agency_id}\n"
+            f"target_date_baku: {job.get('target_date_baku')}\n"
+            "Requirements:\n"
+            "- Reuse WAV/SFX cache under C:\\Users\\HP\\BakuEstate-AI\\data\\output\\info_cache\\<bina_id>\\<platform_variant>\\\n"
+            f"- Check ElevenLabs remaining quota >= {min_quota} chars before batch TTS (variant_count={variant_count}).\n"
+            "- Run deterministic QA via critic_gate.py (--mode pre and --mode post); max 2 repair retries before BASELINE_FALLBACK.\n"
+            "- Include the written-only source_note disclaimer on the final frame (DO NOT voice it).\n"
+            "- Keep top bar below y=204px (or right margin >= 196px) to clear the watermark.\n"
+            "- Upload via publish_info_bundle.py --agency-id "
+            f"{agency_id} --variant-key <SHARED|INSTAGRAM_REELS|TIKTOK> --genome-json <path> --qa-report <path> "
+            f"--variant-count {variant_count}.\n"
+            "Expected Variants JSON:\n"
+            f"{json.dumps(expected_variants, ensure_ascii=False, indent=2)}\n"
+            "Topics JSON:\n"
+            f"{json.dumps(safe_topics, ensure_ascii=False, indent=2)}"
+        )
     return (
         "Generate BakuEstate-AI Phase 2 Info Day videos using the `reel-studio-v8` skill.\n"
         f"agency_id: {agency_id}\n"
@@ -127,6 +205,45 @@ class SupabaseQueueClient:
             return set()
         return {str(r["bina_id"]) for r in res if r.get("bina_id")}
 
+    def completed_variants(
+        self, agency_id: str, expected_variants: list[dict[str, Any]]
+    ) -> set[tuple[str, str, str]]:
+        bina_ids = sorted(
+            {str(v["bina_id"]) for v in expected_variants if isinstance(v, dict) and v.get("bina_id")}
+        )
+        if not bina_ids:
+            return set()
+        quoted = ",".join(bina_ids)
+        url = (
+            f"{self.base_url}/rest/v1/render_versions"
+            f"?select=genome_id,platform_variant,status,listings!inner(bina_id,agency_id)"
+            f"&listings.agency_id=eq.{agency_id}"
+            f"&listings.bina_id=in.({quoted})"
+            f"&status=eq.COMPLETED"
+        )
+        res = _http_json(url, method="GET", headers=self.headers)
+        if not isinstance(res, list):
+            return set()
+        done: set[tuple[str, str, str]] = set()
+        for row in res:
+            listing = row.get("listings") or {}
+            bina_id = listing.get("bina_id")
+            variant = row.get("platform_variant") or "SHARED"
+            genome_id = row.get("genome_id") or ""
+            if bina_id:
+                done.add((str(bina_id), str(variant), str(genome_id)))
+        return done
+
+    def get_job_stage(self, job_id: str) -> tuple[str | None, str | None]:
+        url = (
+            f"{self.base_url}/rest/v1/info_video_jobs"
+            f"?id=eq.{job_id}&select=stage,stage_updated_at&limit=1"
+        )
+        res = _http_json(url, method="GET", headers=self.headers)
+        if isinstance(res, list) and res:
+            return res[0].get("stage"), res[0].get("stage_updated_at")
+        return None, None
+
 
 def create_antigravity_conversation(
     *,
@@ -161,6 +278,12 @@ def _done_marker_exists(bina_id: str) -> bool:
     return (INFO_CACHE_ROOT / bina_id / f"{bina_id}.done.json").is_file()
 
 
+def _scoped_marker_exists(bina_id: str, platform_variant: str, genome_spec_hash: str) -> bool:
+    if not genome_spec_hash:
+        return False
+    return (INFO_CACHE_ROOT / bina_id / platform_variant / f"{genome_spec_hash}.done.json").is_file()
+
+
 def process_single_job(
     sb: SupabaseQueueClient,
     job: dict[str, Any],
@@ -169,21 +292,32 @@ def process_single_job(
     ls_address: str,
     csrf_token: str,
     project_id: str | None,
-    execution_ttl_sec: int = EXECUTION_TTL_SEC,
+    execution_ttl_sec: int | None = None,
 ) -> str:
     job_id = str(job["id"])
     agency_id = str(job["agency_id"])
+    contract_version = str(job.get("contract_version") or "1.0")
+    is_v2 = _is_v2_contract(contract_version)
     topics = job.get("topics_json") or []
     expected_bina_ids = [
         str(t["bina_id"]) for t in topics if isinstance(t, dict) and t.get("bina_id")
     ]
-    if not expected_bina_ids:
+    expected_variants = [
+        v
+        for v in (job.get("expected_variants_json") or [])
+        if isinstance(v, dict) and v.get("bina_id")
+    ]
+    if not expected_bina_ids and not expected_variants:
         sb.update_job_fenced(
             job_id,
             worker_id,
             {"status": "FAILED", "error_text": "empty_topics_json"},
         )
         return "FAILED"
+
+    variant_count = max(1, len(expected_variants) if (is_v2 and expected_variants) else len(expected_bina_ids))
+    ttl_sec = execution_ttl_sec if execution_ttl_sec is not None else compute_execution_ttl(variant_count)
+    ttl_min = max(1, ttl_sec // 60)
 
     try:
         conv_id = create_antigravity_conversation(
@@ -213,37 +347,145 @@ def process_single_job(
 
     started_mono = time.monotonic()
     last_hb_mono = started_mono
+    warned_mismatches: set[tuple[str, str, str]] = set()
+
+    expected_keys = [
+        (
+            str(v["bina_id"]),
+            str(v.get("platform_variant") or "SHARED"),
+            str(v.get("genome_id") or ""),
+        )
+        for v in expected_variants
+    ]
+    spec_hash_by_key = {
+        (
+            str(v["bina_id"]),
+            str(v.get("platform_variant") or "SHARED"),
+            str(v.get("genome_id") or ""),
+        ): str(v.get("genome_spec_hash") or "")
+        for v in expected_variants
+    }
 
     while True:
-        done_db = sb.completed_bina_ids(agency_id, expected_bina_ids)
-        done_markers = {bid for bid in expected_bina_ids if _done_marker_exists(bid)}
-        completed = done_db | done_markers
-        if all(bid in completed for bid in expected_bina_ids):
-            sb.update_job_fenced(
-                job_id,
-                worker_id,
-                {
-                    "status": "COMPLETED",
-                    "heartbeat_at": utc_now_iso(),
-                    "result_json": {
-                        "completed_bina_ids": sorted(completed),
-                        "conversation_id": conv_id,
+        if is_v2 and expected_keys:
+            done_db_variants = sb.completed_variants(agency_id, expected_variants)
+            if all(k in done_db_variants for k in expected_keys):
+                sb.update_job_fenced(
+                    job_id,
+                    worker_id,
+                    {
+                        "status": "COMPLETED",
+                        "stage": "COMPLETED",
+                        "stage_updated_at": utc_now_iso(),
+                        "heartbeat_at": utc_now_iso(),
+                        "result_json": {
+                            "completed_variants": [
+                                {"bina_id": b, "platform_variant": p, "genome_id": g}
+                                for (b, p, g) in sorted(done_db_variants)
+                                if (b, p, g) in set(expected_keys)
+                            ],
+                            "conversation_id": conv_id,
+                        },
                     },
-                },
-            )
-            return "COMPLETED"
+                )
+                return "COMPLETED"
+            for key in expected_keys:
+                if key in done_db_variants or key in warned_mismatches:
+                    continue
+                b_id, p_var, _g_id = key
+                if _scoped_marker_exists(b_id, p_var, spec_hash_by_key.get(key, "")) or _done_marker_exists(b_id):
+                    logger.warning(
+                        "Marker/DB mismatch for v2.0 job=%s variant=%s/%s: "
+                        "local .done.json exists but DB has no COMPLETED render_versions row",
+                        job_id,
+                        b_id,
+                        p_var,
+                    )
+                    warned_mismatches.add(key)
+        elif is_v2:
+            done_db = sb.completed_bina_ids(agency_id, expected_bina_ids)
+            if all(bid in done_db for bid in expected_bina_ids):
+                sb.update_job_fenced(
+                    job_id,
+                    worker_id,
+                    {
+                        "status": "COMPLETED",
+                        "stage": "COMPLETED",
+                        "stage_updated_at": utc_now_iso(),
+                        "heartbeat_at": utc_now_iso(),
+                        "result_json": {
+                            "completed_bina_ids": sorted(done_db),
+                            "conversation_id": conv_id,
+                        },
+                    },
+                )
+                return "COMPLETED"
+            for bid in expected_bina_ids:
+                key = (bid, "SHARED", "")
+                if bid not in done_db and key not in warned_mismatches and _done_marker_exists(bid):
+                    logger.warning(
+                        "Marker/DB mismatch for v2.0 job=%s bina_id=%s: "
+                        "legacy .done.json exists but DB has no COMPLETED row",
+                        job_id,
+                        bid,
+                    )
+                    warned_mismatches.add(key)
+        else:
+            done_db = sb.completed_bina_ids(agency_id, expected_bina_ids)
+            done_markers = {bid for bid in expected_bina_ids if _done_marker_exists(bid)}
+            completed = done_db | done_markers
+            if all(bid in completed for bid in expected_bina_ids):
+                sb.update_job_fenced(
+                    job_id,
+                    worker_id,
+                    {
+                        "status": "COMPLETED",
+                        "heartbeat_at": utc_now_iso(),
+                        "result_json": {
+                            "completed_bina_ids": sorted(completed),
+                            "conversation_id": conv_id,
+                        },
+                    },
+                )
+                return "COMPLETED"
+
+        if is_v2:
+            stage = job.get("stage")
+            stage_updated_at = job.get("stage_updated_at")
+            if hasattr(sb, "get_job_stage"):
+                try:
+                    fetched_stage, fetched_updated = sb.get_job_stage(job_id)
+                    if fetched_stage:
+                        stage, stage_updated_at = fetched_stage, fetched_updated
+                except Exception:
+                    pass
+            if check_stage_stall(stage, stage_updated_at):
+                sb.update_job_fenced(
+                    job_id,
+                    worker_id,
+                    {
+                        "status": "FAILED",
+                        "stage": "FAILED",
+                        "stage_updated_at": utc_now_iso(),
+                        "error_code": "RENDER_TIMEOUT",
+                        "error_text": f"stage_stall_{str(stage).lower()}",
+                        "heartbeat_at": utc_now_iso(),
+                    },
+                )
+                return "FAILED"
 
         now_mono = time.monotonic()
-        if now_mono - started_mono >= execution_ttl_sec:
-            sb.update_job_fenced(
-                job_id,
-                worker_id,
-                {
-                    "status": "FAILED",
-                    "error_text": "execution_timeout_20m",
-                    "heartbeat_at": utc_now_iso(),
-                },
-            )
+        if now_mono - started_mono >= ttl_sec:
+            patch_body: dict[str, Any] = {
+                "status": "FAILED",
+                "error_code": "RENDER_TIMEOUT",
+                "error_text": f"render_timeout_{ttl_min}m",
+                "heartbeat_at": utc_now_iso(),
+            }
+            if is_v2:
+                patch_body["stage"] = "FAILED"
+                patch_body["stage_updated_at"] = utc_now_iso()
+            sb.update_job_fenced(job_id, worker_id, patch_body)
             return "FAILED"
 
         if now_mono - last_hb_mono >= HEARTBEAT_INTERVAL_SEC:
