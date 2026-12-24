@@ -248,12 +248,16 @@ export function CommentTasksPanel({
       .map((c) => {
         const key = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
         const acked = ttAcks[key] ?? 0;
-        const ownCount = ttOwnReplies[key] ?? 0;
-        const viewerComments = Math.max(0, c.comments - ownCount);
+        const savedThreads = ssThreads[key] ?? [];
         const unread = Math.max(0, c.comments - acked);
+        const viewerComments =
+          savedThreads.length > 0
+            ? savedThreads.length + unread
+            : Math.max(0, c.comments - (ttOwnReplies[key] ?? 0));
+        const ownCount = Math.max(0, c.comments - viewerComments);
         return { ...c, key, ownCount, viewerComments, unread, isReplied: unread === 0 };
       });
-  }, [roadmap, ttAcks, ttOwnReplies]);
+  }, [roadmap, ttAcks, ttOwnReplies, ssThreads]);
 
   const ttPending = useMemo(() => ttAll.filter((t) => !t.isReplied), [ttAll]);
   const ttReplied = useMemo(

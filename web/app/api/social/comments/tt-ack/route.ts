@@ -101,18 +101,21 @@ export async function POST(request: Request) {
       : {};
 
   const prevEntry = existingAcks[key];
+  const nextThreads =
+    incomingThreads !== undefined
+      ? body.replace_threads
+        ? incomingThreads
+        : mergeThreads(prevEntry?.threads, incomingThreads)
+      : prevEntry?.threads;
+  const derivedOwnReplies =
+    nextThreads && nextThreads.length > 0 && ackedTotal >= nextThreads.length
+      ? Math.max(0, ackedTotal - nextThreads.length)
+      : ownReplies;
+
   existingAcks[key] = {
     acked_total: ackedTotal,
-    own_replies: ownReplies,
-    ...(incomingThreads !== undefined
-      ? {
-          threads: body.replace_threads
-            ? incomingThreads
-            : mergeThreads(prevEntry?.threads, incomingThreads),
-        }
-      : prevEntry?.threads
-        ? { threads: prevEntry.threads }
-        : {}),
+    own_replies: derivedOwnReplies,
+    ...(nextThreads ? { threads: nextThreads } : {}),
   };
 
   const { error: updErr } = await supabase
