@@ -84,6 +84,9 @@ export async function POST(request: Request) {
     slot_key?: string;
     scheduled_time?: string | null;
     event_id?: string;
+    pages?: number;
+    limit?: number;
+    target_niche?: string;
   };
   try {
     body = await request.json();
@@ -117,6 +120,10 @@ export async function POST(request: Request) {
   }
 
   if (body.action === "trigger_now") {
+    const pages = Math.min(8, Math.max(2, Math.round(Number(body.pages) || 2)));
+    const limit = Math.min(100, Math.max(30, Math.round(Number(body.limit) || 30)));
+    const targetNiche = typeof body.target_niche === "string" ? body.target_niche.trim().toUpperCase() : "";
+    const validTarget = ["AFFORDABLE", "GENERAL", "LUXURY"].includes(targetNiche) ? targetNiche : null;
     const expiresAt = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
     const { data, error } = await supabase
       .from("pipeline_jobs")
@@ -125,14 +132,15 @@ export async function POST(request: Request) {
         job_type: "SCRAPE_NEW",
         status: "QUEUED",
         trigger_source: "WEB_UI",
-        idempotency_key: `manual_3videos:${operator.agencyId}:${Date.now()}`,
+        idempotency_key: `manual_3videos:${operator.agencyId}:${validTarget || "ALL"}:${Date.now()}`,
         expires_at: expiresAt,
         params_json: {
-          pages: 2,
-          limit: 30,
+          pages,
+          limit,
           enqueue_render_jobs: true,
           force_max_renders: 3,
           check_existing_for_changes: true,
+          ...(validTarget ? { target_niche: validTarget } : {}),
         },
       })
       .select("id")
@@ -148,6 +156,9 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       job_id: data?.id ?? null,
+      pages,
+      limit,
+      target_niche: validTarget,
     });
   }
 

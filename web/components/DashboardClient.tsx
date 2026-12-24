@@ -174,6 +174,125 @@ export function DashboardClient({
   const [infoJobBusy, setInfoJobBusy] = useState<boolean>(false);
   const [scheduleTimeDraft, setScheduleTimeDraft] = useState<string>("");
   const [tickBusyNiche, setTickBusyNiche] = useState<string | null>(null);
+  const [retryingNiche, setRetryingNiche] = useState<string | null>(null);
+  const [retryReports, setRetryReports] = useState<
+    Record<string, { status: "searching" | "found" | "empty" | "error"; message: string }>
+  >({});
+
+  const handleRetryMissingNiche = useCallback(
+    async (niche: string) => {
+      if (retryingNiche) return;
+      setRetryingNiche(niche);
+      setRetryReports((prev) => ({
+        ...prev,
+        [niche]: {
+          status: "searching",
+          message: "Dərin axtarış gedir (6 səhifə / 80 elan)...",
+        },
+      }));
+      try {
+        const res = await fetch("/api/pipeline/daily-auto", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "trigger_now",
+            pages: 6,
+            limit: 80,
+            target_niche: niche,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          success?: boolean;
+          job_id?: string;
+          error?: string;
+          pages?: number;
+          limit?: number;
+        };
+        if (!res.ok || !data.success || !data.job_id) {
+          setRetryReports((prev) => ({
+            ...prev,
+            [niche]: {
+              status: "error",
+              message: data.error || "Axtarış başladılmadı.",
+            },
+          }));
+          setRetryingNiche(null);
+          return;
+        }
+        const jobId = data.job_id;
+        const pages = data.pages ?? 6;
+        const limit = data.limit ?? 80;
+        let finished = false;
+        for (let i = 0; i < 36; i++) {
+          await new Promise((r) => setTimeout(r, 5000));
+          const poll = await fetch(
+            `/api/pipeline/daily-auto?job_id=${encodeURIComponent(jobId)}`,
+            { cache: "no-store" }
+          );
+          const pData = (await poll.json().catch(() => ({}))) as {
+            success?: boolean;
+            all_done?: boolean;
+            scrape_status?: string;
+            scrape_error?: string | null;
+            succeeded_renders_count?: number;
+            failed_renders?: Array<{ bina_id?: string | null; error?: string | null }>;
+          };
+          if (!poll.ok || !pData.success) continue;
+          if (pData.all_done) {
+            finished = true;
+            const okCount = pData.succeeded_renders_count ?? 0;
+            if (pData.scrape_status === "FAILED") {
+              setRetryReports((prev) => ({
+                ...prev,
+                [niche]: {
+                  status: "error",
+                  message: `Axtarış xətası: ${pData.scrape_error || "naməlum xəta"}`,
+                },
+              }));
+            } else if (okCount > 0) {
+              setRetryReports((prev) => ({
+                ...prev,
+                [niche]: {
+                  status: "found",
+                  message: `${okCount} yeni video hazırlandı — siyahı yenilənir.`,
+                },
+              }));
+              router.refresh();
+            } else {
+              setRetryReports((prev) => ({
+                ...prev,
+                [niche]: {
+                  status: "empty",
+                  message: `${pages} səhifə / ${limit} elan yoxlanıldı — bu niş üzrə filtrlərə uyğun yeni elan çıxmadı.`,
+                },
+              }));
+            }
+            break;
+          }
+        }
+        if (!finished) {
+          setRetryReports((prev) => ({
+            ...prev,
+            [niche]: {
+              status: "searching",
+              message: "Axtarış hələ arxa fonda davam edir — bir az sonra yenilə.",
+            },
+          }));
+        }
+      } catch {
+        setRetryReports((prev) => ({
+          ...prev,
+          [niche]: {
+            status: "error",
+            message: "Şəbəkə xətası — yenidən cəhd et.",
+          },
+        }));
+      } finally {
+        setRetryingNiche(null);
+      }
+    },
+    [retryingNiche, router]
+  );
   const [lastLivenessAt, setLastLivenessAt] = useState<string | null>(
     initialLastLivenessAt
   );
@@ -1787,8 +1906,30 @@ export function DashboardClient({
                           ? `Mövzu: ${draft?.title || slot.info_topic || "Məlumat videosu"}`
                           : draft
                             ? `#${draft.bina_id} • ${draft.title}${draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}`
-                            : "Hazır video yoxdur"}
+                            : retryReports[slot.niche]?.message ||
+                              "Filtrlərə uyğun yeni elan tapılmadı — dərin axtarış üçün «Yenidən yoxla» bas."}
                       </div>
+                      {!slot.is_info_day && !draft && retryReports[slot.niche] && (
+                        <div
+                          className={`text-[10px] font-medium ${
+                            retryReports[slot.niche].status === "found"
+                              ? "text-emerald-300"
+                              : retryReports[slot.niche].status === "error"
+                                ? "text-rose-300"
+                                : retryReports[slot.niche].status === "searching"
+                                  ? "text-sky-300"
+                                  : "text-amber-300"
+                          }`}
+                        >
+                          {retryReports[slot.niche].status === "searching"
+                            ? "⏳ Axtarış gedir..."
+                            : retryReports[slot.niche].status === "found"
+                              ? "✓ Hazırlandı"
+                              : retryReports[slot.niche].status === "empty"
+                                ? "Nəticə: uyğun elan çıxmadı"
+                                : "Xəta baş verdi"}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1846,13 +1987,31 @@ export function DashboardClient({
                           )}
                         </>
                       ) : (
-                        <Link
-                          href={`/listings?niche=${slot.niche}`}
-                          className="inline-flex items-center gap-1 rounded-lg bg-gold-500 px-2.5 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400"
-                        >
-                          <span>Elan Seç</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
+                        <>
+                          <button
+                            type="button"
+                            disabled={retryingNiche !== null}
+                            onClick={() => void handleRetryMissingNiche(slot.niche)}
+                            title="bina.az-da daha dərin səhifələri (6 səh / 80 elan) yoxla"
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
+                          >
+                            <RefreshCw
+                              className={`h-3.5 w-3.5 ${
+                                retryingNiche === slot.niche ? "animate-spin" : ""
+                              }`}
+                            />
+                            <span>
+                              {retryingNiche === slot.niche ? "Yoxlanılır..." : "Yenidən yoxla"}
+                            </span>
+                          </button>
+                          <Link
+                            href={`/listings?niche=${slot.niche}`}
+                            className="inline-flex items-center gap-1 rounded-lg bg-gold-500 px-2.5 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400"
+                          >
+                            <span>Elan Seç</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </>
                       )}
 
                       {!isTicked && (
