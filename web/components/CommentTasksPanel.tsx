@@ -1013,10 +1013,17 @@ export function CommentTasksPanel({
           {ttReplied.flatMap((t) => {
             const savedThreads = ssThreads[t.key] ?? [];
             if (savedThreads.length > 0) {
-              return savedThreads.map((th, idx) => (
+              const byAuthor = new Map<string, typeof savedThreads>();
+              for (const th of savedThreads) {
+                const aKey = String(th.author || "").trim().toLowerCase() || "unknown";
+                const list = byAuthor.get(aKey) ?? [];
+                list.push(th);
+                byAuthor.set(aKey, list);
+              }
+              return Array.from(byAuthor.entries()).map(([aKey, items], groupIdx) => (
                 <div
-                  key={`rep-${t.key}-th-${idx}`}
-                  className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
+                  key={`rep-${t.key}-author-${aKey}`}
+                  className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1024,14 +1031,14 @@ export function CommentTasksPanel({
                         TikTok
                       </span>
                       <span className="font-semibold text-amber-200">
-                        {th.author}
+                        {items[0].author}
                       </span>
                       <span className="text-[11px] text-slate-500">
                         {t.account_handle} · {t.date_baku}
                       </span>
-                      {th.action_hint === "like_only" && (
-                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                          Like at, bitir 👍
+                      {items.length > 1 && (
+                        <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-slate-400">
+                          {items.length} mesaj
                         </span>
                       )}
                       <span className="text-[10px] text-emerald-300">✓ Edildi</span>
@@ -1045,7 +1052,7 @@ export function CommentTasksPanel({
                           Aç
                         </a>
                       )}
-                      {idx === 0 && (
+                      {groupIdx === 0 && (
                         <button
                           type="button"
                           onClick={() => handleSetTtReplied(t.key, 0, true)}
@@ -1056,17 +1063,30 @@ export function CommentTasksPanel({
                       )}
                     </div>
                   </div>
-                  <div className="space-y-1 pl-2.5 border-l-2 border-sky-400/35">
-                    <p className="text-xs text-slate-200">“{th.latest_comment}”</p>
-                    {th.context_summary && (
-                      <p className="text-[10px] text-slate-400">{th.context_summary}</p>
-                    )}
+                  <div className="space-y-2">
+                    {items.map((th, idx) => (
+                      <div key={`rep-${t.key}-${aKey}-${idx}`} className="space-y-1.5">
+                        <div className="flex flex-wrap items-start justify-between gap-2 pl-2.5 border-l-2 border-sky-400/35">
+                          <div className="space-y-0.5">
+                            <p className="text-xs text-slate-200">“{th.latest_comment}”</p>
+                            {th.context_summary && (
+                              <p className="text-[10px] text-slate-400">{th.context_summary}</p>
+                            )}
+                          </div>
+                          {th.action_hint === "like_only" && (
+                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300 shrink-0">
+                              Like at, bitir 👍
+                            </span>
+                          )}
+                        </div>
+                        {th.reply && (
+                          <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100/90 leading-relaxed">
+                            {th.reply}
+                          </p>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  {th.reply && (
-                    <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100/90 leading-relaxed">
-                      {th.reply}
-                    </p>
-                  )}
                 </div>
               ));
             }
