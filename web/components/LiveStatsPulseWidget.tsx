@@ -177,8 +177,9 @@ function computeDeltas(
 
   const prevComments = prev.videoComments ?? {};
   for (const [key, val] of Object.entries(curr.videoComments ?? {})) {
-    const oldVal = typeof prevComments[key] === "number" ? prevComments[key] : 0;
-    if (val > oldVal) {
+    const oldVal = prevComments[key];
+    // Only alert when this video was already tracked in baseline and increased
+    if (typeof oldVal === "number" && val > oldVal) {
       const diff = val - oldVal;
       const [handle, channel, dateBaku, timeBaku] = key.split(":");
       const plat = String(channel || "").toUpperCase().includes("TIKTOK") ? "TT" : "IG";
@@ -267,7 +268,10 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
   const [viewDeltas, setViewDeltas] = useState<Record<string, number>>({});
   const [likeDeltas, setLikeDeltas] = useState<Record<string, number>>({});
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
+  const [toastDismissed, setToastDismissed] = useState(false);
   const initializedRef = useRef(false);
+  const roadmapRef = useRef<GrowthRoadmapPayload | null>(initialRoadmap);
+  roadmapRef.current = roadmap;
   const highlightTimerRef = useRef<number | null>(null);
 
   const focusNoticeTarget = useCallback((targetKey?: string) => {
@@ -312,7 +316,25 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
         if (c.post_url) commentUrls[key] = c.post_url;
       }
       const computed = computeDeltas(prev, curr, handleByNiche, commentUrls);
-      setNotices(computed.notices);
+      const ttAcks = next.tt_comment_acks ?? {};
+      const filteredNotices = computed.notices.filter((n) => {
+        if (n.kind !== "comments") return true;
+        // Hide TT comment notices if already acked
+        if (n.label.includes("(TT)")) {
+          const match = (next.commented_recent_publications ?? []).find((c) => {
+            const k = `${c.account_handle}:${c.channel}:${c.date_baku}:${c.time_baku}`;
+            return n.id.startsWith(`cm:${k}:`);
+          });
+          if (match) {
+            const k = `${match.account_handle}:${match.channel}:${match.date_baku}:${match.time_baku}`;
+            const acked = ttAcks[k]?.acked_total ?? 0;
+            return Number(match.comments || 0) > acked;
+          }
+        }
+        return true;
+      });
+      setNotices(filteredNotices);
+      setToastDismissed(false);
       setFollowerDeltas(computed.followerDeltas);
       setViewDeltas(computed.viewDeltas);
       setLikeDeltas(computed.likeDeltas);
@@ -353,13 +375,15 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
   }, [refreshing, applyRoadmapSnapshot]);
 
   const handleAcknowledgeNotices = useCallback(() => {
-    if (!roadmap) return;
-    writeBaseline(extractSnapshot(roadmap));
+    setToastDismissed(true);
     setNotices([]);
     setFollowerDeltas({});
     setViewDeltas({});
     setLikeDeltas({});
-  }, [roadmap]);
+    const current = roadmapRef.current;
+    if (!current) return;
+    writeBaseline(extractSnapshot(current));
+  }, []);
 
   const todayStats = useMemo(() => {
     const raw = roadmap?.today_publications_stats ?? [];
@@ -413,6 +437,7 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
     refreshing,
     lastUpdatedLabel,
     notices,
+    toastDismissed,
     followerDeltas,
     viewDeltas,
     likeDeltas,
@@ -439,8 +464,8 @@ export function LiveStatsDeltaToast({
 }: {
   pulse: ReturnType<typeof useLiveStatsPulse>;
 }) {
-  const { notices, handleAcknowledgeNotices, focusNoticeTarget } = pulse;
-  if (notices.length === 0) return null;
+  const { notices, toastDismissed, handleAcknowledgeNotices, focusNoticeTarget } = pulse;
+  if (toastDismissed || notices.length === 0) return null;
 
   return (
     <div
