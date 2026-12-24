@@ -1411,9 +1411,9 @@ class BakuLocalWorker:
                         query_params: Dict[str, str] = {
                             "select": (
                                 "channel,channel_niche,status,published_at,"
-                                "views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,"
+                                "views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,reach_count,"
                                 "render_version_id,"
-                                "render_versions(hook_type,duration_bucket,created_at,ab_metadata),"
+                                "render_versions(hook_type,duration_bucket,created_at,ab_metadata,genome_id,platform_variant,qa_status,video_genomes(id,genome_spec_hash,platform_variant,format_blueprint,hook_archetype,pacing_bucket,cta_style,reference_ids,mutated_dimension)),"
                                 "listings(selection_bucket)"
                             ),
                             "status": "eq.PUBLISHED",
@@ -1460,7 +1460,35 @@ class BakuLocalWorker:
                 self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": merged_rules})
             return adaptive_sel
         except Exception as exc:
-            logger.debug("Adaptive optimizer fallback to default A/B: %s", exc)
+            logger.warning(
+                "Adaptive optimizer fallback to default A/B (OPTIMIZER_FALLBACK): %s",
+                exc,
+            )
+            if self.repo.is_configured() and agency_id:
+                try:
+                    now_iso = datetime.now(timezone.utc).isoformat()
+                    health_payload = {
+                        "last_status": "WARN",
+                        "last_error_code": "OPTIMIZER_FALLBACK",
+                        "last_error_at": now_iso,
+                        "last_error_message": str(exc)[:300],
+                        "last_optimizer_run_at": now_iso,
+                    }
+                    self.repo.session.post(
+                        self.repo._rest_url("rpc/patch_niche_rules_key"),
+                        headers=self.repo._headers(),
+                        json={
+                            "p_agency_id": agency_id,
+                            "p_key": "info_engine_health",
+                            "p_value": health_payload,
+                        },
+                        timeout=self.repo.timeout,
+                    )
+                except Exception as rpc_exc:
+                    logger.warning(
+                        "patch_niche_rules_key(info_engine_health) unavailable: %s",
+                        rpc_exc,
+                    )
             return None
 
     def _tag_render_ab_and_create_draft_publication(

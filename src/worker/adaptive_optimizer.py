@@ -44,14 +44,46 @@ DURATION_BUCKETS = [
 ]
 
 MATURATION_HOURS = 48
+INFO_MATURATION_HOURS = 48
 MIN_CHAMPION_SAMPLES = 5
 MIN_CHALLENGER_SAMPLES = 3
 PROMOTE_LIFT_PCT = 15.0
 REJECT_DROP_PCT = -10.0
 COOLDOWN_REJECT_DAYS = 21
 COOLDOWN_NEUTRAL_DAYS = 14
+QUARANTINE_TTL_DAYS = 14
 MIN_VIEWS_FOR_RATE = 50
+LIFT_FLOOR = 0.2
+LIFT_CAP = 3.0
+MAX_PLAYBOOK_VERSIONS = 20
+FIXED_V8_BASELINE = "FIXED_V8_BASELINE"
 ALL_NICHES = ("AFFORDABLE", "GENERAL", "LUXURY")
+
+INFO_FORMAT_BLUEPRINTS = (
+    "myth_bust",
+    "price_breakdown",
+    "mistake_list",
+    "comparison",
+    "story_case",
+)
+INFO_HOOK_ARCHETYPES = (
+    "WARNING_LOSS",
+    "NUMBER_SHOCK",
+    "QUESTION_SPLIT",
+    "MYTH_FLIP",
+)
+INFO_PACING_BUCKETS = (
+    "FAST_18_25",
+    "STANDARD_26_34",
+    "DEEP_35_45",
+)
+INFO_CTA_STYLES = (
+    "SAVE_SEND",
+    "COMMENT_CHOICE",
+    "CHECKLIST_DM",
+    "SOFT_DISPATCH",
+)
+INFO_ACTIVE_AXES = ("hook_archetype", "pacing_bucket")
 
 
 def sort_candidates_commission_first(
@@ -86,18 +118,58 @@ def _parse_iso(val: Any) -> Optional[datetime]:
         return None
 
 
+def _resolve_content_type(row: Dict[str, Any]) -> str:
+    """Returns canonical content_type ('INFO' | 'LISTING') for a publication row."""
+    explicit = str(row.get("content_type") or "").strip().upper()
+    if explicit in ("INFO", "LISTING"):
+        return explicit
+    if row.get("is_info_video") is True:
+        return "INFO"
+    rv = row.get("render_versions") if isinstance(row.get("render_versions"), dict) else {}
+    ab = rv.get("ab_metadata") if isinstance(rv.get("ab_metadata"), dict) else {}
+    if ab.get("is_info_video") is True:
+        return "INFO"
+    if rv.get("genome_id") or isinstance(rv.get("video_genomes"), dict):
+        return "INFO"
+    return "LISTING"
+
+
 def _row_score(row: Dict[str, Any]) -> float:
-    """Computes engagement score from real fields populated by TikTok/IG syncs."""
+    """
+    Computes engagement score from real fields populated by TikTok/IG syncs.
+    Missing/NULL optional metrics (saves_count, avg_watch_sec, reach_count)
+    are dropped cleanly from numerator and re-normalized by active weight so
+    TikTok Display API v2 rows are never zero-penalized.
+    """
     if row.get("ner_score") is not None:
         return _safe_float(row.get("ner_score"))
-    return (
+
+    weighted_sum = (
         _safe_float(row.get("views_count")) * 0.05
         + _safe_float(row.get("likes_count")) * 1.5
         + _safe_float(row.get("comments_count")) * 2.5
         + _safe_float(row.get("shares_count")) * 3.0
-        + _safe_float(row.get("saves_count")) * 3.0
-        + _safe_float(row.get("avg_watch_sec")) * 2.0
     )
+    base_weight = 0.05 + 1.5 + 2.5 + 3.0
+    active_weight = base_weight
+    full_weight = base_weight + 3.0 + 2.0
+
+    if row.get("saves_count") is not None:
+        weighted_sum += _safe_float(row.get("saves_count")) * 3.0
+        active_weight += 3.0
+    if row.get("avg_watch_sec") is not None:
+        weighted_sum += _safe_float(row.get("avg_watch_sec")) * 2.0
+        active_weight += 2.0
+    if row.get("reach_count") is not None:
+        weighted_sum += _safe_float(row.get("reach_count")) * 0.02
+        active_weight += 0.02
+        full_weight += 0.02
+
+    if active_weight <= 0:
+        return 0.0
+    if active_weight < full_weight:
+        weighted_sum *= full_weight / active_weight
+    return round(weighted_sum, 4)
 
 
 def _channel_normalized_median(rows: List[Dict[str, Any]], channel_medians: Dict[str, float]) -> float:
@@ -184,10 +256,12 @@ def compute_creative_lift(
 ) -> Optional[float]:
     """
     Computes normalized Creative Lift for a single publication row against
-    its account+channel 30-day medians.
+    its (content_type, niche, channel) 30-day medians.
     - Excludes rate ratios when views_count < MIN_VIEWS_FOR_RATE (50).
+    - Omits missing/NULL optional fields (saves_count, avg_watch_sec, reach_count)
+      so TikTok Display API v2 rows are never penalized as zero.
     - Omits any ratio whose denominator median <= 0 (never divides by 0 or pads 1.0).
-    - Includes saves_per_1k on INSTAGRAM_REELS when available.
+    - Winsorizes lift to [0.2, 3.0] for rate-eligible rows (upper cap 3.0 always).
     """
     views = _safe_float(row.get("views_count"))
     ratios: List[float] = []
@@ -195,6 +269,11 @@ def compute_creative_lift(
     views_med = _safe_float(medians.get("views_count"))
     if views_med > 0:
         ratios.append(views / views_med)
+
+    if row.get("reach_count") is not None:
+        reach_med = _safe_float(medians.get("reach_count"))
+        if reach_med > 0:
+            ratios.append(_safe_float(row.get("reach_count")) / reach_med)
 
     if views >= MIN_VIEWS_FOR_RATE:
         shares = _safe_float(row.get("shares_count"))
@@ -209,31 +288,43 @@ def compute_creative_lift(
         if comments_med > 0:
             ratios.append(comments_per_1k / comments_med)
 
-        if str(row.get("channel") or "").upper() == "INSTAGRAM_REELS" and row.get("saves_count") is not None:
+        if row.get("saves_count") is not None:
             saves = _safe_float(row.get("saves_count"))
             saves_per_1k = (saves * 1000.0) / views
             saves_med = _safe_float(medians.get("saves_per_1k"))
             if saves_med > 0:
                 ratios.append(saves_per_1k / saves_med)
 
+        if row.get("avg_watch_sec") is not None:
+            watch_med = _safe_float(medians.get("avg_watch_sec"))
+            if watch_med > 0:
+                ratios.append(_safe_float(row.get("avg_watch_sec")) / watch_med)
+
     if not ratios:
         return None
-    return round(float(statistics.median(ratios)), 3)
+    raw_lift = float(statistics.median(ratios))
+    if views >= MIN_VIEWS_FOR_RATE:
+        clamped = max(LIFT_FLOOR, min(LIFT_CAP, raw_lift))
+    else:
+        clamped = min(LIFT_CAP, raw_lift)
+    return round(clamped, 3)
 
 
 def _compute_30d_medians(
     publications: List[Dict[str, Any]],
     utc_now: datetime,
-) -> tuple[List[Dict[str, Any]], Dict[tuple[str, str], Dict[str, float]]]:
-    """Collects >=48h matured PUBLISHED rows and computes 30d medians per (niche, channel)."""
-    maturation_cutoff = utc_now - timedelta(hours=MATURATION_HOURS)
+) -> tuple[List[Dict[str, Any]], Dict[tuple[str, str, str], Dict[str, float]]]:
+    """Collects >=48h matured PUBLISHED rows and computes 30d medians per (content_type, niche, channel)."""
     cutoff_30d = utc_now - timedelta(days=30)
     matured_all: List[Dict[str, Any]] = []
-    buckets: Dict[tuple[str, str], List[Dict[str, Any]]] = {}
+    buckets: Dict[tuple[str, str, str], List[Dict[str, Any]]] = {}
 
     for p in (publications or []):
         if str(p.get("status") or "").upper() != "PUBLISHED":
             continue
+        content_type = _resolve_content_type(p)
+        maturation_hours = INFO_MATURATION_HOURS if content_type == "INFO" else MATURATION_HOURS
+        maturation_cutoff = utc_now - timedelta(hours=maturation_hours)
         pub_dt = _parse_iso(p.get("published_at"))
         if pub_dt is None or pub_dt > maturation_cutoff:
             continue
@@ -241,13 +332,14 @@ def _compute_30d_medians(
         if pub_dt >= cutoff_30d:
             niche = str(p.get("channel_niche") or "GENERAL").upper()
             ch = str(p.get("channel") or "TIKTOK").upper()
-            buckets.setdefault((niche, ch), []).append(p)
+            buckets.setdefault((content_type, niche, ch), []).append(p)
 
-    medians_map: Dict[tuple[str, str], Dict[str, float]] = {}
+    medians_map: Dict[tuple[str, str, str], Dict[str, float]] = {}
     for key, rows in buckets.items():
         if len(rows) < 2:
             continue
         v_list = [_safe_float(r.get("views_count")) for r in rows]
+        reach_list = [_safe_float(r.get("reach_count")) for r in rows if r.get("reach_count") is not None]
         rate_rows = [r for r in rows if _safe_float(r.get("views_count")) >= MIN_VIEWS_FOR_RATE]
         s_list = [(_safe_float(r.get("shares_count")) * 1000.0) / _safe_float(r.get("views_count")) for r in rate_rows]
         c_list = [(_safe_float(r.get("comments_count")) * 1000.0) / _safe_float(r.get("views_count")) for r in rate_rows]
@@ -256,13 +348,212 @@ def _compute_30d_medians(
             for r in rate_rows
             if r.get("saves_count") is not None
         ]
+        watch_list = [
+            _safe_float(r.get("avg_watch_sec"))
+            for r in rate_rows
+            if r.get("avg_watch_sec") is not None
+        ]
         medians_map[key] = {
             "views_count": float(statistics.median(v_list)) if v_list else 0.0,
+            "reach_count": float(statistics.median(reach_list)) if reach_list else 0.0,
             "shares_per_1k": float(statistics.median(s_list)) if s_list else 0.0,
             "comments_per_1k": float(statistics.median(c_list)) if c_list else 0.0,
             "saves_per_1k": float(statistics.median(sv_list)) if sv_list else 0.0,
+            "avg_watch_sec": float(statistics.median(watch_list)) if watch_list else 0.0,
         }
     return matured_all, medians_map
+
+
+def is_quarantined(
+    quarantine: Optional[Dict[str, Any]],
+    kind: str,
+    key: str,
+    now: Optional[datetime] = None,
+) -> bool:
+    """Returns True if the given mutation_op or reference sha256 is under active 14-day quarantine."""
+    if not isinstance(quarantine, dict):
+        return False
+    utc_now = now or datetime.now(timezone.utc)
+    bucket_key = "mutation_ops" if kind == "mutation_op" else "references"
+    bucket = quarantine.get(bucket_key)
+    if not isinstance(bucket, dict):
+        return False
+    entry = bucket.get(key)
+    if not isinstance(entry, dict):
+        return False
+    until_dt = _parse_iso(entry.get("quarantined_until"))
+    return until_dt is not None and until_dt > utc_now
+
+
+def update_info_quarantine(
+    recent_renders: List[Dict[str, Any]],
+    *,
+    prev_quarantine: Optional[Dict[str, Any]] = None,
+    fail_rate_threshold: float = 0.30,
+    window: int = 10,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Updates info_quarantine with a 14-day TTL for any mutation_op or reference_sha256
+    whose QA fail rate exceeds 30% in its last 10 renders.
+    """
+    utc_now = now or datetime.now(timezone.utc)
+    prev = prev_quarantine if isinstance(prev_quarantine, dict) else {}
+    mutation_ops: Dict[str, Dict[str, Any]] = {}
+    references: Dict[str, Dict[str, Any]] = {}
+
+    for k, v in (prev.get("mutation_ops") or {}).items():
+        if isinstance(v, dict) and (_parse_iso(v.get("quarantined_until")) or utc_now) > utc_now:
+            mutation_ops[str(k)] = dict(v)
+    for k, v in (prev.get("references") or {}).items():
+        if isinstance(v, dict) and (_parse_iso(v.get("quarantined_until")) or utc_now) > utc_now:
+            references[str(k)] = dict(v)
+
+    by_op: Dict[str, List[bool]] = {}
+    by_ref: Dict[str, List[bool]] = {}
+    for rv in recent_renders or []:
+        if not isinstance(rv, dict):
+            continue
+        is_fail = str(rv.get("qa_status") or "").upper() in ("FAIL", "FALLBACK")
+        ab = rv.get("ab_metadata") if isinstance(rv.get("ab_metadata"), dict) else {}
+        op = str(rv.get("mutation_op") or ab.get("mutation_op") or "").strip()
+        if op:
+            by_op.setdefault(op, []).append(is_fail)
+        refs = rv.get("reference_ids") or ab.get("reference_ids") or []
+        if isinstance(refs, list):
+            for ref in refs:
+                sha = str(ref.get("sha256") if isinstance(ref, dict) else ref).strip()
+                if sha:
+                    by_ref.setdefault(sha, []).append(is_fail)
+
+    until_iso = (utc_now + timedelta(days=QUARANTINE_TTL_DAYS)).isoformat()
+    for op, results in by_op.items():
+        tail = results[-window:]
+        if not tail:
+            continue
+        rate = sum(1 for x in tail if x) / len(tail)
+        if rate > fail_rate_threshold:
+            mutation_ops[op] = {
+                "reason": f"qa_fail_rate_{round(rate * 100)}pct",
+                "fail_rate": round(rate, 3),
+                "quarantined_until": until_iso,
+            }
+
+    for sha, results in by_ref.items():
+        tail = results[-window:]
+        if not tail:
+            continue
+        rate = sum(1 for x in tail if x) / len(tail)
+        if rate > fail_rate_threshold:
+            references[sha] = {
+                "reason": f"qa_fail_rate_{round(rate * 100)}pct",
+                "fail_rate": round(rate, 3),
+                "quarantined_until": until_iso,
+            }
+
+    return {"mutation_ops": mutation_ops, "references": references}
+
+
+def select_info_mutation_candidate(
+    *,
+    champion: Dict[str, str],
+    cooldowns: Optional[Dict[str, str]] = None,
+    info_quarantine: Optional[Dict[str, Any]] = None,
+    last_dimension: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Selects the next single-variable INFO macro-gene challenger within the
+    cold-start active pool (max 2 axes: hook_archetype, pacing_bucket).
+    - Skips any candidate in info_quarantine (14-day TTL).
+    - Skips any candidate currently on cooldown.
+    - Returns COOLDOWN_EXHAUSTED fallback to FIXED_V8_BASELINE when all candidates
+      are on cooldown or quarantined.
+    """
+    utc_now = now or datetime.now(timezone.utc)
+    cd_map = cooldowns or {}
+    preferred_order = (
+        ["pacing_bucket", "hook_archetype"]
+        if last_dimension == "hook_archetype"
+        else ["hook_archetype", "pacing_bucket"]
+    )
+    pools = {
+        "hook_archetype": INFO_HOOK_ARCHETYPES,
+        "pacing_bucket": INFO_PACING_BUCKETS,
+    }
+
+    for dim in preferred_order:
+        pool = pools[dim]
+        cur_val = str(champion.get(dim) or pool[0])
+        start_idx = (pool.index(cur_val) + 1) % len(pool) if cur_val in pool else 0
+        ordered = pool[start_idx:] + pool[:start_idx]
+        for cand in ordered:
+            if cand == cur_val:
+                continue
+            op_key = f"{dim}:{cand}"
+            if is_quarantined(info_quarantine, "mutation_op", op_key, utc_now):
+                continue
+            cd_until = _parse_iso(cd_map.get(op_key))
+            if cd_until is not None and cd_until > utc_now:
+                continue
+            return {
+                "status": "SELECTED",
+                "error_code": None,
+                "dimension": dim,
+                "challenger_value": cand,
+                "mutation_op": op_key,
+                "fallback": None,
+            }
+
+    return {
+        "status": "COOLDOWN_EXHAUSTED",
+        "error_code": "COOLDOWN_EXHAUSTED",
+        "dimension": None,
+        "challenger_value": None,
+        "mutation_op": None,
+        "fallback": FIXED_V8_BASELINE,
+    }
+
+
+def update_info_playbook_versions(
+    prev_versions: Optional[List[Dict[str, Any]]] = None,
+    *,
+    new_playbook: Dict[str, Any],
+    source: str = "AUTO_OPTIMIZER",
+    platform_overrides: Optional[Dict[str, Any]] = None,
+    note: str = "",
+    version_id: Optional[str] = None,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """
+    Appends a versioned CreativePlaybook snapshot to creative_playbook_versions,
+    capping history at the last 20 entries, and mirrors the active version into
+    creative_playbook for backward compatibility.
+    """
+    utc_now = now or datetime.now(timezone.utc)
+    versions: List[Dict[str, Any]] = [
+        dict(v) for v in (prev_versions or []) if isinstance(v, dict)
+    ]
+    vid = version_id or f"pb_{utc_now.strftime('%Y%m%d%H%M%S')}_{len(versions) + 1}"
+    rules_copy = dict(new_playbook or {})
+    entry = {
+        "version_id": vid,
+        "created_at": utc_now.isoformat(),
+        "source": str(source or "AUTO_OPTIMIZER"),
+        "rules": rules_copy,
+        "platform_overrides": dict(platform_overrides or {}),
+        "note": str(note or ""),
+    }
+    versions.append(entry)
+    versions = versions[-MAX_PLAYBOOK_VERSIONS:]
+    active = versions[-1]
+    mirrored = dict(active["rules"])
+    mirrored["active_version_id"] = active["version_id"]
+    return {
+        "creative_playbook_versions": versions,
+        "active_version_id": active["version_id"],
+        "creative_playbook": mirrored,
+    }
 
 
 def update_creative_playbook(
@@ -302,9 +593,10 @@ def update_creative_playbook(
     render_lifts: Dict[str, Dict[str, Any]] = {}
 
     for p in matured_all:
+        ctype = _resolve_content_type(p)
         niche = str(p.get("channel_niche") or "GENERAL").upper()
         ch = str(p.get("channel") or "TIKTOK").upper()
-        meds = medians_map.get((niche, ch))
+        meds = medians_map.get((ctype, niche, ch))
         if not meds:
             continue
         lift = compute_creative_lift(p, meds)
@@ -812,10 +1104,12 @@ def select_best_candidate_for_niche(
     bucket_acc: Dict[str, Dict[str, Any]] = {}
     matured_count = 0
     for p in matured_all:
+        if _resolve_content_type(p) != "LISTING":
+            continue
         if str(p.get("channel_niche") or "").upper() != niche_key:
             continue
         ch = str(p.get("channel") or "TIKTOK").upper()
-        meds = medians_map.get((niche_key, ch))
+        meds = medians_map.get(("LISTING", niche_key, ch))
         if not meds:
             continue
         lift = compute_creative_lift(p, meds)
