@@ -137,7 +137,7 @@ export default async function AnalyticsPage({
     recentSelectionRes,
   ] = await Promise.all([
     supabase.rpc("get_analytics_summary", { p_days: days }),
-    pubsQuery.range(from, to),
+    pubsQuery.limit(500),
     member?.agency_id
       ? supabase
           .from("agency_settings")
@@ -227,8 +227,28 @@ export default async function AnalyticsPage({
   const summary =
     rawSummary && rawSummary.ok !== false ? rawSummary : null;
 
-  const rawPubs = (pubsRes.data as Publication[] | null) ?? [];
-  const totalCount = pubsRes.count ?? rawPubs.length;
+  const allPubs = (pubsRes.data as Publication[] | null) ?? [];
+  const groupedPubs = new Map<string, { totalViews: number; latestAt: string; rows: Publication[] }>();
+  for (const p of allPubs) {
+    const key = p.listing_id || p.id;
+    const views = Number(p.views_count || 0);
+    const pubAt = p.published_at || "";
+    const existing = groupedPubs.get(key);
+    if (!existing) {
+      groupedPubs.set(key, { totalViews: views, latestAt: pubAt, rows: [p] });
+    } else {
+      existing.totalViews += views;
+      if (pubAt > existing.latestAt) existing.latestAt = pubAt;
+      existing.rows.push(p);
+    }
+  }
+  const sortedGroups = Array.from(groupedPubs.values()).sort((a, b) => {
+    if (b.totalViews !== a.totalViews) return b.totalViews - a.totalViews;
+    return b.latestAt.localeCompare(a.latestAt);
+  });
+  const totalCount = sortedGroups.length;
+  const pageGroups = sortedGroups.slice(from, from + pageSize);
+  const rawPubs = pageGroups.flatMap((g) => g.rows);
 
   const pagePubIds = rawPubs.map((p) => p.id);
   const pageListingIds = Array.from(
@@ -320,7 +340,7 @@ export default async function AnalyticsPage({
     totalCount,
     page,
     pageSize,
-    hasNextPage: from + enrichedPublications.length < totalCount,
+    hasNextPage: from + pageGroups.length < totalCount,
   };
 
   const recentRenders: RecentCreativeRender[] = (

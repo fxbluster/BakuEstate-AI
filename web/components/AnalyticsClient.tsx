@@ -2349,7 +2349,7 @@ export function AnalyticsClient({
               <strong className="text-slate-100">
                 {`Səhifə ${currentPage} / ${totalPages}`}
               </strong>{" "}
-              • Cəmi {`${totalCount} paylaşım`}
+              • Cəmi {`${totalCount} video`}
             </span>
             <div className="flex items-center gap-2">
               <button
