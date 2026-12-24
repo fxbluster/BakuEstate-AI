@@ -501,8 +501,54 @@ export function CommentTasksPanel({
     }
   };
 
+  const repliedEntries = useMemo(() => {
+    const entries: Array<{ key: string; sortKey: string; kind: "ig" | "tt-author" | "tt-raw"; igGroup?: IgCommentGroup; ttItem?: (typeof ttReplied)[number]; aKey?: string; items?: (typeof ssThreads)[string]; groupIdx?: number }> = [];
+    for (const g of igReplied) {
+      entries.push({
+        key: `rep-${g.groupKey}`,
+        sortKey: g.latest_at || "",
+        kind: "ig",
+        igGroup: g,
+      });
+    }
+    for (const t of ttReplied) {
+      const savedThreads = ssThreads[t.key] ?? [];
+      if (savedThreads.length > 0) {
+        const byAuthor = new Map<string, typeof savedThreads>();
+        for (const th of savedThreads) {
+          const aKey = String(th.author || "").trim().toLowerCase() || "unknown";
+          const list = byAuthor.get(aKey) ?? [];
+          list.push(th);
+          byAuthor.set(aKey, list);
+        }
+        Array.from(byAuthor.entries()).forEach(([aKey, items], groupIdx) => {
+          entries.push({
+            key: `rep-${t.key}-author-${aKey}`,
+            sortKey: `${t.date_baku}T${t.time_baku}:00`,
+            kind: "tt-author",
+            ttItem: t,
+            aKey,
+            items,
+            groupIdx,
+          });
+        });
+      } else {
+        entries.push({
+          key: `rep-${t.key}`,
+          sortKey: `${t.date_baku}T${t.time_baku}:00`,
+          kind: "tt-raw",
+          ttItem: t,
+        });
+      }
+    }
+    entries.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    return entries;
+  }, [igReplied, ttReplied, ssThreads]);
+
   const totalPending = igPending.length + ttPending.length;
-  const totalReplied = igReplied.length + ttReplied.length;
+  const totalReplied = repliedEntries.length;
+  const visibleRepliedEntries = repliedEntries.slice(0, 10);
+  const olderRepliedEntries = repliedEntries.slice(10);
 
   return (
     <section id="comment-tasks-panel" className="exec-card p-5 space-y-4">
@@ -525,18 +571,9 @@ export function CommentTasksPanel({
 
         <div className="flex items-center gap-2">
           {totalReplied > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowReplied((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/20 transition"
-            >
-              <span>Cavab verilib ({totalReplied})</span>
-              {showReplied ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
+            <span className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+              Cavab verilib ({totalReplied})
+            </span>
           )}
           <button
             type="button"
@@ -962,169 +999,98 @@ export function CommentTasksPanel({
         </div>
       )}
 
-      {showReplied && totalReplied > 0 && (
-        <div className="border-t border-white/[0.07] pt-3 space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Cavab verilmiş şərhlər
-          </p>
-          {igReplied.map((g) => (
-            <div
-              key={`rep-${g.groupKey}`}
-              className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded bg-pink-500/20 px-1.5 py-0.5 text-[10px] font-bold text-pink-200">
-                    Instagram
-                  </span>
-                  <span className="font-semibold text-amber-200">
-                    @{g.author_handle}
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    {g.account_handle}
-                  </span>
-                  <span className="text-[10px] text-emerald-300">✓ Edildi</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {g.post_url && (
-                    <a
-                      href={buildBraveOpenHref(g.account_handle, g.post_url)}
-                      className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+      {totalReplied > 0 && (() => {
+        const renderRepliedEntry = (entry: (typeof repliedEntries)[number]) => {
+          if (entry.kind === "ig" && entry.igGroup) {
+            const g = entry.igGroup;
+            return (
+              <div
+                key={entry.key}
+                className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-pink-500/20 px-1.5 py-0.5 text-[10px] font-bold text-pink-200">
+                      Instagram
+                    </span>
+                    <span className="font-semibold text-amber-200">
+                      @{g.author_handle}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {g.account_handle}
+                    </span>
+                    <span className="text-[10px] text-emerald-300">✓ Edildi</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {g.post_url && (
+                      <a
+                        href={buildBraveOpenHref(g.account_handle, g.post_url)}
+                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                      >
+                        Aç
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busyKey === g.groupKey}
+                      onClick={() => void handleSetIgReplied(g, false)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
                     >
-                      Aç
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    disabled={busyKey === g.groupKey}
-                    onClick={() => void handleSetIgReplied(g, false)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                  >
-                    <RotateCcw className="h-3 w-3" /> Geri al
-                  </button>
-                </div>
-              </div>
-              <div className="space-y-1 pl-2.5 border-l-2 border-pink-400/30">
-                {g.texts.map((txt, idx) => (
-                  <p key={`rep-txt-${g.groupKey}-${idx}`} className="text-xs text-slate-200">
-                    “{txt}”
-                  </p>
-                ))}
-              </div>
-              <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100/90 leading-relaxed">
-                {aiReplies[g.groupKey] || g.suggested_reply}
-              </p>
-            </div>
-          ))}
-          {ttReplied.flatMap((t) => {
-            const savedThreads = ssThreads[t.key] ?? [];
-            if (savedThreads.length > 0) {
-              const byAuthor = new Map<string, typeof savedThreads>();
-              for (const th of savedThreads) {
-                const aKey = String(th.author || "").trim().toLowerCase() || "unknown";
-                const list = byAuthor.get(aKey) ?? [];
-                list.push(th);
-                byAuthor.set(aKey, list);
-              }
-              return Array.from(byAuthor.entries()).map(([aKey, items], groupIdx) => (
-                <div
-                  key={`rep-${t.key}-author-${aKey}`}
-                  className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
-                        TikTok
-                      </span>
-                      <span className="font-semibold text-amber-200">
-                        {items[0].author}
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        {t.account_handle} · {t.date_baku}
-                      </span>
-                      {items.length > 1 && (
-                        <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-slate-400">
-                          {items.length} mesaj
-                        </span>
-                      )}
-                      <span className="text-[10px] text-emerald-300">✓ Edildi</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {t.post_url && (
-                        <a
-                          href={buildBraveOpenHref(t.account_handle, t.post_url)}
-                          className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                        >
-                          Aç
-                        </a>
-                      )}
-                      {groupIdx === 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleSetTtReplied(t.key, 0, true)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                        >
-                          <RotateCcw className="h-3 w-3" /> Geri al
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    {items.map((th, idx) => (
-                      <div key={`rep-${t.key}-${aKey}-${idx}`} className="space-y-1.5">
-                        <div className="flex flex-wrap items-start justify-between gap-2 pl-2.5 border-l-2 border-sky-400/35">
-                          <div className="space-y-0.5">
-                            <p className="text-xs text-slate-200">“{th.latest_comment}”</p>
-                            {th.context_summary && (
-                              <p className="text-[10px] text-slate-400">{th.context_summary}</p>
-                            )}
-                          </div>
-                          {th.action_hint === "like_only" && (
-                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300 shrink-0">
-                              Like at, bitir 👍
-                            </span>
-                          )}
-                        </div>
-                        {th.reply && (
-                          <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100/90 leading-relaxed">
-                            {th.reply}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                      <RotateCcw className="h-3 w-3" /> Geri al
+                    </button>
                   </div>
                 </div>
-              ));
-            }
-            return [
-              (
-                <div
-                  key={`rep-${t.key}`}
-                  className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
-                        TikTok
+                <div className="space-y-1 pl-2.5 border-l-2 border-pink-400/30">
+                  {g.texts.map((txt, idx) => (
+                    <p key={`rep-txt-${g.groupKey}-${idx}`} className="text-xs text-slate-200">
+                      “{txt}”
+                    </p>
+                  ))}
+                </div>
+                <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100/90 leading-relaxed">
+                  {aiReplies[g.groupKey] || g.suggested_reply}
+                </p>
+              </div>
+            );
+          }
+          if (entry.kind === "tt-author" && entry.ttItem && entry.items && entry.aKey) {
+            const t = entry.ttItem;
+            const items = entry.items;
+            const aKey = entry.aKey;
+            const groupIdx = entry.groupIdx ?? 0;
+            return (
+              <div
+                key={entry.key}
+                className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                      TikTok
+                    </span>
+                    <span className="font-semibold text-amber-200">
+                      {items[0].author}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {t.account_handle} · {t.date_baku}
+                    </span>
+                    {items.length > 1 && (
+                      <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-slate-400">
+                        {items.length} mesaj
                       </span>
-                      <span className="font-semibold text-slate-100">
-                        {t.account_handle}
-                      </span>
-                      <span className="text-[11px] text-slate-400">
-                        {t.viewerComments} izləyici şərhi
-                        {t.ownCount > 0 ? ` (${t.ownCount} öz cavabın çıxılıb)` : ""} · {t.date_baku}
-                      </span>
-                      <span className="text-[10px] text-emerald-300">✓ Edildi</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {t.post_url && (
-                        <a
-                          href={buildBraveOpenHref(t.account_handle, t.post_url)}
-                          className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                        >
-                          Aç
-                        </a>
-                      )}
+                    )}
+                    <span className="text-[10px] text-emerald-300">✓ Edildi</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {t.post_url && (
+                      <a
+                        href={buildBraveOpenHref(t.account_handle, t.post_url)}
+                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                      >
+                        Aç
+                      </a>
+                    )}
+                    {groupIdx === 0 && (
                       <button
                         type="button"
                         onClick={() => handleSetTtReplied(t.key, 0, true)}
@@ -1132,17 +1098,111 @@ export function CommentTasksPanel({
                       >
                         <RotateCcw className="h-3 w-3" /> Geri al
                       </button>
-                    </div>
+                    )}
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    Ayrı-ayrı şərhləri görmək üçün TikTok ekran görüntüsünü (Geri al → SS Yüklə) əlavə et.
-                  </p>
                 </div>
-              ),
-            ];
-          })}
-        </div>
-      )}
+                <div className="space-y-2">
+                  {items.map((th, idx) => (
+                    <div key={`rep-${t.key}-${aKey}-${idx}`} className="space-y-1.5">
+                      <div className="flex flex-wrap items-start justify-between gap-2 pl-2.5 border-l-2 border-sky-400/35">
+                        <div className="space-y-0.5">
+                          <p className="text-xs text-slate-200">“{th.latest_comment}”</p>
+                          {th.context_summary && (
+                            <p className="text-[10px] text-slate-400">{th.context_summary}</p>
+                          )}
+                        </div>
+                        {th.action_hint === "like_only" && (
+                          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300 shrink-0">
+                            Like at, bitir 👍
+                          </span>
+                        )}
+                      </div>
+                      {th.reply && (
+                        <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100/90 leading-relaxed">
+                          {th.reply}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+          const t = entry.ttItem!;
+          return (
+            <div
+              key={entry.key}
+              className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                    TikTok
+                  </span>
+                  <span className="font-semibold text-slate-100">
+                    {t.account_handle}
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {t.viewerComments} izləyici şərhi
+                    {t.ownCount > 0 ? ` (${t.ownCount} öz cavabın çıxılıb)` : ""} · {t.date_baku}
+                  </span>
+                  <span className="text-[10px] text-emerald-300">✓ Edildi</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {t.post_url && (
+                    <a
+                      href={buildBraveOpenHref(t.account_handle, t.post_url)}
+                      className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                    >
+                      Aç
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSetTtReplied(t.key, 0, true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                  >
+                    <RotateCcw className="h-3 w-3" /> Geri al
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Ayrı-ayrı şərhləri görmək üçün TikTok ekran görüntüsünü (Geri al → SS Yüklə) əlavə et.
+              </p>
+            </div>
+          );
+        };
+
+        return (
+          <div className="border-t border-white/[0.07] pt-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Cavab verilmiş şərhlər · Son {visibleRepliedEntries.length}
+              </p>
+              {olderRepliedEntries.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowReplied((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-obsidian-950/60 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white transition"
+                >
+                  <span>
+                    {showReplied
+                      ? `Köhnələri gizlət (${olderRepliedEntries.length})`
+                      : `Daha köhnə şərhlər (${olderRepliedEntries.length})`}
+                  </span>
+                  {showReplied ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
+            {visibleRepliedEntries.map(renderRepliedEntry)}
+            {showReplied && olderRepliedEntries.map(renderRepliedEntry)}
+          </div>
+        );
+      })()}
     </section>
   );
 }

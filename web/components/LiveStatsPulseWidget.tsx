@@ -952,11 +952,18 @@ export function OlderVideosRailCard({
           {items.map((v, idx) => {
             const isTT = String(v.channel || "").toUpperCase().includes("TIKTOK");
             const ackKey = `${v.account_handle}:${v.channel}:${v.date_baku}:${v.time_baku}`;
-            const ownReplies = isTT ? (roadmap.tt_comment_acks?.[ackKey]?.own_replies ?? 0) : 0;
+            const ackEntry = isTT ? roadmap.tt_comment_acks?.[ackKey] : undefined;
+            const ownReplies = isTT ? (ackEntry?.own_replies ?? 0) : 0;
             const displayComments = Math.max(0, Number(v.comments || 0) - ownReplies);
+            const rawCmDelta = typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0;
+            const pendingForVideo = isTT
+              ? Math.max(0, Number(v.comments || 0) - (ackEntry?.acked_total ?? 0))
+              : 0;
             const vwDelta = typeof v.views_delta === "number" && v.views_delta > 0 ? v.views_delta : 0;
             const lkDelta = typeof v.likes_delta === "number" && v.likes_delta > 0 ? v.likes_delta : 0;
-            const cmDelta = typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0;
+            const cmDelta = isTT
+              ? Math.min(rawCmDelta, pendingForVideo)
+              : 0;
             return (
               <div
                 key={`old-${v.account_handle}-${v.channel}-${v.date_baku}-${idx}`}
