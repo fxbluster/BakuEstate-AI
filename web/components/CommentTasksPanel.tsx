@@ -1010,78 +1010,110 @@ export function CommentTasksPanel({
               </p>
             </div>
           ))}
-          {ttReplied.map((t) => {
+          {ttReplied.flatMap((t) => {
             const savedThreads = ssThreads[t.key] ?? [];
-            return (
-              <div
-                key={`rep-${t.key}`}
-                className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
-                      TikTok
-                    </span>
-                    <span className="font-semibold text-slate-100">
-                      {t.account_handle}
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      {t.viewerComments} izləyici şərhi
-                      {t.ownCount > 0 ? ` (${t.ownCount} öz cavabın çıxılıb)` : ""} · {t.date_baku}
-                    </span>
-                    <span className="text-[10px] text-emerald-300">✓ Edildi</span>
+            if (savedThreads.length > 0) {
+              return savedThreads.map((th, idx) => (
+                <div
+                  key={`rep-${t.key}-th-${idx}`}
+                  className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                        TikTok
+                      </span>
+                      <span className="font-semibold text-amber-200">
+                        {th.author}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {t.account_handle} · {t.date_baku}
+                      </span>
+                      {th.action_hint === "like_only" && (
+                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                          Like at, bitir 👍
+                        </span>
+                      )}
+                      <span className="text-[10px] text-emerald-300">✓ Edildi</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {t.post_url && (
+                        <a
+                          href={buildBraveOpenHref(t.account_handle, t.post_url)}
+                          className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                        >
+                          Aç
+                        </a>
+                      )}
+                      {idx === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleSetTtReplied(t.key, 0, true)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Geri al
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    {t.post_url && (
-                      <a
-                        href={buildBraveOpenHref(t.account_handle, t.post_url)}
-                        className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                      >
-                        Aç
-                      </a>
+                  <div className="space-y-1 pl-2.5 border-l-2 border-sky-400/35">
+                    <p className="text-xs text-slate-200">“{th.latest_comment}”</p>
+                    {th.context_summary && (
+                      <p className="text-[10px] text-slate-400">{th.context_summary}</p>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => handleSetTtReplied(t.key, 0, true)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
-                    >
-                      <RotateCcw className="h-3 w-3" /> Geri al
-                    </button>
                   </div>
+                  {th.reply && (
+                    <p className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-100/90 leading-relaxed">
+                      {th.reply}
+                    </p>
+                  )}
                 </div>
-                {savedThreads.length > 0 ? (
-                  <div className="space-y-1.5">
-                    {savedThreads.map((th, idx) => (
-                      <div
-                        key={`rep-tt-${t.key}-${idx}`}
-                        className="rounded-lg border border-white/[0.06] bg-obsidian-900/60 px-2.5 py-2 space-y-1"
+              ));
+            }
+            return [
+              (
+                <div
+                  key={`rep-${t.key}`}
+                  className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                        TikTok
+                      </span>
+                      <span className="font-semibold text-slate-100">
+                        {t.account_handle}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {t.viewerComments} izləyici şərhi
+                        {t.ownCount > 0 ? ` (${t.ownCount} öz cavabın çıxılıb)` : ""} · {t.date_baku}
+                      </span>
+                      <span className="text-[10px] text-emerald-300">✓ Edildi</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {t.post_url && (
+                        <a
+                          href={buildBraveOpenHref(t.account_handle, t.post_url)}
+                          className="rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
+                        >
+                          Aç
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSetTtReplied(t.key, 0, true)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2 py-1 text-[10px] text-slate-300 hover:text-white"
                       >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-amber-200">
-                            {th.author}
-                          </span>
-                          {th.action_hint === "like_only" && (
-                            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
-                              Like at, bitir 👍
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-200">“{th.latest_comment}”</p>
-                        {th.reply && (
-                          <p className="rounded bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-100/90 leading-relaxed">
-                            {th.reply}
-                          </p>
-                        )}
-                      </div>
-                    ))}
+                        <RotateCcw className="h-3 w-3" /> Geri al
+                      </button>
+                    </div>
                   </div>
-                ) : (
                   <p className="text-[11px] text-slate-500">
                     Ayrı-ayrı şərhləri görmək üçün TikTok ekran görüntüsünü (Geri al → SS Yüklə) əlavə et.
                   </p>
-                )}
-              </div>
-            );
+                </div>
+              ),
+            ];
           })}
         </div>
       )}

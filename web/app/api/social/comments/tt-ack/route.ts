@@ -10,6 +10,35 @@ interface SavedTtThread {
   reply?: string;
 }
 
+function mergeThreads(
+  prev: SavedTtThread[] | undefined,
+  incoming: SavedTtThread[]
+): SavedTtThread[] {
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const map = new Map<string, SavedTtThread>();
+  for (const t of prev ?? []) {
+    if (!t?.author || !t?.latest_comment) continue;
+    map.set(`${norm(t.author)}::${norm(t.latest_comment)}`, t);
+  }
+  for (const t of incoming) {
+    if (!t?.author || !t?.latest_comment) continue;
+    const k = `${norm(t.author)}::${norm(t.latest_comment)}`;
+    const existing = map.get(k);
+    if (existing) {
+      map.set(k, {
+        author: t.author || existing.author,
+        latest_comment: t.latest_comment || existing.latest_comment,
+        context_summary: t.context_summary || existing.context_summary || "",
+        action_hint: t.action_hint || existing.action_hint,
+        reply: t.reply || existing.reply || "",
+      });
+    } else {
+      map.set(k, t);
+    }
+  }
+  return Array.from(map.values()).slice(0, 60);
+}
+
 export async function POST(request: Request) {
   const auth = await requireOperator(request, ["ADMIN", "SMM", "BROKER"]);
   if (!auth.ok) return auth.response;
@@ -19,6 +48,7 @@ export async function POST(request: Request) {
     acked_total?: number;
     own_replies?: number;
     threads?: SavedTtThread[];
+    replace_threads?: boolean;
   };
   const key = String(body.key || "").trim();
   if (!key) {
@@ -75,7 +105,11 @@ export async function POST(request: Request) {
     acked_total: ackedTotal,
     own_replies: ownReplies,
     ...(incomingThreads !== undefined
-      ? { threads: incomingThreads }
+      ? {
+          threads: body.replace_threads
+            ? incomingThreads
+            : mergeThreads(prevEntry?.threads, incomingThreads),
+        }
       : prevEntry?.threads
         ? { threads: prevEntry.threads }
         : {}),
