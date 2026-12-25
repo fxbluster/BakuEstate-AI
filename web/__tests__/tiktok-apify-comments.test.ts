@@ -120,4 +120,40 @@ describe("tiktok-apify-comments", () => {
     );
     expect(res).toEqual({ triggeredCount: 1, syncedCount: 1, errors: [] });
   });
+
+  it("marks viewer comments replied when our reply is newer, but leaves follow-up replies unanswered", () => {
+    const normalized = normalizeApifyTikTokComments({
+      agencyId: "agency-1",
+      publicationId: "pub-1",
+      items: [
+        {
+          cid: "7722895889161061172",
+          uniqueId: "aliyef768",
+          repliesToId: null,
+          text: "gəncədə 5otag",
+          createTimeISO: "2026-12-24T15:40:29.000Z",
+        },
+        {
+          cid: "7723175235285484308",
+          uniqueId: "bakuestate.official",
+          repliesToId: "7722895889161061172",
+          text: "Bölgələrdə qiymətlər əlbəttə daha münasibdir.",
+          createTimeISO: "2026-12-25T09:44:38.000Z",
+        },
+        {
+          cid: "7723182349178372865",
+          uniqueId: "aliyef768",
+          repliesToId: "7722895889161061172",
+          text: "Razıyam Amma gələcəkdə Bakıya tələbat azalacağ məncə",
+          createTimeISO: "2026-12-25T10:12:07.000Z",
+        },
+      ],
+    });
+
+    expect(normalized).toHaveLength(2);
+    const rootComment = normalized.find((c) => c.platform_comment_id === "7722895889161061172");
+    const followUp = normalized.find((c) => c.platform_comment_id === "7723182349178372865");
+    expect(rootComment?.replied_at).toBe("2026-12-25T09:44:38.000Z");
+    expect(followUp?.replied_at).toBeNull();
+  });
 });

@@ -3,6 +3,7 @@ export interface ApifyTikTokCommentItem {
   id?: string | number;
   text?: string;
   uniqueId?: string;
+  repliesToId?: string | number | null;
   authorMeta?: {
     name?: string;
     nickName?: string;
@@ -20,6 +21,7 @@ export interface NormalizedTikTokComment {
   comment_text: string;
   like_count: number;
   is_intent_lead: boolean;
+  replied_at: string | null;
   created_at: string;
 }
 
@@ -63,8 +65,32 @@ export function normalizeApifyTikTokComments(params: {
 }): NormalizedTikTokComment[] {
   const own = params.ownHandles ?? DEFAULT_OWN_TIKTOK_HANDLES;
   const seenIds = new Set<string>();
-  const out: NormalizedTikTokComment[] = [];
+  const ownMaxReplyMsByThread = new Map<string, number>();
 
+  // Pass 1: record the latest timestamp of our own reply in each thread root.
+  for (const raw of params.items) {
+    if (!raw || typeof raw !== "object") continue;
+    const commentId = String(raw.cid ?? raw.id ?? "").trim();
+    if (!commentId) continue;
+    const handleLower = String(raw.uniqueId ?? raw.authorMeta?.name ?? "")
+      .trim()
+      .replace(/^@/, "")
+      .toLowerCase();
+    if (!handleLower || !own.has(handleLower)) continue;
+
+    const threadRoot = String(raw.repliesToId ?? "").trim() || commentId;
+    const tsMs = Date.parse(toIsoTimestamp(raw));
+    if (!Number.isFinite(tsMs)) continue;
+    const prev = ownMaxReplyMsByThread.get(threadRoot) ?? 0;
+    if (tsMs > prev) {
+      ownMaxReplyMsByThread.set(threadRoot, tsMs);
+    }
+  }
+
+  // Pass 2: emit viewer comments with replied_at derived from thread timestamp order.
+  // - viewer comment created_at <= ownMaxReplyMs => already replied (replied_at set)
+  // - viewer follow-up created_at > ownMaxReplyMs => still unanswered (replied_at null)
+  const out: NormalizedTikTokComment[] = [];
   for (const raw of params.items) {
     if (!raw || typeof raw !== "object") continue;
     const commentId = String(raw.cid ?? raw.id ?? "").trim();
@@ -82,6 +108,15 @@ export function normalizeApifyTikTokComments(params: {
       continue;
     }
 
+    const createdAtIso = toIsoTimestamp(raw);
+    const createdMs = Date.parse(createdAtIso);
+    const threadRoot = String(raw.repliesToId ?? "").trim() || commentId;
+    const ownReplyMs = ownMaxReplyMsByThread.get(threadRoot);
+    const repliedAtIso =
+      ownReplyMs && Number.isFinite(createdMs) && createdMs <= ownReplyMs
+        ? new Date(ownReplyMs).toISOString()
+        : null;
+
     seenIds.add(commentId);
     out.push({
       agency_id: params.agencyId,
@@ -91,7 +126,8 @@ export function normalizeApifyTikTokComments(params: {
       comment_text: text,
       like_count: Math.max(0, Number(raw.diggCount || 0) || 0),
       is_intent_lead: false,
-      created_at: toIsoTimestamp(raw),
+      replied_at: repliedAtIso,
+      created_at: createdAtIso,
     });
   }
 
@@ -201,6 +237,29 @@ export async function syncTikTokCommentsForPublications(params: {
         errors.push(`apify_db:${target.publicationId}:${error.message}`);
       } else {
         syncedCount += normalized.length;
+        // If any previously stored viewer comment now has a newer own reply in the thread,
+        // auto-mark it replied ONLY where replied_at IS NULL (never overwrite manual timestamps).
+        const answered = normalized.filter((c) => c.replied_at !== null);
+        if (answered.length > 0) {
+          const tableRef = params.supabase.from("social_comments") as unknown as {
+            update?: (patch: { replied_at: string }) => {
+              eq: (col: string, val: string) => {
+                eq: (col2: string, val2: string) => {
+                  is: (col3: string, val3: null) => PromiseLike<{ error: { message: string } | null }>;
+                };
+              };
+            };
+          };
+          if (typeof tableRef.update === "function") {
+            for (const c of answered) {
+              await tableRef
+                .update({ replied_at: c.replied_at! })
+                .eq("publication_id", target.publicationId)
+                .eq("platform_comment_id", c.platform_comment_id)
+                .is("replied_at", null);
+            }
+          }
+        }
       }
     } catch (err) {
       errors.push(
