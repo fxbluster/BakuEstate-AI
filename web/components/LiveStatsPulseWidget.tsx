@@ -460,6 +460,15 @@ function scrollToCommentTasksPanel() {
 }
 
 export function LiveStatsDeltaToast({
+  pulse: _pulse,
+}: {
+  pulse: ReturnType<typeof useLiveStatsPulse>;
+}) {
+  void _pulse;
+  return null;
+}
+
+function _DisabledLiveStatsDeltaToast({
   pulse,
 }: {
   pulse: ReturnType<typeof useLiveStatsPulse>;
