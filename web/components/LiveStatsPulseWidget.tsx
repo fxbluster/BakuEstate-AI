@@ -338,6 +338,8 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
       setFollowerDeltas(computed.followerDeltas);
       setViewDeltas(computed.viewDeltas);
       setLikeDeltas(computed.likeDeltas);
+      // Mark current snapshot as seen so refreshing the page clears already-viewed deltas.
+      writeBaseline(curr);
     },
     [handleByNiche]
   );
