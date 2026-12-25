@@ -59,6 +59,7 @@ function buildBraveOpenHref(
 interface IgCommentRow {
   id: string;
   publication_id: string;
+  channel?: string;
   account_handle: string;
   post_url: string | null;
   author_handle: string;
@@ -77,6 +78,7 @@ interface IgCommentGroup {
   groupKey: string;
   ids: string[];
   publication_id: string;
+  channel?: string;
   account_handle: string;
   post_url: string | null;
   author_handle: string;
@@ -85,6 +87,12 @@ interface IgCommentGroup {
   is_replied: boolean;
   listing_title: string | null;
   latest_at: string;
+}
+
+function extractTikTokVideoIdFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m = String(url).match(/\/video\/(\d+)/);
+  return m ? m[1] : null;
 }
 
 function readTtAcks(): Record<string, number> {
@@ -124,6 +132,7 @@ function groupIgComments(rows: IgCommentRow[]): IgCommentGroup[] {
       groupKey,
       ids: sorted.map((x) => x.id),
       publication_id: first.publication_id,
+      channel: first.channel,
       account_handle: first.account_handle,
       post_url: first.post_url,
       author_handle: first.author_handle,
@@ -258,7 +267,26 @@ export function CommentTasksPanel({
       });
   }, [roadmap, ttAcks, ttOwnReplies]);
 
-  const ttPending = useMemo(() => ttAll.filter((t) => !t.isReplied), [ttAll]);
+  const syncedTikTokVideoIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const row of igRows) {
+      if (!String(row.channel || "").toUpperCase().includes("TIKTOK")) continue;
+      const vid = extractTikTokVideoIdFromUrl(row.post_url);
+      if (vid) ids.add(vid);
+    }
+    return ids;
+  }, [igRows]);
+
+  const ttPending = useMemo(
+    () =>
+      ttAll.filter((t) => {
+        if (t.isReplied) return false;
+        const vid = extractTikTokVideoIdFromUrl(t.post_url);
+        if (vid && syncedTikTokVideoIds.has(vid)) return false;
+        return true;
+      }),
+    [ttAll, syncedTikTokVideoIds]
+  );
   const ttReplied = useMemo(
     () =>
       ttAll.filter(
@@ -624,15 +652,29 @@ export function CommentTasksPanel({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {igPending.map((g) => (
+          {igPending.map((g) => {
+            const isTikTok = String(g.channel || "")
+              .toUpperCase()
+              .includes("TIKTOK");
+            return (
             <div
               key={g.groupKey}
-              className="rounded-xl border border-pink-400/20 bg-obsidian-950/65 p-3.5 space-y-2.5"
+              className={`rounded-xl border p-3.5 space-y-2.5 ${
+                isTikTok
+                  ? "border-cyan-400/20 bg-obsidian-950/65"
+                  : "border-pink-400/20 bg-obsidian-950/65"
+              }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="rounded-full bg-pink-500/20 border border-pink-400/35 px-2 py-0.5 text-[10px] font-bold text-pink-200">
-                    Instagram
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      isTikTok
+                        ? "bg-cyan-500/20 border-cyan-400/35 text-cyan-200"
+                        : "bg-pink-500/20 border-pink-400/35 text-pink-200"
+                    }`}
+                  >
+                    {isTikTok ? "TikTok" : "Instagram"}
                   </span>
                   <span className="font-semibold text-amber-200">
                     @{g.author_handle}
@@ -650,7 +692,7 @@ export function CommentTasksPanel({
                       void handleGenerateAiReply({
                         key: g.groupKey,
                         commentText: g.texts.join(" | "),
-                        platform: "Instagram",
+                        platform: isTikTok ? "TikTok" : "Instagram",
                         accountHandle: g.account_handle,
                         listingTitle: g.listing_title,
                         isInfoVideo: String(g.listing_title || "")
@@ -702,7 +744,11 @@ export function CommentTasksPanel({
                 </div>
               </div>
 
-              <div className="space-y-1 pl-2 border-l-2 border-pink-400/30">
+              <div
+                className={`space-y-1 pl-2 border-l-2 ${
+                  isTikTok ? "border-cyan-400/30" : "border-pink-400/30"
+                }`}
+              >
                 {g.texts.map((txt, idx) => (
                   <p key={`${g.groupKey}-${idx}`} className="text-xs text-slate-100">
                     “{txt}”
@@ -717,7 +763,8 @@ export function CommentTasksPanel({
                 <p className="text-[11px] text-rose-300">{aiErrors[g.groupKey]}</p>
               )}
             </div>
-          ))}
+            );
+          })}
 
           {ttPending.map((t) => {
             const draft = ttDrafts[t.key] ?? "";
@@ -1029,6 +1076,9 @@ export function CommentTasksPanel({
         const renderRepliedEntry = (entry: (typeof repliedEntries)[number]) => {
           if (entry.kind === "ig" && entry.igGroup) {
             const g = entry.igGroup;
+            const isTikTok = String(g.channel || "")
+              .toUpperCase()
+              .includes("TIKTOK");
             return (
               <div
                 key={entry.key}
@@ -1036,8 +1086,14 @@ export function CommentTasksPanel({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-pink-500/20 px-1.5 py-0.5 text-[10px] font-bold text-pink-200">
-                      Instagram
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        isTikTok
+                          ? "bg-cyan-500/20 text-cyan-200"
+                          : "bg-pink-500/20 text-pink-200"
+                      }`}
+                    >
+                      {isTikTok ? "TikTok" : "Instagram"}
                     </span>
                     <span className="font-semibold text-amber-200">
                       @{g.author_handle}
