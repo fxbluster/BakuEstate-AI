@@ -1210,8 +1210,7 @@ class BakuLocalWorker:
                             )
 
         # Keep Elanlar Reyestri clean: do not leave unrendered "Videosuz" rows
-        # from bulk SCRAPE_NEW unless they were queued or retained for future
-        # accounts/review (commercial, garage, rent, unverified_hold).
+        # from bulk SCRAPE_NEW unless they were queued or retained for review.
         if not specific_id and isinstance(ingested, list) and hasattr(self.repo, "prune_unrendered_new_listing"):
             for row in ingested:
                 if not isinstance(row, dict):
@@ -1220,10 +1219,9 @@ class BakuLocalWorker:
                 p_status = str(row.get("pipeline_status") or "NEW").strip().upper()
                 if not lid or p_status != "NEW":
                     continue
-                r_prop = str(row.get("property_type") or "").strip().lower()
                 r_deal = str(row.get("deal_type") or "").strip().lower()
                 r_ver = str(row.get("seller_verification_status") or "").strip().lower()
-                if r_prop in ("commercial", "garage") or r_deal == "rent" or r_ver == "unverified_hold":
+                if r_deal == "rent" or r_ver == "unverified_hold":
                     continue
                 self.repo.prune_unrendered_new_listing(lid)
 

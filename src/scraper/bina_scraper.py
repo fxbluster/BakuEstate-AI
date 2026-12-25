@@ -149,17 +149,29 @@ def _classify_property_type(data: Optional[Dict[str, Any]], title_hint: str = ""
             if mapped:
                 return mapped
 
-    blob = f"{raw_cat} {title_hint} {description[:300]}".lower()
-    if any(k in blob for k in ("obyekt", "kommersiya", "mağaza", "magaza", "ofis", "salon", "anbar", "restoran", "kafe", "commercial", "office")):
+    header_blob = f"{raw_cat} {title_hint}".lower()
+    if any(k in header_blob for k in ("obyekt", "kommersiya", "mağaza", "magaza", "ofis", "salon", "anbar", "restoran", "kafe", "commercial", "office")):
         return "commercial"
-    if any(k in blob for k in ("qaraj", "garage")):
+    if any(k in header_blob for k in ("qaraj", "garage")):
         return "garage"
-    if any(k in blob for k in ("torpaq", "land", "sot ")) and not any(k in blob for k in ("otaqlı", "otaqli", "mənzil", "menzil")):
+    if any(k in header_blob for k in ("torpaq", "land", "sot ")) and not any(k in header_blob for k in ("otaqlı", "otaqli", "mənzil", "menzil")):
         return "land"
+    if any(k in header_blob for k in ("həyət evi", "heyet evi", "bağ evi", "bag evi", "villa", "house")):
+        return "house_villa"
+    if any(k in header_blob for k in ("mənzil", "menzil", "otaqlı", "otaqli", "yeni tikili", "köhnə tikili", "kohne tikili", "apartment")):
+        return "apartment"
+
+    blob = f"{header_blob} {description[:300]}".lower()
     if any(k in blob for k in ("həyət evi", "heyet evi", "bağ evi", "bag evi", "villa", "house")):
         return "house_villa"
     if any(k in blob for k in ("mənzil", "menzil", "otaqlı", "otaqli", "yeni tikili", "köhnə tikili", "kohne tikili", "apartment")):
         return "apartment"
+    if any(k in blob for k in ("obyekt", "kommersiya", "mağaza", "magaza", "ofis", "salon", "anbar", "restoran", "kafe", "commercial", "office")):
+        return "commercial"
+    if any(k in blob for k in ("qaraj", "garage")):
+        return "garage"
+    if any(k in blob for k in ("torpaq", "land", "sot ")):
+        return "land"
     return "other"
 
 
