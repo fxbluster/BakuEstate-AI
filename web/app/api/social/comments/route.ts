@@ -2,10 +2,40 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { buildSmartCommentReply } from "@/lib/comment-reply";
+import { isLocalDemoMode } from "@/lib/local-demo-data";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if (isLocalDemoMode()) {
+    return NextResponse.json({
+      ok: true,
+      comments: [
+        {
+          id: "demo-c-1",
+          author_handle: "@kamran_m",
+          comment_text: "Ağ Şəhər mənzilinin ilkin ödənişi və kvadratı nə qədərdir?",
+          like_count: 4,
+          is_intent_lead: true,
+          intent_category: "PRICE_INQUIRY",
+          suggested_reply: "Salam! 185 m², 4 otaqdır. Ətraflı şərtlər üçün DM yazdıq.",
+          replied_at: null,
+          created_at: new Date().toISOString(),
+        },
+        {
+          id: "demo-c-2",
+          author_handle: "@leyla.design",
+          comment_text: "Port Baku penthausuna sabah 15:00-da baxış təşkil etmək olar?",
+          like_count: 2,
+          is_intent_lead: true,
+          intent_category: "VIEWING_REQUEST",
+          suggested_reply: "Əlbəttə, sabah 15:00 üçün qeydə aldıq.",
+          replied_at: null,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
+  }
   const auth = await requireOperator(request, ["ADMIN", "SMM", "BROKER"]);
   if (!auth.ok) return auth.response;
 
@@ -40,6 +70,7 @@ export async function GET(request: Request) {
     "baku.serfeli.evler",
     "bakuestate.official",
     "bakuestate.premium",
+    "baku.estate.vip",
   ]);
 
   const comments = (rows || [])

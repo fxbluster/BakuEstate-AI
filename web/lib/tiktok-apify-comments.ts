@@ -27,6 +27,7 @@ export const DEFAULT_OWN_TIKTOK_HANDLES = new Set([
   "baku.serfeli.evler",
   "bakuestate.official",
   "bakuestate.premium",
+  "baku.estate.vip",
 ]);
 
 export const APIFY_ACTOR_ID = "clockworks~tiktok-comments-scraper";
