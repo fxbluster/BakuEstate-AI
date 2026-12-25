@@ -2338,8 +2338,9 @@ class SupabaseRepo:
                         published_listing_ids.add(lid)
 
             params: Dict[str, str] = {
-                "select": "id,canonical_niche,editorial_status,pipeline_status,render_versions!inner(status)",
+                "select": "id,bina_id,canonical_niche,editorial_status,pipeline_status,render_versions!inner(status)",
                 "render_versions.status": "eq.COMPLETED",
+                "bina_id": "not.like.INFO-%",
             }
             if agency_id:
                 params["agency_id"] = f"eq.{agency_id}"
@@ -2351,6 +2352,9 @@ class SupabaseRepo:
             )
             if resp.status_code == 200:
                 for row in resp.json() or []:
+                    bina_id = str(row.get("bina_id") or "").strip().upper()
+                    if bina_id.startswith("INFO-"):
+                        continue
                     row_id = str(row.get("id") or "").strip()
                     ed = str(row.get("editorial_status") or "").upper()
                     p_stat = str(row.get("pipeline_status") or "").upper()
@@ -2365,8 +2369,9 @@ class SupabaseRepo:
                         covered.add(niche)
 
             q_params: Dict[str, str] = {
-                "select": "id,canonical_niche,editorial_status,pipeline_status",
+                "select": "id,bina_id,canonical_niche,editorial_status,pipeline_status",
                 "pipeline_status": "in.(QUEUED,RENDERING)",
+                "bina_id": "not.like.INFO-%",
             }
             if agency_id:
                 q_params["agency_id"] = f"eq.{agency_id}"
@@ -2378,6 +2383,9 @@ class SupabaseRepo:
             )
             if q_resp.status_code == 200:
                 for row in q_resp.json() or []:
+                    bina_id = str(row.get("bina_id") or "").strip().upper()
+                    if bina_id.startswith("INFO-"):
+                        continue
                     row_id = str(row.get("id") or "").strip()
                     ed = str(row.get("editorial_status") or "").upper()
                     if ed in ("PUBLISHED", "ARCHIVED", "REJECTED") or row_id in published_listing_ids:
