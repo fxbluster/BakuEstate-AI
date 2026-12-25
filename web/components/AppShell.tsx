@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BarChart3,
   Building2,
+  Clapperboard,
   Cpu,
   LayoutDashboard,
   LogOut,
@@ -41,6 +42,12 @@ const NAV_ITEMS: Array<{
     label: "Elanlar Reyestri",
     shortLabel: "Elanlar",
     icon: Building2,
+  },
+  {
+    href: "/info-videos",
+    label: "Məlumat Videoları",
+    shortLabel: "Məlumat",
+    icon: Clapperboard,
   },
   {
     href: "/analytics",
