@@ -267,6 +267,9 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
   const [followerDeltas, setFollowerDeltas] = useState<Record<string, number>>({});
   const [viewDeltas, setViewDeltas] = useState<Record<string, number>>({});
   const [likeDeltas, setLikeDeltas] = useState<Record<string, number>>({});
+  const [olderSeenDeltas, setOlderSeenDeltas] = useState<
+    Record<string, { views: number; likes: number; comments: number }>
+  >({});
   const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
   const [toastDismissed, setToastDismissed] = useState(false);
   const initializedRef = useRef(false);
@@ -340,6 +343,62 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
       setLikeDeltas(computed.likeDeltas);
       // Mark current snapshot as seen so refreshing the page clears already-viewed deltas.
       writeBaseline(curr);
+
+      // Compute & immediately advance seen baseline for Older Videos deltas.
+      if (typeof window !== "undefined") {
+        const OLDER_SEEN_KEY = "bakuestate_older_seen_v1";
+        let prevOlder: Record<string, { views: number; likes: number; comments: number }> = {};
+        try {
+          const rawOlder = window.localStorage.getItem(OLDER_SEEN_KEY);
+          if (rawOlder) {
+            const parsed = JSON.parse(rawOlder) as Record<
+              string,
+              { views: number; likes: number; comments: number }
+            >;
+            if (parsed && typeof parsed === "object") prevOlder = parsed;
+          }
+        } catch {
+          prevOlder = {};
+        }
+
+        const nextOlderMap: Record<string, { views: number; likes: number; comments: number }> = {
+          ...prevOlder,
+        };
+        const displayDeltas: Record<string, { views: number; likes: number; comments: number }> = {};
+
+        for (const v of next.top_older_publications ?? []) {
+          const ok = `${v.account_handle}:${v.channel}:${v.date_baku}:${v.time_baku}`;
+          const curViews = Number(v.views || 0);
+          const curLikes = Number(v.likes || 0);
+          const curComments = Number(v.comments || 0);
+          const prevEntry = prevOlder[ok];
+          if (prevEntry) {
+            displayDeltas[ok] = {
+              views: Math.max(0, curViews - Number(prevEntry.views || 0)),
+              likes: Math.max(0, curLikes - Number(prevEntry.likes || 0)),
+              comments: Math.max(0, curComments - Number(prevEntry.comments || 0)),
+            };
+          } else {
+            displayDeltas[ok] = {
+              views: typeof v.views_delta === "number" && v.views_delta > 0 ? v.views_delta : 0,
+              likes: typeof v.likes_delta === "number" && v.likes_delta > 0 ? v.likes_delta : 0,
+              comments: typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0,
+            };
+          }
+          nextOlderMap[ok] = {
+            views: curViews,
+            likes: curLikes,
+            comments: curComments,
+          };
+        }
+
+        setOlderSeenDeltas(displayDeltas);
+        try {
+          window.localStorage.setItem(OLDER_SEEN_KEY, JSON.stringify(nextOlderMap));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
     },
     [handleByNiche]
   );
@@ -443,6 +502,7 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
     followerDeltas,
     viewDeltas,
     likeDeltas,
+    olderSeenDeltas,
     highlightedKey,
     handleByNiche,
     todayStats,
@@ -1002,9 +1062,22 @@ export function OlderVideosRailCard({
             const displayComments = isTT
               ? Math.max(threadCount, Number(v.comments || 0) - ownReplies)
               : Math.max(0, Number(v.comments || 0));
-            const rawCmDelta = typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0;
-            const vwDelta = typeof v.views_delta === "number" && v.views_delta > 0 ? v.views_delta : 0;
-            const lkDelta = typeof v.likes_delta === "number" && v.likes_delta > 0 ? v.likes_delta : 0;
+            const seenDelta = pulse.olderSeenDeltas[ackKey];
+            const rawCmDelta = seenDelta
+              ? seenDelta.comments
+              : typeof v.comments_delta === "number" && v.comments_delta > 0
+                ? v.comments_delta
+                : 0;
+            const vwDelta = seenDelta
+              ? seenDelta.views
+              : typeof v.views_delta === "number" && v.views_delta > 0
+                ? v.views_delta
+                : 0;
+            const lkDelta = seenDelta
+              ? seenDelta.likes
+              : typeof v.likes_delta === "number" && v.likes_delta > 0
+                ? v.likes_delta
+                : 0;
             const cmDelta = isTT
               ? Math.min(rawCmDelta, pendingForVideo)
               : 0;
