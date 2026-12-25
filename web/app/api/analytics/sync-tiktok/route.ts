@@ -3,6 +3,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { saveSocialSyncHealth } from "@/lib/social-sync-health";
 import {
+  shouldTriggerApifyComments,
+  syncTikTokCommentsForPublications,
+  type TikTokCommentSyncTarget,
+} from "@/lib/tiktok-apify-comments";
+import {
   loadUnpublishedDraftCandidates,
   tryAutoPublishMatchedVideo,
 } from "@/lib/auto-match-publication-server";
@@ -355,7 +360,7 @@ export async function POST(request: Request) {
 
   const { data: pubs, error: pubsErr } = await supabase
     .from("publications")
-    .select("id, post_url, channel_niche, external_post_id")
+    .select("id, post_url, channel_niche, external_post_id, comments_count")
     .eq("agency_id", agencyId)
     .eq("status", "PUBLISHED")
     .eq("channel", "TIKTOK");
@@ -366,6 +371,10 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+
+  const forceComments =
+    new URL(request.url).searchParams.get("force_comments") === "1";
+  const apifyTargets: TikTokCommentSyncTarget[] = [];
 
   let updatedCount = 0;
   for (const pub of pubs || []) {
@@ -386,11 +395,14 @@ export async function POST(request: Request) {
     );
     if (!matched) continue;
 
+    const prevCommentsCount = Number(pub.comments_count || 0);
+    const nextCommentsCount = Number(matched.comment_count || 0);
+
     const updatePayload: Record<string, unknown> = {
       external_post_id: matched.id,
       views_count: Number(matched.view_count || 0),
       likes_count: Number(matched.like_count || 0),
-      comments_count: Number(matched.comment_count || 0),
+      comments_count: nextCommentsCount,
       shares_count: Number(matched.share_count || 0),
       telemetry_status: "ACTIVE",
       last_scraped_at: new Date().toISOString(),
@@ -413,6 +425,43 @@ export async function POST(request: Request) {
 
     if (!updErr) {
       updatedCount += 1;
+      const targetUrl = String(matched.share_url || pub.post_url || "").trim();
+      if (
+        targetUrl &&
+        shouldTriggerApifyComments(
+          prevCommentsCount,
+          nextCommentsCount,
+          forceComments
+        )
+      ) {
+        apifyTargets.push({
+          publicationId: pub.id,
+          videoUrl: targetUrl,
+          expectedCount: nextCommentsCount,
+        });
+      }
+    }
+  }
+
+  // Trigger Apify ONLY for videos whose comment_count increased (or force_comments=1)
+  let apifyTriggeredCount = 0;
+  let tiktokCommentsSynced = 0;
+  if (apifyTargets.length > 0 && process.env.APIFY_API_TOKEN) {
+    try {
+      const apifyRes = await syncTikTokCommentsForPublications({
+        supabase: supabase as unknown as Parameters<
+          typeof syncTikTokCommentsForPublications
+        >[0]["supabase"],
+        agencyId,
+        targets: apifyTargets,
+      });
+      apifyTriggeredCount = apifyRes.triggeredCount;
+      tiktokCommentsSynced = apifyRes.syncedCount;
+      if (apifyRes.errors.length > 0) {
+        errors.push(...apifyRes.errors);
+      }
+    } catch (e) {
+      errors.push(`apify: ${e instanceof Error ? e.message : "sync error"}`);
     }
   }
 
@@ -459,6 +508,8 @@ export async function POST(request: Request) {
     ok: true,
     updated_count: updatedCount,
     auto_published_count: autoPublishedCount,
+    apify_triggered_count: apifyTriggeredCount,
+    tiktok_comments_synced: tiktokCommentsSynced,
     connected_accounts: Object.keys(tiktokSync).length,
     account_insights: tiktokInsightsDirty ? tiktokAccountInsights : undefined,
     errors,
