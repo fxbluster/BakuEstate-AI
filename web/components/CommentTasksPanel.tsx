@@ -83,6 +83,8 @@ interface IgCommentGroup {
   post_url: string | null;
   author_handle: string;
   texts: string[];
+  pending_texts: string[];
+  items: Array<{ text: string; is_replied: boolean }>;
   suggested_reply: string;
   is_replied: boolean;
   listing_title: string | null;
@@ -119,9 +121,14 @@ function groupIgComments(rows: IgCommentRow[]): IgCommentGroup[] {
     );
     const first = sorted[0];
     const latest = sorted[sorted.length - 1];
+    const items = sorted.map((x) => ({
+      text: x.comment_text,
+      is_replied: Boolean(x.replied_at),
+    }));
+    const pendingTexts = items.filter((i) => !i.is_replied).map((i) => i.text);
     const combinedText = sorted.map((x) => x.comment_text).join(" | ");
     const smart = buildSmartCommentReply({
-      commentText: combinedText,
+      commentText: pendingTexts.join(" | ") || combinedText,
       listingTitle: first.listing_title,
       priceAzn: first.price_azn,
       district: first.district,
@@ -137,6 +144,8 @@ function groupIgComments(rows: IgCommentRow[]): IgCommentGroup[] {
       post_url: first.post_url,
       author_handle: first.author_handle,
       texts: sorted.map((x) => x.comment_text),
+      pending_texts: pendingTexts,
+      items,
       suggested_reply: smart.suggestedReply,
       is_replied: allReplied,
       listing_title: first.listing_title,
@@ -681,7 +690,9 @@ export function CommentTasksPanel({
                   </span>
                   <span className="text-[11px] text-slate-500">
                     {g.account_handle}
-                    {g.texts.length > 1 ? ` · ${g.texts.length} şərh` : ""}
+                    {g.pending_texts.length > 1
+                      ? ` · ${g.pending_texts.length} yeni şərh`
+                      : ""}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -691,7 +702,8 @@ export function CommentTasksPanel({
                     onClick={() =>
                       void handleGenerateAiReply({
                         key: g.groupKey,
-                        commentText: g.texts.join(" | "),
+                        commentText:
+                          g.pending_texts.join(" | ") || g.texts.join(" | "),
                         platform: isTikTok ? "TikTok" : "Instagram",
                         accountHandle: g.account_handle,
                         listingTitle: g.listing_title,
@@ -749,11 +761,23 @@ export function CommentTasksPanel({
                   isTikTok ? "border-cyan-400/30" : "border-pink-400/30"
                 }`}
               >
-                {g.texts.map((txt, idx) => (
-                  <p key={`${g.groupKey}-${idx}`} className="text-xs text-slate-100">
-                    “{txt}”
-                  </p>
-                ))}
+                {g.items.map((item, idx) =>
+                  item.is_replied ? (
+                    <p
+                      key={`${g.groupKey}-${idx}`}
+                      className="text-[11px] text-slate-500"
+                    >
+                      <span className="text-emerald-400/70">✓ Cavablanıb:</span> “{item.text}”
+                    </p>
+                  ) : (
+                    <p
+                      key={`${g.groupKey}-${idx}`}
+                      className="text-xs text-slate-100"
+                    >
+                      “{item.text}”
+                    </p>
+                  )
+                )}
               </div>
 
               <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-100 leading-relaxed">
