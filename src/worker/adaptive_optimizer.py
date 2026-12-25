@@ -622,7 +622,12 @@ def update_creative_playbook(
         for tgt in ALL_NICHES:
             if tgt == src_niche:
                 continue
-            pending_for_tgt = [t for t in rep_queue if t.get("target_niche") == tgt and t.get("status") == "PENDING"]
+            pending_for_tgt = [
+                t
+                for t in rep_queue
+                if t.get("target_niche") == tgt
+                and t.get("status") in ("PENDING", "IN_PROGRESS")
+            ]
             if len(pending_for_tgt) >= 3:
                 continue
             rep_queue.append(
@@ -786,6 +791,8 @@ def compute_adaptive_selection(
 
         champ_pubs: List[Dict[str, Any]] = []
         chall_pubs: List[Dict[str, Any]] = []
+        seen_champ_keys: set[str] = set()
+        seen_chall_keys: set[str] = set()
 
         if exp_start is not None and chall_val:
             for p in matured_pubs:
@@ -798,14 +805,29 @@ def compute_adaptive_selection(
                 rv_created = _parse_iso(rv.get("created_at"))
                 if rv_created is not None and rv_created < (exp_start - timedelta(minutes=5)):
                     continue
+                dedup_key = str(
+                    p.get("render_version_id")
+                    or p.get("listing_id")
+                    or p.get("id")
+                    or ""
+                ).strip()
                 arm_val = str(rv.get(test_dim) or "")
                 if arm_val == chall_val:
-                    chall_pubs.append(p)
+                    if not dedup_key or dedup_key not in seen_chall_keys:
+                        if dedup_key:
+                            seen_chall_keys.add(dedup_key)
+                        chall_pubs.append(p)
                 elif arm_val == champ_val:
-                    champ_pubs.append(p)
+                    if not dedup_key or dedup_key not in seen_champ_keys:
+                        if dedup_key:
+                            seen_champ_keys.add(dedup_key)
+                        champ_pubs.append(p)
 
         champ_n = len(champ_pubs)
         chall_n = len(chall_pubs)
+        needs_challenger_rebalance = (
+            champ_n >= MIN_CHAMPION_SAMPLES and chall_n < MIN_CHALLENGER_SAMPLES
+        )
 
         if champ_n >= MIN_CHAMPION_SAMPLES and chall_n >= MIN_CHALLENGER_SAMPLES:
             champ_score = round(_channel_normalized_median(champ_pubs, channel_medians), 2)
@@ -892,8 +914,11 @@ def compute_adaptive_selection(
                 f"Qalib {champion[nxt['dimension']]} vs Rəqib {nxt['challenger_value']}."
             )
 
-    # Interleaved 70/30 assignment: every 3rd render in the niche gets the Challenger
-    is_challenger = (render_count % 3 == 0) and active_test is not None
+    # Interleaved 70/30 assignment: every 3rd render in the niche gets the Challenger,
+    # or auto-rebalance when Champion has already filled its quota and Challenger lags.
+    is_challenger = (
+        (render_count % 3 == 0) or bool(locals().get("needs_challenger_rebalance", False))
+    ) and active_test is not None
     selected_hook = champion["hook_type"]
     selected_dur = champion["duration_bucket"]
     if is_challenger and active_test is not None:
@@ -1117,6 +1142,8 @@ def select_best_candidate_for_niche(
             continue
         listing_obj = p.get("listings") if isinstance(p.get("listings"), dict) else {}
         bkey = str(p.get("selection_bucket") or listing_obj.get("selection_bucket") or "").strip()
+        if not bkey and listing_obj:
+            bkey = build_selection_bucket(listing_obj)
         if not bkey:
             continue
         pub_dt = _parse_iso(p.get("published_at")) or utc_now

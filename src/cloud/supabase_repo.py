@@ -582,11 +582,11 @@ class SupabaseRepo:
             return []
         params: Dict[str, str] = {
             "select": (
-                "channel,channel_niche,status,published_at,"
-                "views_count,likes_count,comments_count,shares_count,saves_count,avg_watch_sec,"
+                "id,listing_id,channel,channel_niche,status,published_at,"
+                "views_count,likes_count,comments_count,shares_count,saves_count,reach_count,avg_watch_sec,"
                 "render_version_id,"
                 "render_versions(hook_type,duration_bucket,created_at,ab_metadata),"
-                "listings(selection_bucket)"
+                "listings(selection_bucket,property_type,renovation_tier,district_normalized,location)"
             ),
             "status": "eq.PUBLISHED",
             "order": "published_at.desc",

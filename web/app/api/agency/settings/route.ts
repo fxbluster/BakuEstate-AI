@@ -329,6 +329,39 @@ export async function PATCH(request: Request) {
   }
 
   const supabase = createAdminClient();
+  if (patch.niche_rules_json && typeof patch.niche_rules_json === "object") {
+    const { data: currentRow } = await supabase
+      .from("agency_settings")
+      .select("niche_rules_json")
+      .eq("agency_id", operator.agencyId)
+      .maybeSingle();
+    const existingRules =
+      currentRow?.niche_rules_json &&
+      typeof currentRow.niche_rules_json === "object" &&
+      !Array.isArray(currentRow.niche_rules_json)
+        ? (currentRow.niche_rules_json as Record<string, unknown>)
+        : {};
+    const incomingRules = patch.niche_rules_json as Record<string, unknown>;
+    const existingChannels =
+      existingRules.channels &&
+      typeof existingRules.channels === "object" &&
+      !Array.isArray(existingRules.channels)
+        ? (existingRules.channels as Record<string, unknown>)
+        : {};
+    const incomingChannels =
+      incomingRules.channels &&
+      typeof incomingRules.channels === "object" &&
+      !Array.isArray(incomingRules.channels)
+        ? (incomingRules.channels as Record<string, unknown>)
+        : null;
+    patch.niche_rules_json = {
+      ...existingRules,
+      ...incomingRules,
+      ...(incomingChannels
+        ? { channels: { ...existingChannels, ...incomingChannels } }
+        : {}),
+    };
+  }
   const { data: updatedSettings, error: updateErr } = await supabase
     .from("agency_settings")
     .update(patch)

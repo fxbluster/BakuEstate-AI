@@ -1374,6 +1374,49 @@ class BakuLocalWorker:
 
         return None
 
+    def _update_replication_task_status(
+        self,
+        agency_id: Optional[str],
+        task_id: str,
+        new_status: str,
+    ) -> None:
+        """Marks a creative_playbook replication_queue task COMPLETED or returns it to PENDING."""
+        if not task_id or not self.repo.is_configured():
+            return
+        try:
+            aid = str(agency_id or self.repo.get_default_agency_id() or "").strip()
+            if not aid:
+                return
+            settings = self.repo.get_agency_settings(aid) or {}
+            rules = dict(settings.get("niche_rules_json") or {})
+            playbook = dict(rules.get("creative_playbook") or {})
+            queue = list(playbook.get("replication_queue") or [])
+            changed = False
+            for item in queue:
+                if isinstance(item, dict) and item.get("id") == task_id:
+                    item["status"] = new_status
+                    item["updated_at"] = datetime.now(timezone.utc).isoformat()
+                    changed = True
+                    break
+            if not changed:
+                return
+            playbook["replication_queue"] = queue
+            try:
+                resp = self.repo.session.post(
+                    self.repo._rest_url("rpc/patch_niche_rules_key"),
+                    headers=self.repo._headers(),
+                    json={"p_agency_id": aid, "p_key": "creative_playbook", "p_value": playbook},
+                    timeout=10,
+                )
+                if getattr(resp, "status_code", 0) in (200, 204):
+                    return
+            except Exception:
+                pass
+            rules["creative_playbook"] = playbook
+            self.repo.upsert_agency_settings(aid, {"niche_rules_json": rules})
+        except Exception as exc:
+            logger.warning("Failed to update replication task %s -> %s: %s", task_id, new_status, exc)
+
     def _resolve_adaptive_params(
         self,
         listing: Dict[str, Any],
@@ -1541,10 +1584,14 @@ class BakuLocalWorker:
             version_num=version_num,
             params=params,
         )
+        actual_duration_bucket = None
+        if duration and isinstance(duration, (int, float)):
+            actual_duration_bucket = "SHORT_25_30" if duration <= 35.0 else "LONG_40_50"
+
         if adaptive_sel:
             if not params.get("hook_type"):
                 hook_type = adaptive_sel["hook_type"]
-            if not params.get("duration_bucket") and not (duration and isinstance(duration, (int, float))):
+            if not params.get("duration_bucket"):
                 duration_bucket = adaptive_sel["duration_bucket"]
             adaptive_meta = {
                 "evolution_tier": adaptive_sel["evolution_tier"],
@@ -1554,6 +1601,8 @@ class BakuLocalWorker:
                 "evolution_verdict": adaptive_sel["verdict"],
                 "evolution_rationale": adaptive_sel["rationale_az"],
             }
+            if actual_duration_bucket:
+                adaptive_meta["actual_duration_bucket"] = actual_duration_bucket
 
         res = render_result or {}
         tts_engine_used = res.get("tts_engine_used") or route_info.get("voice_engine")
@@ -1766,10 +1815,18 @@ class BakuLocalWorker:
             replication_blueprint=rep_task.get("blueprint_spec_summary") if isinstance(rep_task, dict) else None,
             replication_task_id=rep_task.get("id") if isinstance(rep_task, dict) else None,
         )
+        rep_task_id = rep_task.get("id") if isinstance(rep_task, dict) else None
         if res.get("status") == "CANCELLED":
+            if rep_task_id:
+                self._update_replication_task_status(agency_settings.get("agency_id") if isinstance(agency_settings, dict) else None, rep_task_id, "PENDING")
             return res
         if res.get("status") == "FAILED":
+            if rep_task_id:
+                self._update_replication_task_status(agency_settings.get("agency_id") if isinstance(agency_settings, dict) else None, rep_task_id, "PENDING")
             raise RuntimeError(res.get("error") or res.get("reason") or "RENDER_INITIAL failed")
+
+        if rep_task_id:
+            self._update_replication_task_status(agency_settings.get("agency_id") if isinstance(agency_settings, dict) else None, rep_task_id, "COMPLETED")
 
         if render_version and not res.get("render_version_id"):
             res["render_version_id"] = render_version.get("id")

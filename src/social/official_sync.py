@@ -58,6 +58,34 @@ def _parse_ig_breakdown(payload: Dict[str, Any], limit: int = 5) -> List[Dict[st
         return []
 
 
+def _patch_niche_rules_key(
+    repo: Any,
+    agency_id: str,
+    key: str,
+    value: Any,
+    fallback_rules: Dict[str, Any],
+) -> None:
+    """Atomically updates one top-level key in agency_settings.niche_rules_json via RPC."""
+    try:
+        resp = repo.session.post(
+            repo._rest_url("rpc/patch_niche_rules_key"),
+            headers=repo._headers(),
+            json={"p_agency_id": agency_id, "p_key": key, "p_value": value},
+            timeout=12,
+        )
+        if getattr(resp, "status_code", 0) in (200, 204):
+            return
+    except Exception as exc:
+        logger.warning("patch_niche_rules_key RPC failed for %s: %s", key, exc)
+
+    repo.session.patch(
+        repo._rest_url("agency_settings"),
+        params={"agency_id": f"eq.{agency_id}"},
+        json={"niche_rules_json": {**fallback_rules, key: value}},
+        timeout=12,
+    )
+
+
 def _fetch_ig_account_insights(ig_uid: str, tok: str) -> Optional[Dict[str, Any]]:
     try:
         pr = requests.get(
@@ -324,12 +352,7 @@ def sync_agency_official_metrics(
                 ig_insights_dirty = True
         if ig_insights_dirty:
             rules = {**rules, "ig_account_insights": ig_account_insights}
-            repo.session.patch(
-                repo._rest_url("agency_settings"),
-                params={"agency_id": f"eq.{agency_id}"},
-                json={"niche_rules_json": rules},
-                timeout=12,
-            )
+            _patch_niche_rules_key(repo, agency_id, "ig_account_insights", ig_account_insights, rules)
 
     # 2. TikTok Display API v2 sync (with auto-refresh)
     if tiktok_sync:
@@ -424,12 +447,8 @@ def sync_agency_official_metrics(
                 logger.warning("TikTok video/list failed for %s: %s", niche, exc)
 
         if rules_dirty:
-            repo.session.patch(
-                repo._rest_url("agency_settings"),
-                params={"agency_id": f"eq.{agency_id}"},
-                json={"niche_rules_json": {**rules, "tiktok_sync": tiktok_sync}},
-                timeout=12,
-            )
+            rules = {**rules, "tiktok_sync": tiktok_sync}
+            _patch_niche_rules_key(repo, agency_id, "tiktok_sync", tiktok_sync, rules)
 
         all_tt_videos = [v for items in videos_by_niche.values() for v in items]
         for pub in pubs:
