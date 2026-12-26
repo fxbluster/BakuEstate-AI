@@ -84,7 +84,7 @@ export async function GET(request: Request) {
       .limit(10),
     supabase
       .from("listings")
-      .select("id, canonical_niche, editorial_status, pipeline_status, render_versions!inner(status)")
+      .select("id, bina_id, canonical_niche, editorial_status, pipeline_status, render_versions!inner(status)")
       .eq("agency_id", agencyId)
       .eq("render_versions.status", "COMPLETED"),
     supabase
@@ -103,10 +103,14 @@ export async function GET(request: Request) {
   const readyNiches = new Set<string>();
   for (const row of (readyListingsRes.data ?? []) as Array<{
     id: string;
+    bina_id?: string | null;
     canonical_niche?: string | null;
     editorial_status?: string | null;
     pipeline_status?: string | null;
   }>) {
+    if (String(row.bina_id || "").toUpperCase().startsWith("INFO-")) {
+      continue;
+    }
     const ed = String(row.editorial_status || "").toUpperCase();
     const pStat = String(row.pipeline_status || "").toUpperCase();
     if (
