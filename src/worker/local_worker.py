@@ -2270,6 +2270,9 @@ class BakuLocalWorker:
             listing_uuid = item.get("id")
             if not bina_id or not listing_uuid:
                 continue
+            # Synthetic informational videos are not bina.az listings; never mark them REMOVED_ON_BINA.
+            if bina_id.upper().startswith("INFO-"):
+                continue
 
             # Random pacing jitter between bina.az requests (default 1.5-3.0s)
             if checked > 0 and self.liveness_jitter_range[1] > 0:
