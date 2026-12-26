@@ -847,7 +847,7 @@ export function DashboardClient({
         }),
         lastPublishedTimeBaku: initialRoadmap?.last_published_today?.time_baku ?? null,
         leadMinutes: MIN_SCHEDULE_LEAD_MINUTES,
-        perAccountSpacing: (initialRoadmap?.daily_listing_cap ?? 3) >= 6,
+        perAccountSpacing: todaySlots.length >= 6,
       }),
     [
       todaySlots,
