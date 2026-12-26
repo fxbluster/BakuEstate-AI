@@ -1118,7 +1118,6 @@ export function OlderVideosRailCard({
   const hasDelta = Boolean(roadmap.older_top_has_delta);
   const olderTotalViews = items.reduce((s, v) => s + Number(v.views || 0), 0);
   const olderDeltaViews = items.reduce((s, v) => s + Number(v.views_delta || 0), 0);
-  const maxOlderDelta = Math.max(1, ...items.map((v) => Number(v.views_delta || 0)));
 
   return (
     <div className="h-full p-5 flex flex-col gap-3.5">
@@ -1209,19 +1208,11 @@ export function OlderVideosRailCard({
             const cmDelta = isTT
               ? Math.min(rawCmDelta, pendingForVideo)
               : 0;
-            const deltaPct = vwDelta > 0 ? Math.round((vwDelta / maxOlderDelta) * 100) : 0;
             return (
               <div
                 key={`old-${v.account_handle}-${v.channel}-${v.date_baku}-${idx}`}
-                className="relative overflow-hidden py-2.5 px-1.5 rounded-lg space-y-1.5 transition-colors hover:bg-white/[0.03]"
+                className="relative py-2.5 px-1.5 space-y-1.5 transition-colors hover:bg-white/[0.03]"
               >
-                {deltaPct > 0 && (
-                  <div
-                    className="pointer-events-none absolute inset-y-0 left-0 bg-[#8CC4FF]/[0.06] transition-all duration-500"
-                    style={{ width: `${deltaPct}%` }}
-                    aria-hidden="true"
-                  />
-                )}
                 <div className="relative flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-2 min-w-0">
                     <span className="font-mono text-[11px] font-bold text-[#8E969E]">
