@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isLocalDemoMode } from "@/lib/local-demo-data";
 
 const MODEL = "gemini-3.8-flash";
 
@@ -242,6 +243,47 @@ function formatAdaptiveEvolutionForPrompt(raw: unknown): string {
 }
 
 export async function POST(request: Request) {
+  if (isLocalDemoMode()) {
+    const demoSection = {
+      headline: "3 hesabdan 2-si axşam yayımına hazırdır.",
+      detail:
+        "@bakuestate.official (18:30) və @bakuestate.premium (20:30) hazırdır. @baku.serfeli.evler montaj növbəsindədir.",
+      tone: "normal" as const,
+    };
+    return NextResponse.json({
+      ok: true,
+      data: {
+        tasks: {
+          headline: "Açıq gecikmiş tapşırıq yoxdur.",
+          detail: "2 aktiv müştəri follow-up axınında izlənilir.",
+          tone: "normal",
+        },
+        videos: {
+          headline: "2/3 hesab axşam yayımına hazırdır.",
+          detail: "@bakuestate.official və @bakuestate.premium hazırdır; @baku.serfeli.evler növbədədir.",
+          tone: "normal",
+        },
+        accounts: {
+          headline: "3 sosial hesab sinxron işləyir.",
+          detail: "Son 7 gündə baxışlar +18.4% artıb.",
+          tone: "normal",
+        },
+        daily: demoSection,
+        weekly: {
+          headline: "Son 7 gündə baxışlar +18.4% artıb.",
+          detail:
+            "Teras və dəniz mənzərəli açılışlar ən yüksək saxlama faizini (+34%) verir.",
+          tone: "normal",
+        },
+        liveness: {
+          headline: "3 hesabdan 2-si tam hazırdır (2/3).",
+          detail:
+            "@bakuestate.official və @bakuestate.premium axşam yayımına hazırdır. @baku.serfeli.evler montaj növbəsindədir.",
+          tone: "normal",
+        },
+      },
+    });
+  }
   const auth = await requireOperator(request);
   if (!auth.ok) {
     return auth.response;

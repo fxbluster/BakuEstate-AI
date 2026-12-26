@@ -9,14 +9,17 @@ import {
   Building2,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   DollarSign,
   Download,
   Link2,
   Loader2,
   MessageCircle,
   Mic,
+  Phone,
   Plus,
   Save,
   Search,
@@ -1023,15 +1026,15 @@ export function LeadsClient({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-400">
+          <span className="inline-flex items-center rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#F3D999]">
             Satış Qıfı &amp; Komissiya Uçotu
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            Müştəri CRM &amp; Follow-Up
+          </span>
+          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-white sm:text-[26px]">
+            Müştəri CRM &amp; Təqib
           </h1>
         </div>
 
@@ -1043,7 +1046,7 @@ export function LeadsClient({
               onClick={handleExportCommissionsCsv}
               className="exec-btn-secondary text-xs"
             >
-              <Download className="h-3.5 w-3.5 text-gold-400" />
+              <Download className="h-3.5 w-3.5 text-[#E5B968]" />
               <span>
                 {exportingCsv ? "Yüklənir..." : "Komissiya CSV İxrac"}
               </span>
@@ -1063,62 +1066,94 @@ export function LeadsClient({
         </div>
       </div>
 
-      {/* Commission KPI Strip (SQL get_agency_crm_kpis) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="exec-card p-4">
-          <p className="text-xs text-slate-400">Ümumi Müştəri</p>
-          <p className="mt-1.5 text-2xl font-bold text-slate-50">
-            {commissionTotals.totalLeads}
-          </p>
-          {kpis && (
-            <p className="mt-1 text-[11px] text-slate-400">
-              {kpis.active_leads ?? 0} aktiv • {kpis.won_leads ?? 0} bağlı
+      {/* 2-Part Commission Realization & Lead Urgency Ledger */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
+        <div className="exec-card-gold lg:col-span-8 p-4 flex flex-col justify-between gap-3 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span className="text-[11px] font-medium text-[#AEB6BE]">Qazanılmış Komissiya</span>
+              <p className="font-mono text-[24px] font-bold leading-tight text-[#34D399]">
+                {formatAzn(commissionTotals.actual)}
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="text-[11px] font-medium text-[#F3D999]/90">Gözlənilən (Aktiv)</span>
+              <p className="font-mono text-[24px] font-bold leading-tight text-[#F3D999]">
+                {formatAzn(commissionTotals.expected)}
+              </p>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+              <div
+                className="h-full bg-[#34D399] transition-all duration-500"
+                style={{
+                  width: `${Math.round(
+                    (commissionTotals.actual /
+                      Math.max(1, commissionTotals.actual + commissionTotals.expected)) *
+                      100
+                  )}%`,
+                }}
+              />
+              <div
+                className="h-full bg-[#E5B968]/75 transition-all duration-500"
+                style={{
+                  width: `${Math.round(
+                    (commissionTotals.expected /
+                      Math.max(1, commissionTotals.actual + commissionTotals.expected)) *
+                      100
+                  )}%`,
+                }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#9CA29C]">
+              <span>
+                {commissionTotals.actualBroker !== null
+                  ? `Bağlı — Broker: ${formatAzn(commissionTotals.actualBroker)} · Agentlik: ${formatAzn(commissionTotals.actualAgency)}`
+                  : "Bağlanmış sövdələşmələr"}
+              </span>
+              <span>
+                {commissionTotals.expectedBroker !== null
+                  ? `Aktiv — Broker: ${formatAzn(commissionTotals.expectedBroker)} · Agentlik: ${formatAzn(commissionTotals.expectedAgency)}`
+                  : "Aktiv portfel"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="exec-card lg:col-span-4 p-4 flex items-center justify-between gap-4 tabular-nums">
+          <div>
+            <span className="text-[11px] text-[#AEB6BE]">Ümumi Müştəri</span>
+            <p className="mt-1 font-mono text-[24px] font-bold leading-none text-white">
+              {commissionTotals.totalLeads}
             </p>
-          )}
-        </div>
-        <div className="exec-card p-4">
-          <p className="text-xs text-slate-400">Gözlənilən Komissiya (Aktiv)</p>
-          <p className="mt-1.5 text-2xl font-bold text-gold-300">
-            {formatAzn(commissionTotals.expected)}
-          </p>
-          {commissionTotals.expectedBroker !== null && (
-            <p className="mt-1 text-[11px] text-slate-400">
-              Broker: {formatAzn(commissionTotals.expectedBroker)} • Agentlik:{" "}
-              {formatAzn(commissionTotals.expectedAgency)}
+            <p className="mt-1 text-[11px] text-[#9CA29C]">
+              {kpis ? `${kpis.active_leads ?? 0} aktiv · ${kpis.won_leads ?? 0} bağlı` : "Aktiv CRM bazası"}
             </p>
-          )}
-        </div>
-        <div className="exec-card p-4">
-          <p className="text-xs text-slate-400">
-            Qazanılmış Komissiya (Bağlı)
-          </p>
-          <p className="mt-1.5 text-2xl font-bold text-emerald-300">
-            {formatAzn(commissionTotals.actual)}
-          </p>
-          {commissionTotals.actualBroker !== null && (
-            <p className="mt-1 text-[11px] text-slate-400">
-              Broker: {formatAzn(commissionTotals.actualBroker)} • Agentlik:{" "}
-              {formatAzn(commissionTotals.actualAgency)}
+          </div>
+          <div className="h-10 w-px bg-white/[0.10]" aria-hidden="true" />
+          <div className="text-right">
+            <span className="text-[11px] text-[#AEB6BE]">Gecikmiş Təqib</span>
+            <p
+              className={`mt-1 font-mono text-[24px] font-bold leading-none ${
+                (kpis?.overdue_followups ?? 0) > 0 ? "text-rose-300" : "text-[#F3D999]"
+              }`}
+            >
+              {kpis ? kpis.overdue_followups ?? 0 : 0}
             </p>
-          )}
+            <p className="mt-1 text-[11px] text-[#9CA29C]">
+              {kpis ? `${kpis.open_tasks ?? 0} açıq tapşırıq` : "Təqib növbəsi"}
+            </p>
+          </div>
         </div>
-        <div className="exec-card p-4">
-          <p className="text-xs text-slate-400">Gecikmiş / Açıq Follow-Up</p>
-          <p className="mt-1.5 text-2xl font-bold text-amber-300">
-            {kpis ? kpis.overdue_followups ?? 0 : 0}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            {kpis ? `${kpis.open_tasks ?? 0} açıq tapşırıq` : "SQL KPI"}
-          </p>
-        </div>
-      </div>
+      </section>
 
       {feedback && (
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm backdrop-blur-xl ${
             feedback.type === "ok"
-              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-              : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+              ? "border-emerald-400/35 bg-emerald-400/[0.12] text-emerald-200"
+              : "border-rose-400/35 bg-rose-500/[0.12] text-rose-200"
           }`}
         >
           <span>{feedback.text}</span>
@@ -1144,7 +1179,7 @@ export function LeadsClient({
           className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E969E]" />
             <input
               type="text"
               value={search}
@@ -1192,8 +1227,8 @@ export function LeadsClient({
             }}
             className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
               stageFilter === "ALL"
-                ? "border-gold-500/60 bg-gold-500/15 text-gold-300"
-                : "border-slate-800 bg-obsidian-950 text-slate-400 hover:text-slate-200"
+                ? "border-[#E5B968]/50 bg-[#E5B968]/15 text-[#F3D999]"
+                : "border-white/[0.10] bg-white/[0.045] text-[#AEB6BE] hover:bg-white/[0.08] hover:text-white"
             }`}
           >
             Hamısı ({stageCounts.ALL ?? 0})
@@ -1209,8 +1244,8 @@ export function LeadsClient({
               }}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                 stageFilter === stage
-                  ? "border-gold-500/60 bg-gold-500/15 text-gold-300"
-                  : "border-slate-800 bg-obsidian-950 text-slate-400 hover:text-slate-200"
+                  ? "border-[#E5B968]/50 bg-[#E5B968]/15 text-[#F3D999]"
+                  : "border-white/[0.10] bg-white/[0.045] text-[#AEB6BE] hover:bg-white/[0.08] hover:text-white"
               }`}
             >
               {LEAD_STAGE_META[stage].label} ({stageCounts[stage] ?? 0})
@@ -1222,16 +1257,16 @@ export function LeadsClient({
       {/* Leads List */}
       {filteredLeads.length === 0 ? (
         <div className="exec-card flex flex-col items-center justify-center py-14 text-center px-6">
-          <Users className="h-10 w-10 text-slate-600" />
-          <p className="mt-3 text-sm font-medium text-slate-200">
+          <Users className="h-10 w-10 text-[#8E969E]" />
+          <p className="mt-3 text-sm font-medium text-white">
             Bu filtr üzrə müştəri tapılmadı
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-[#9CA29C]">
             Yuxarıdakı düymədən 10 saniyəyə yeni müştəri əlavə edə bilərsiniz.
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 studio-stagger">
           {filteredLeads.map((lead) => {
             const stageMeta = LEAD_STAGE_META[lead.stage];
             const waUrl = buildWhatsAppUrl(
@@ -1246,16 +1281,27 @@ export function LeadsClient({
               .slice()
               .sort((a, b) => b.match_score - a.match_score)
               .slice(0, 3);
+            const topMatch = activeMatches[0] ?? null;
+            const searchTarget =
+              (lead.preferred_districts && lead.preferred_districts.length > 0
+                ? lead.preferred_districts.join(", ")
+                : null) ||
+              lead.lead_listings?.[0]?.listings?.location ||
+              lead.lead_listings?.[0]?.listings?.title ||
+              "Təyin edilməyib";
 
             return (
-              <div key={lead.id} className="exec-card p-5 space-y-4">
+              <div
+                key={lead.id}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.14] bg-[#191D22]/60 p-5 backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.16)_inset] transition hover:border-white/25"
+              >
                 {soldLinked.length > 0 && (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-rose-500/60 bg-rose-600/20 px-4 py-3 text-xs text-rose-100">
-                    <div className="flex items-start gap-2.5">
+                  <div className="flex flex-col gap-2 rounded-xl border border-rose-400/40 bg-rose-500/[0.12] px-3.5 py-2.5 text-xs text-rose-100">
+                    <div className="flex items-start gap-2">
                       <AlertOctagon className="h-4 w-4 shrink-0 mt-0.5 text-rose-300" />
                       <div>
                         <p className="font-bold text-rose-100">
-                          DİQQƏT: Bağlı elan satılıb və ya bina.az-dan silinib!
+                          DİQQƏT: Bağlı elan satılıb və ya silinib!
                         </p>
                         <p className="mt-0.5 text-rose-200/90">
                           {soldLinked
@@ -1265,8 +1311,7 @@ export function LeadsClient({
                                 : "OFF-MARKET"
                             )
                             .join(", ")}{" "}
-                          aktual deyil — müştəriyə dərhal alternativ mənzil
-                          təklif edin.
+                          aktual deyil.
                         </p>
                       </div>
                     </div>
@@ -1276,106 +1321,89 @@ export function LeadsClient({
                         setLinkingLeadId(lead.id);
                         setAltRelation("PITCHED");
                       }}
-                      className="rounded-lg border border-rose-300/40 bg-rose-950/60 px-3 py-1.5 text-xs font-semibold text-rose-100 hover:bg-rose-950 shrink-0"
+                      className="self-start rounded-lg border border-rose-300/35 bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/30 transition"
                     >
                       + Alternativ Təklif Bağla
                     </button>
                   </div>
                 )}
 
-                {/* Top Row */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="space-y-1.5">
+                {/* Studio CRM Card Header */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold text-slate-50">
+                      <Users className="h-4 w-4 text-[#F3D999] shrink-0" />
+                      <h3 className="text-[15.5px] font-bold text-white truncate">
                         {lead.client_name}
                       </h3>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[12px] text-[#AEB6BE]">
+                      <span>{lead.phone_normalized || "Nömrə yoxdur"}</span>
+                      {lead.social_handle && (
+                        <span className="text-[#8CC4FF]">{lead.social_handle}</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
+                    {topMatch ? (
+                      <span className="rounded-md bg-emerald-400/15 px-2.5 py-1 text-[11.5px] font-semibold text-emerald-300">
+                        Top: {topMatch.match_score}%
+                      </span>
+                    ) : (
                       <StatusBadge
                         label={stageMeta.label}
                         tone={stageMeta.tone}
                       />
-                      <StatusBadge
-                        label={LEAD_SOURCE_LABELS[lead.source_channel]}
-                        tone="neutral"
-                      />
-                    </div>
+                    )}
+                    <span className="text-[10.5px] text-[#9CA29C]">
+                      {LEAD_SOURCE_LABELS[lead.source_channel]}
+                    </span>
+                  </div>
+                </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
-                      {lead.phone_normalized && (
-                        <span className="font-mono text-slate-200">
-                          {lead.phone_normalized}
-                        </span>
-                      )}
-                      {lead.social_handle && (
-                        <span className="text-sky-300">
-                          {lead.social_handle}
-                        </span>
-                      )}
-                      {lead.budget_max_azn !== null && (
-                        <span>Büdcə: {formatAzn(lead.budget_max_azn)}</span>
-                      )}
-                      {lead.next_followup_at && (
-                        <span className="inline-flex items-center gap-1 text-gold-300">
-                          <Calendar className="h-3.5 w-3.5" />
-                          Follow-up: {formatBakuDateTime(lead.next_followup_at)}
-                        </span>
-                      )}
+                {/* Flush 2-Col Search & Budget Summary */}
+                <div className="grid grid-cols-2 gap-3 border-y border-white/[0.08] py-2.5 text-[12px]">
+                  <div className="min-w-0">
+                    <span className="text-[#8E969E]">Axtarış:</span>
+                    <div className="mt-0.5 font-semibold text-white truncate">
+                      {searchTarget}
                     </div>
                   </div>
+                  <div className="min-w-0 text-right">
+                    <span className="text-[#8E969E]">Maks. Büdcə:</span>
+                    <div className="mt-0.5 font-mono font-bold text-[#F3D999]">
+                      {lead.budget_max_azn !== null
+                        ? formatAzn(lead.budget_max_azn)
+                        : "—"}
+                    </div>
+                  </div>
+                </div>
 
-                  {/* Quick Stage, Broker Assignment & Action Controls */}
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {assignableBrokers.length > 0 && memberRole === "ADMIN" && (
-                      <div className="inline-flex items-center gap-1">
-                        <UserCheck className="h-3.5 w-3.5 text-gold-400" />
-                        <select
-                          aria-label={`Məsul Broker — ${lead.client_name}`}
-                          value={lead.assigned_agent_id ?? ""}
-                          onChange={(e) =>
-                            handleAssignBroker(lead, e.target.value)
-                          }
-                          className="exec-select py-1.5 text-xs"
-                        >
-                          <option value="">Təhkim edilməyib</option>
-                          {assignableBrokers.map((b) => (
-                            <option key={b.user_id} value={b.user_id}>
-                              {b.display_name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                {/* Follow-up & 1-Click WhatsApp Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-[11.5px] text-[#C2C7C1] min-w-0">
+                    {lead.next_followup_at ? (
+                      <span className="inline-flex items-center gap-1 text-[#F3D999]">
+                        <Calendar className="h-3 w-3 text-[#E5B968]" />
+                        {formatBakuDateTime(lead.next_followup_at)}
+                      </span>
+                    ) : (
+                      <span className="text-[#8E969E]">Təqib vaxtı yoxdur</span>
                     )}
+                  </div>
 
-                    <select
-                      aria-label="Mərhələ"
-                      value={lead.stage}
-                      onChange={(e) =>
-                        handleQuickStageChange(
-                          lead,
-                          e.target.value as LeadStage
-                        )
-                      }
-                      className="exec-select py-1.5 text-xs"
-                    >
-                      {STAGE_ORDER.map((s) => (
-                        <option key={s} value={s}>
-                          {LEAD_STAGE_META[s].label}
-                        </option>
-                      ))}
-                    </select>
-
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     {waUrl && (
                       <a
                         href={waUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/14 bg-white/[0.06] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-white/[0.12] transition"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>WA</span>
+                        <Phone className="h-3.5 w-3.5 text-emerald-300" />
+                        <span>WhatsApp</span>
                       </a>
                     )}
-
                     <button
                       type="button"
                       onClick={() => {
@@ -1388,45 +1416,65 @@ export function LeadsClient({
                           listingId: linkedListingId,
                         });
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-gold-500/40 bg-gold-500/15 hover:bg-gold-500/25 px-3 py-1.5 text-xs font-semibold text-gold-200 transition"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 hover:bg-[#E5B968]/25 px-2.5 py-1.5 text-[11.5px] font-semibold text-[#F3D999] transition"
                       title="Müştəri Psixologiyası ilə Danışıq və Komissiya Qalxanını Aç"
                     >
-                      <Bot className="h-3.5 w-3.5 text-gold-400" />
-                      <span>🤖 Copilot</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(lead)}
-                      className="exec-btn-secondary py-1.5 text-xs"
-                    >
-                      <DollarSign className="h-3.5 w-3.5 text-gold-400" />
-                      <span>Nəticə / Komissiya</span>
+                      <Bot className="h-3.5 w-3.5 text-[#E5B968]" />
+                      <span>Copilot</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Commission & Notes Summary + Voice Debrief */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-t border-slate-800/70 pt-3">
-                  <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-                    <span className="text-slate-400">
-                      Gözlənilən komissiya:{" "}
-                      <strong className="text-gold-300">
-                        {formatAzn(lead.expected_commission_azn)}
-                      </strong>
-                    </span>
-                    <span className="text-slate-400">
-                      Faktiki komissiya:{" "}
-                      <strong className="text-emerald-300">
-                        {formatAzn(lead.actual_commission_azn)}
-                      </strong>
-                    </span>
-                    {lead.lost_reason && (
-                      <span className="text-rose-300">
-                        İtirilmə səbəbi: {lead.lost_reason}
-                      </span>
-                    )}
-                  </div>
+                {/* Compact Controls: Stage Select, Broker, Commission, Voice Debrief */}
+                <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3 text-xs">
+                  {assignableBrokers.length > 0 && memberRole === "ADMIN" && (
+                    <div className="inline-flex items-center gap-1">
+                      <UserCheck className="h-3.5 w-3.5 text-[#E5B968]" />
+                      <select
+                        aria-label={`Məsul Broker — ${lead.client_name}`}
+                        value={lead.assigned_agent_id ?? ""}
+                        onChange={(e) =>
+                          handleAssignBroker(lead, e.target.value)
+                        }
+                        className="exec-select py-1 text-[11.5px]"
+                      >
+                        <option value="">Təhkim edilməyib</option>
+                        {assignableBrokers.map((b) => (
+                          <option key={b.user_id} value={b.user_id}>
+                            {b.display_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <select
+                    aria-label="Mərhələ"
+                    value={lead.stage}
+                    onChange={(e) =>
+                      handleQuickStageChange(
+                        lead,
+                        e.target.value as LeadStage
+                      )
+                    }
+                    className="exec-select py-1 text-[11.5px]"
+                  >
+                    {STAGE_ORDER.map((s) => (
+                      <option key={s} value={s}>
+                        {LEAD_STAGE_META[s].label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(lead)}
+                    className="exec-btn-secondary py-1 px-2.5 text-[11.5px]"
+                  >
+                    <DollarSign className="h-3 w-3 text-[#E5B968]" />
+                    <span>Nəticə / Komissiya</span>
+                  </button>
+
                   <button
                     type="button"
                     disabled={debriefBusyId === lead.id}
@@ -1435,21 +1483,21 @@ export function LeadsClient({
                         ? stopVoiceDebrief()
                         : startVoiceDebrief(lead.id)
                     }
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    className={`ml-auto inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
                       recordingLeadId === lead.id
-                        ? "border-rose-500/60 bg-rose-500/20 text-rose-200 animate-pulse"
-                        : "border-gold-500/35 bg-gold-500/10 text-gold-200 hover:bg-gold-500/20"
+                        ? "border-rose-400/50 bg-rose-500/20 text-rose-200 animate-pulse"
+                        : "border-[#E5B968]/30 bg-[#E5B968]/[0.12] text-[#F3D999] hover:bg-[#E5B968]/20"
                     }`}
                   >
                     {debriefBusyId === lead.id ? (
                       <>
                         <Loader2 className="h-3 w-3 animate-spin" />
-                        <span>Analiz edilir...</span>
+                        <span>Analiz...</span>
                       </>
                     ) : recordingLeadId === lead.id ? (
                       <>
                         <Square className="h-3 w-3" />
-                        <span>Dayandır (15s)</span>
+                        <span>Dayandır</span>
                       </>
                     ) : (
                       <>
@@ -1460,12 +1508,33 @@ export function LeadsClient({
                   </button>
                 </div>
 
+                {/* Commission & Notes Summary */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[#9CA29C]">
+                  <span>
+                    Gözlənilən:{" "}
+                    <strong className="font-mono text-[#F3D999]">
+                      {formatAzn(lead.expected_commission_azn)}
+                    </strong>
+                  </span>
+                  <span>
+                    Faktiki:{" "}
+                    <strong className="font-mono text-[#34D399]">
+                      {formatAzn(lead.actual_commission_azn)}
+                    </strong>
+                  </span>
+                  {lead.lost_reason && (
+                    <span className="text-rose-300">
+                      Səbəb: {lead.lost_reason}
+                    </span>
+                  )}
+                </div>
+
                 {debriefResultByLead[lead.id] && (
-                  <div className="rounded-xl border border-gold-500/40 bg-gold-500/10 p-3 text-xs space-y-2">
-                    <p className="text-slate-100">
+                  <div className="rounded-xl border border-[#E5B968]/30 bg-[#E5B968]/[0.08] p-3 text-xs space-y-2">
+                    <p className="text-white">
                       &ldquo;{debriefResultByLead[lead.id].transcript_az}&rdquo;
                     </p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#E8ECE5]">
                       <span>
                         Növbəti addım: {debriefResultByLead[lead.id].next_action}
                         {debriefResultByLead[lead.id].extracted_offer_azn
@@ -1475,7 +1544,7 @@ export function LeadsClient({
                       <button
                         type="button"
                         onClick={() => applyVoiceDebrief(lead)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-obsidian-950 hover:bg-emerald-400"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#34D399] px-2.5 py-1 text-[11px] font-bold text-[#13171A] hover:brightness-110 transition"
                       >
                         <Check className="h-3 w-3" />
                         <span>Qeydə Yaz</span>
@@ -1485,7 +1554,7 @@ export function LeadsClient({
                 )}
 
                 {lead.notes && (
-                  <p className="text-xs text-slate-300 bg-obsidian-950/70 rounded-xl border border-slate-800/80 px-3.5 py-2.5">
+                  <p className="text-xs text-[#F2F4F0] bg-[#121519]/55 rounded-xl border border-white/[0.10] px-3 py-2">
                     {lead.notes}
                   </p>
                 )}
@@ -1493,8 +1562,8 @@ export function LeadsClient({
                 {/* Linked Listings */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                      <Building2 className="h-3.5 w-3.5 text-gold-400" />
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#F2F4F0]">
+                      <Building2 className="h-3.5 w-3.5 text-[#E5B968]" />
                       <span>
                         Bağlı Mənzillər ({lead.lead_listings.length})
                       </span>
@@ -1505,7 +1574,7 @@ export function LeadsClient({
                         setLinkingLeadId(lead.id);
                         setAltRelation("PITCHED");
                       }}
-                      className="inline-flex items-center gap-1 text-xs text-gold-300 hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#F3D999] hover:text-white transition"
                     >
                       <Link2 className="h-3.5 w-3.5" />
                       <span>Elan Bağla</span>
@@ -1513,7 +1582,7 @@ export function LeadsClient({
                   </div>
 
                   {lead.lead_listings.length > 0 && (
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="divide-y divide-white/[0.06]">
                       {lead.lead_listings.map((ll) => {
                         const l = ll.listings;
                         if (!l) return null;
@@ -1523,19 +1592,19 @@ export function LeadsClient({
                           <Link
                             key={`${ll.lead_id}-${ll.listing_id}`}
                             href={`/listings/${slug}`}
-                            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+                            className={`flex items-center justify-between gap-2 py-2 px-1.5 rounded-lg text-xs transition ${
                               dead
-                                ? "border-rose-500/50 bg-rose-950/30 hover:border-rose-400"
-                                : "border-slate-800 bg-obsidian-950/70 hover:border-gold-500/40"
+                                ? "bg-rose-500/[0.10] hover:bg-rose-500/[0.16]"
+                                : "hover:bg-white/[0.04]"
                             }`}
                           >
                             <div className="min-w-0">
-                              <p className="font-semibold text-slate-100 truncate">
+                              <p className="font-semibold text-white truncate">
                                 {l.bina_id ? `#${l.bina_id}` : "OFF-MARKET"} •{" "}
                                 {l.title || l.location || "Elan"}
                               </p>
-                              <p className="text-[11px] text-slate-400">
-                                {formatAzn(l.price_azn_normalized)} •{" "}
+                              <p className="text-[11px] text-[#9CA29C]">
+                                <span className="font-mono text-[#F3D999]">{formatAzn(l.price_azn_normalized)}</span> •{" "}
                                 {LEAD_RELATION_LABELS[ll.relation]}
                               </p>
                             </div>
@@ -1558,16 +1627,16 @@ export function LeadsClient({
 
                 {/* Smart Property Recommendations (lead_listing_matches) */}
                 {activeMatches.length > 0 && (
-                  <div className="space-y-2 border-t border-slate-800/70 pt-3">
+                  <div className="space-y-2 border-t border-white/[0.08] pt-3">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-gold-300">
-                        <Sparkles className="h-3.5 w-3.5 text-gold-400" />
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-[#F3D999]">
+                        <Sparkles className="h-3.5 w-3.5 text-[#E5B968]" />
                         <span>
                           Ağıllı Uyğunluq Tövsiyələri ({activeMatches.length})
                         </span>
                       </span>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-2">
                       {activeMatches.map((match) => {
                         const opt = listingOptions.find(
                           (o) => o.id === match.listing_id
@@ -1580,34 +1649,27 @@ export function LeadsClient({
                         return (
                           <div
                             key={match.id}
-                            className="flex flex-col justify-between gap-2 rounded-xl border border-gold-500/30 bg-gold-500/5 px-3 py-2.5 text-xs"
+                            className="flex flex-col justify-between gap-2 rounded-xl border border-[#E5B968]/30 bg-[#E5B968]/[0.07] px-3 py-2.5 text-xs transition hover:bg-[#E5B968]/[0.11]"
                           >
-                            <div className="space-y-1">
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                                  {match.match_score}% uyğun
-                                </span>
-                                <span className="text-[10px] text-slate-400">
-                                  {match.status === "NOTIFIED"
-                                    ? "Bildirilib"
-                                    : "Yeni"}
-                                </span>
-                              </div>
+                            <div className="flex items-center justify-between gap-2">
                               <Link
                                 href={`/listings/${slug}`}
-                                className="block font-semibold text-slate-100 hover:text-gold-300 truncate"
+                                className="min-w-0 font-semibold text-white hover:text-[#F3D999] truncate"
                               >
-                                {ml?.bina_id ? `#${ml.bina_id}` : "OFF-MARKET"}{" "}
-                                • {ml?.title || ml?.location || "Elan"}
+                                {ml?.bina_id ? `#${ml.bina_id}` : "OFF-MARKET"} •{" "}
+                                {ml?.title || ml?.location || "Elan"}
                               </Link>
-                              {ml && (
-                                <p className="text-[11px] text-slate-400">
-                                  {formatAzn(ml.price_azn_normalized)} •{" "}
-                                  {ml.rooms ?? "?"} otaq • {ml.area ?? "?"} m²
-                                </p>
-                              )}
+                              <span className="shrink-0 inline-flex items-center rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#34D399]">
+                                {match.match_score}% uyğun
+                              </span>
                             </div>
-                            <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-800/60">
+                            {ml && (
+                              <p className="text-[11px] text-[#AEB6BE]">
+                                <span className="font-mono text-[#F3D999]">{formatAzn(ml.price_azn_normalized)}</span> •{" "}
+                                {ml.rooms ?? "?"} otaq • {ml.area ?? "?"} m²
+                              </p>
+                            )}
+                            <div className="flex items-center justify-end gap-2 pt-1.5 border-t border-white/[0.08]">
                               {lead.phone_normalized && ml && (() => {
                                 const msg = `Salam ${lead.client_name || ""}! Sizin tələbinizə uyğun ${ml.bina_id ? `#${ml.bina_id} ` : ""}mənzil var: ${ml.title || ml.location || ""} (${ml.rooms ?? "?"} otaq, ${ml.area ?? "?"} m², ${formatAzn(ml.price_azn_normalized)}). Baxış təşkil edək?`;
                                 const waHref = buildWhatsAppUrl(lead.phone_normalized, msg);
@@ -1622,7 +1684,7 @@ export function LeadsClient({
                                         void handlePitchMatch(lead.id, match);
                                       }
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                                    className="inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-400/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-400/25 transition"
                                   >
                                     <MessageCircle className="h-3 w-3" />
                                     <span>WA Təklif At</span>
@@ -1635,7 +1697,7 @@ export function LeadsClient({
                                   onClick={() =>
                                     handlePitchMatch(lead.id, match)
                                   }
-                                  className="text-[11px] font-semibold text-gold-300 hover:underline"
+                                  className="text-[11px] font-semibold text-[#F3D999] hover:text-white transition"
                                 >
                                   + Təklif Et
                                 </button>
@@ -1645,7 +1707,7 @@ export function LeadsClient({
                                 onClick={() =>
                                   handleDismissMatch(lead.id, match.id)
                                 }
-                                className="text-[11px] text-slate-400 hover:text-rose-300"
+                                className="text-[11px] text-[#9CA29C] hover:text-rose-300 transition"
                               >
                                 Gizlət
                               </button>
@@ -1665,8 +1727,8 @@ export function LeadsClient({
       {/* Server-Side Pagination Controls */}
       {isServerPaginated && (
         <div className="exec-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
-          <span className="text-slate-400">
-            <strong className="text-slate-100">
+          <span className="text-[#9CA29C]">
+            <strong className="text-white">
               {`Səhifə ${currentPage} / ${totalPages}`}
             </strong>{" "}
             • Cəmi {`${totalCount} müştəri`}
@@ -1706,22 +1768,24 @@ export function LeadsClient({
 
       {/* 10-Second Quick-Add Lead Modal */}
       {addOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="exec-card w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md">
+          <div className="rounded-2xl border border-white/[0.16] bg-[#0C1014]/95 backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.75)] w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex items-start justify-between border-b border-white/[0.10] pb-3.5">
               <div>
-                <h2 className="text-lg font-bold text-slate-50">
-                  Sürətli Müştəri Əlavəsi (10 san)
+                <span className="inline-flex items-center rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#F3D999]">
+                  10 Saniyəlik CRM Girişi
+                </span>
+                <h2 className="mt-1.5 text-lg font-bold text-white">
+                  Sürətli Müştəri Əlavəsi
                 </h2>
-                <p className="text-xs text-slate-400">
-                  Müştəri, bağlı elan və follow-up xatırlatması bir addımda
-                  yaradılır.
+                <p className="text-xs text-[#9CA29C]">
+                  Müştəri, bağlı elan və təqib xatırlatması bir addımda yaradılır.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-obsidian-800 hover:text-slate-100"
+                className="rounded-lg border border-white/[0.12] bg-white/[0.06] p-1 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1730,7 +1794,7 @@ export function LeadsClient({
             <form onSubmit={handleQuickAdd} className="space-y-3.5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Müştəri Adı *
                   </label>
                   <input
@@ -1743,7 +1807,7 @@ export function LeadsClient({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Telefon və ya @Handle
                   </label>
                   <input
@@ -1758,7 +1822,7 @@ export function LeadsClient({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Mənbə Kanalı
                   </label>
                   <select
@@ -1777,7 +1841,7 @@ export function LeadsClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     İlkin Mərhələ
                   </label>
                   <select
@@ -1797,7 +1861,7 @@ export function LeadsClient({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#AEB6BE]">
                   Bağlı Elan (Mənzil)
                 </label>
                 <select
@@ -1818,7 +1882,7 @@ export function LeadsClient({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1 sm:col-span-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Maks. Büdcə (AZN)
                   </label>
                   <input
@@ -1831,7 +1895,7 @@ export function LeadsClient({
                   />
                 </div>
                 <div className="space-y-1 sm:col-span-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Gözl. Komissiya
                   </label>
                   <input
@@ -1844,7 +1908,7 @@ export function LeadsClient({
                   />
                 </div>
                 <div className="space-y-1 sm:col-span-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Follow-Up Tarixi
                   </label>
                   <input
@@ -1857,7 +1921,7 @@ export function LeadsClient({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#AEB6BE]">
                   Qısa Qeyd
                 </label>
                 <textarea
@@ -1893,16 +1957,16 @@ export function LeadsClient({
 
       {/* Commission & Outcome Edit Modal */}
       {editingLead && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="exec-card w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="rounded-2xl border border-white/[0.16] bg-[#16191D]/[0.92] backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)] w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-100">
+              <h3 className="text-base font-bold text-white">
                 Nəticə &amp; Komissiya — {editingLead.client_name}
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingLead(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-obsidian-800"
+                className="rounded-lg border border-white/[0.12] bg-white/[0.06] p-1 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1910,7 +1974,7 @@ export function LeadsClient({
 
             <form onSubmit={handleSaveEdit} className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs text-slate-300">Mərhələ</label>
+                <label className="text-xs text-[#AEB6BE]">Mərhələ</label>
                 <select
                   value={editStage}
                   onChange={(e) => setEditStage(e.target.value as LeadStage)}
@@ -1926,7 +1990,7 @@ export function LeadsClient({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs text-slate-300">
+                  <label className="text-xs text-[#AEB6BE]">
                     Gözlənilən (AZN)
                   </label>
                   <input
@@ -1938,7 +2002,7 @@ export function LeadsClient({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-slate-300">
+                  <label className="text-xs text-[#AEB6BE]">
                     Faktiki (AZN)
                   </label>
                   <input
@@ -1952,7 +2016,7 @@ export function LeadsClient({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-slate-300">
+                <label className="text-xs text-[#AEB6BE]">
                   İtirilmə Səbəbi (əgər LOST)
                 </label>
                 <input
@@ -1965,7 +2029,7 @@ export function LeadsClient({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-slate-300">Qeydlər</label>
+                <label className="text-xs text-[#AEB6BE]">Qeydlər</label>
                 <textarea
                   rows={3}
                   value={editNotes}
@@ -1998,16 +2062,16 @@ export function LeadsClient({
 
       {/* Link Alternative Listing Modal */}
       {linkingLeadId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="exec-card w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="rounded-2xl border border-white/[0.16] bg-[#16191D]/[0.92] backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)] w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-100">
+              <h3 className="text-base font-bold text-white">
                 Mənzil Bağla / Alternativ Təklif
               </h3>
               <button
                 type="button"
                 onClick={() => setLinkingLeadId(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-obsidian-800"
+                className="rounded-lg border border-white/[0.12] bg-white/[0.06] p-1 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2015,7 +2079,7 @@ export function LeadsClient({
 
             <form onSubmit={handleLinkAlternative} className="space-y-3">
               <div className="space-y-1">
-                <label className="text-xs text-slate-300">Elan Seçin *</label>
+                <label className="text-xs text-[#AEB6BE]">Elan Seçin *</label>
                 <select
                   required
                   value={altListingId}
@@ -2040,7 +2104,7 @@ export function LeadsClient({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-slate-300">Əlaqə Növü</label>
+                <label className="text-xs text-[#AEB6BE]">Əlaqə Növü</label>
                 <select
                   value={altRelation}
                   onChange={(e) =>

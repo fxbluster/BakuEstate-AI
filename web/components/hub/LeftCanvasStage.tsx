@@ -141,16 +141,16 @@ export function LeftCanvasStage() {
   return (
     <div
       data-testid="left-canvas-stage"
-      className="pointer-events-auto h-full flex flex-col p-3 sm:p-4 md:p-6 overflow-hidden w-full mx-auto bg-obsidian-950/85 backdrop-blur-xl border-r border-slate-800/80 shadow-2xl transition-all duration-300"
+      className="pointer-events-auto h-full flex flex-col p-3 sm:p-4 md:p-6 overflow-hidden w-full mx-auto bg-[#16191D]/[0.92] backdrop-blur-2xl border-r border-white/[0.14] shadow-2xl transition-all duration-300"
       style={{ maxWidth: maxWidthStyle }}
     >
       {/* Stage Header / Switcher Bar */}
       <div className="flex items-center justify-between gap-3 mb-3 shrink-0">
         <div className="flex items-center gap-2 overflow-x-auto py-1">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-obsidian-900/90 border border-slate-800 text-[11px] font-semibold text-slate-300 shrink-0">
-            <Layers className="w-3.5 h-3.5 text-amber-400" />
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.045] border border-white/[0.12] text-[11px] font-semibold text-slate-200 shrink-0">
+            <Layers className="w-3.5 h-3.5 text-[#E5B968]" />
             <span>Fəaliyyət Arenası</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-slate-800 text-amber-300 text-[10px] font-mono">
+            <span className="px-1.5 py-0.5 rounded-full bg-white/[0.08] text-[#F3D999] text-[10px] font-mono">
               {stageCards.length}
             </span>
           </div>
@@ -164,8 +164,8 @@ export function LeftCanvasStage() {
                 onClick={() => setActiveStageCardId(card.id)}
                 className={`flex items-center gap-2 px-3 py-1 rounded-xl text-xs font-medium whitespace-nowrap transition-all duration-200 border ${
                   isActive
-                    ? "bg-slate-800/95 text-slate-100 border-amber-500/40 shadow-sm"
-                    : "bg-obsidian-900/60 text-slate-400 border-slate-800/80 hover:text-slate-200 hover:bg-slate-800/60"
+                    ? "bg-white/[0.10] text-white border-[#E5B968]/45 shadow-sm"
+                    : "bg-white/[0.045] text-[#AEB6BE] border-white/[0.10] hover:text-white hover:bg-white/[0.08]"
                 }`}
               >
                 {getCardIcon(card.cardType)}
@@ -196,9 +196,9 @@ export function LeftCanvasStage() {
         {/* Global Controls & Width Sizing Presets */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Width Adjuster Pill ("boyunu ayarlamaq / genişləndirmək") */}
-          <div className="hidden sm:flex items-center gap-1 bg-obsidian-900/90 border border-slate-800 rounded-lg p-0.5 text-[10px]">
-            <span className="px-1.5 text-slate-500 flex items-center gap-1">
-              <SlidersHorizontal className="w-3 h-3 text-gold-400" />
+          <div className="hidden sm:flex items-center gap-1 bg-white/[0.045] border border-white/[0.12] rounded-lg p-0.5 text-[10px]">
+            <span className="px-1.5 text-[#8E969E] flex items-center gap-1">
+              <SlidersHorizontal className="w-3 h-3 text-[#E5B968]" />
               <span className="hidden xl:inline">Ölçü:</span>
             </span>
             <button
@@ -206,8 +206,8 @@ export function LeftCanvasStage() {
               onClick={() => setWidthPreset("compact")}
               className={`px-2 py-0.5 rounded transition ${
                 widthPreset === "compact"
-                  ? "bg-slate-700 text-gold-300 font-semibold shadow-sm"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-white/[0.12] text-[#F3D999] font-semibold shadow-sm"
+                  : "text-[#AEB6BE] hover:text-white"
               }`}
               title="Kompakt en (560px)"
             >
@@ -218,8 +218,8 @@ export function LeftCanvasStage() {
               onClick={() => setWidthPreset("standard")}
               className={`px-2 py-0.5 rounded transition ${
                 widthPreset === "standard"
-                  ? "bg-slate-700 text-gold-300 font-semibold shadow-sm"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-white/[0.12] text-[#F3D999] font-semibold shadow-sm"
+                  : "text-[#AEB6BE] hover:text-white"
               }`}
               title="Standart en (860px)"
             >
@@ -230,8 +230,8 @@ export function LeftCanvasStage() {
               onClick={() => setWidthPreset("wide")}
               className={`px-2 py-0.5 rounded transition ${
                 widthPreset === "wide"
-                  ? "bg-slate-700 text-gold-300 font-semibold shadow-sm"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-white/[0.12] text-[#F3D999] font-semibold shadow-sm"
+                  : "text-[#AEB6BE] hover:text-white"
               }`}
               title="Geniş en (1240px)"
             >
@@ -242,7 +242,7 @@ export function LeftCanvasStage() {
           <button
             onClick={() => setStageViewMode(stageViewMode === "maximized" ? "docked" : "maximized")}
             title={stageViewMode === "maximized" ? "Standart Rejim" : "Tam Ekrana Böyüt"}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-obsidian-900/80 border border-slate-800 text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] border border-white/[0.14] text-slate-200 hover:text-white hover:bg-white/[0.10] hover:border-white/25 transition-colors"
           >
             {stageViewMode === "maximized" ? (
               <>
@@ -259,7 +259,7 @@ export function LeftCanvasStage() {
           <button
             onClick={clearStageCards}
             title="Hamısını Bağla"
-            className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-obsidian-900/80 border border-slate-800 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-white/[0.06] border border-white/[0.14] text-[#AEB6BE] hover:text-rose-300 hover:bg-rose-500/15 hover:border-rose-400/35 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Hamısını Bağla</span>

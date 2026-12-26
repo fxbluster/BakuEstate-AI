@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
+import { isLocalDemoMode } from "@/lib/local-demo-data";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
+  if (isLocalDemoMode()) {
+    return NextResponse.json({
+      ok: true,
+      latest_finished_at: new Date().toISOString(),
+      active_count: 1,
+    });
+  }
   const auth = await requireOperator(request);
   if (!auth.ok) {
     return auth.response;

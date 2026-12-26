@@ -3,12 +3,17 @@ import { redirect } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getDemoSettingsProps, isLocalDemoMode } from "@/lib/local-demo-data";
 import { SettingsClient } from "@/components/SettingsClient";
 import type { AgencyMember, AgencySettings } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
+  if (isLocalDemoMode()) {
+    return <SettingsClient {...getDemoSettingsProps()} />;
+  }
+
   if (!isSupabaseConfigured()) {
     return (
       <div className="exec-card p-8 text-center space-y-3">
@@ -29,17 +34,17 @@ export default async function SettingsPage() {
 
   if (member.role !== "ADMIN") {
     return (
-      <div className="exec-card max-w-xl mx-auto p-8 text-center space-y-4 border-rose-500/40 bg-rose-950/15">
+      <div className="exec-card w-full p-8 text-center space-y-4 border-rose-400/35 bg-rose-500/[0.08]">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-500/40 bg-rose-500/15 text-rose-300">
           <ShieldAlert className="h-6 w-6" />
         </div>
         <div className="space-y-1.5">
-          <h1 className="text-lg font-bold text-slate-100">
+          <h1 className="text-lg font-bold text-[#F3F5F7]">
             İcazə Məhdudiyyəti — Yalnız ADMIN
           </h1>
-          <p className="text-xs text-slate-300 leading-relaxed">
+          <p className="text-xs text-[#AEB6BE] leading-relaxed">
             Agentlik ayarları, niş yönləndirmə qaydaları, AI büdcəsi və komanda
-            komissiya bölgüsü yalnız <strong className="text-gold-300">ADMIN</strong>{" "}
+            komissiya bölgüsü yalnız <strong className="text-[#F3D999]">ADMIN</strong>{" "}
             roluna malik istifadəçilər üçün açıqdır.
           </p>
         </div>

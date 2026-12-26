@@ -312,7 +312,7 @@ export function VideoPipelineCard({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 h-full">
           {/* 9:16 Video Player Container */}
           <div
-            className={`relative flex items-center justify-center bg-black/80 rounded-xl overflow-hidden border border-slate-800 group aspect-[9/16] ${
+            className={`relative flex items-center justify-center bg-black/80 rounded-xl overflow-hidden border border-white/[0.12] group aspect-[9/16] ${
               isMaximized ? "max-h-[640px] max-w-[360px]" : "max-h-[440px] max-w-[250px]"
             } mx-auto w-full transition-all duration-300 shadow-xl`}
           >
@@ -327,7 +327,7 @@ export function VideoPipelineCard({
                 onPause={() => setIsPlaying(false)}
               />
             ) : (
-              <div className="flex flex-col items-center justify-center p-4 text-center text-slate-500">
+              <div className="flex flex-col items-center justify-center p-4 text-center text-[#8E969E]">
                 <Film className="w-10 h-10 mb-2 opacity-50" />
                 <span className="text-xs">Video axını tapılmadı</span>
               </div>
@@ -338,7 +338,7 @@ export function VideoPipelineCard({
               onClick={togglePlay}
               className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/40 transition-colors"
             >
-              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-amber-500/90 text-obsidian-950 shadow-lg hover:scale-110 transition-transform">
+              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-[#E5B968]/95 text-[#13171A] shadow-lg hover:scale-110 transition-transform">
                 {isPlaying ? (
                   <Pause className="w-6 h-6 fill-current" />
                 ) : (
@@ -348,7 +348,7 @@ export function VideoPipelineCard({
             </button>
 
             {/* Resolution Tag */}
-            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 backdrop-blur-sm text-[10px] font-mono text-amber-300 border border-amber-500/30">
+            <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 backdrop-blur-sm text-[10px] font-mono text-[#F3D999] border border-[#E5B968]/30">
               1080 × 1920 MP4
             </div>
           </div>
@@ -359,69 +359,69 @@ export function VideoPipelineCard({
               {/* Header Badges & Title */}
               <div>
                 <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                  <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-[#E5B968]/15 text-[#F3D999] border border-[#E5B968]/25">
                     {nicheBadge}
                   </span>
-                  <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-slate-800 text-slate-300 border border-slate-700">
+                  <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-white/[0.06] text-[#F2F4F0] border border-white/[0.12]">
                     {targetAccount}
                   </span>
                   {liveRender && (
-                    <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                       v{liveRender.version_num} • {liveRender.status === "COMPLETED" ? "Hazır" : liveRender.status}
                     </span>
                   )}
                 </div>
-                <h3 className="text-xs font-semibold text-slate-200 line-clamp-1">{title}</h3>
+                <h3 className="text-xs font-semibold text-white line-clamp-1">{title}</h3>
               </div>
 
               {/* Pricing & Key Specs */}
-              <div className="p-3 rounded-xl bg-obsidian-900/80 border border-slate-800/80 space-y-2">
+              <div className="p-3 rounded-xl bg-white/[0.045] border border-white/[0.10] space-y-2">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-lg font-bold text-amber-400 font-mono">
+                  <span className="text-lg font-bold text-[#F3D999] font-mono">
                     {priceAzn > 0 ? `${priceAzn.toLocaleString()} AZN` : "Qiymət gözlənilir"}
                   </span>
                   {priceAzn > 0 && areaM2 > 0 && (
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-[#AEB6BE]">
                       {Math.round(priceAzn / areaM2).toLocaleString()} AZN/m²
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-800/60">
-                  <div className="text-slate-300">
-                    <span className="text-slate-500">Otaq:</span> {rooms ? `${rooms} otaqlı` : "—"}
+                <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-white/[0.08]">
+                  <div className="text-[#F2F4F0]">
+                    <span className="text-[#8E969E]">Otaq:</span> {rooms ? `${rooms} otaqlı` : "—"}
                   </div>
-                  <div className="text-slate-300">
-                    <span className="text-slate-500">Sahə:</span> {areaM2 > 0 ? `${areaM2} m²` : "—"}
+                  <div className="text-[#F2F4F0]">
+                    <span className="text-[#8E969E]">Sahə:</span> {areaM2 > 0 ? `${areaM2} m²` : "—"}
                   </div>
-                  <div className="text-slate-300 col-span-2 flex items-center gap-1">
-                    <Building className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <div className="text-[#F2F4F0] col-span-2 flex items-center gap-1">
+                    <Building className="w-3.5 h-3.5 text-[#8E969E] shrink-0" />
                     <span className="truncate">{location}</span>
                   </div>
                 </div>
               </div>
 
               {/* Pipeline Render Specs */}
-              <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/60 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between text-slate-400">
+              <div className="p-2.5 rounded-xl bg-white/[0.04] border border-white/[0.10] space-y-1.5 text-xs">
+                <div className="flex items-center justify-between text-[#AEB6BE]">
                   <span>Səs Mühərriki:</span>
-                  <span className="text-slate-200 font-medium flex items-center gap-1">
-                    <Volume2 className="w-3.5 h-3.5 text-amber-400" />{" "}
+                  <span className="text-[#F2F4F0] font-medium flex items-center gap-1">
+                    <Volume2 className="w-3.5 h-3.5 text-[#E5B968]" />{" "}
                     {liveRender?.voice_engine || "Dinamik TTS (AZE)"}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-slate-400">
+                <div className="flex items-center justify-between text-[#AEB6BE]">
                   <span>Kinetik Subtitrlər:</span>
-                  <span className="text-emerald-400 font-medium">Aktiv (Sarı vurğu)</span>
+                  <span className="text-[#34D399] font-medium">Aktiv (Sarı vurğu)</span>
                 </div>
-                <div className="flex items-center justify-between text-slate-400">
+                <div className="flex items-center justify-between text-[#AEB6BE]">
                   <span>Hədəf Profil:</span>
-                  <span className="text-amber-300 font-medium">{targetAccount}</span>
+                  <span className="text-[#F3D999] font-medium">{targetAccount}</span>
                 </div>
               </div>
             </div>
 
             {/* Telegram Dispatch Action Section */}
-            <div className="pt-2 border-t border-slate-800/80 space-y-2">
+            <div className="pt-2 border-t border-white/[0.10] space-y-2">
               {dispatchError && (
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -437,7 +437,7 @@ export function VideoPipelineCard({
               )}
 
               {dispatchStatus === "queued" && (
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-300 text-xs">
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-[#8CC4FF]/10 border border-[#8CC4FF]/25 text-[#8CC4FF] text-xs">
                   <Clock className="w-4 h-4 shrink-0" />
                   <span>Fayl &gt;20MB olduğu üçün arxa plan işçisinə növbələndi.</span>
                 </div>
@@ -446,12 +446,12 @@ export function VideoPipelineCard({
               <button
                 onClick={handleTelegramDispatch}
                 disabled={isDispatching || cooldownSeconds > 0}
-                className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all duration-200 shadow-lg ${
+                className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-xs font-semibold transition-all duration-200 shadow-lg ${
                   cooldownSeconds > 0
-                    ? "bg-slate-800 text-slate-400 cursor-not-allowed"
+                    ? "bg-white/[0.06] text-[#8E969E] border border-white/[0.10] cursor-not-allowed"
                     : isDispatching
-                    ? "bg-amber-600/80 text-obsidian-950 cursor-wait"
-                    : "bg-amber-500 hover:bg-amber-400 text-obsidian-950 hover:shadow-amber-500/20 active:scale-[0.98]"
+                    ? "bg-[#E5B968]/80 text-[#13171A] cursor-wait"
+                    : "bg-[#E5B968] hover:brightness-110 text-[#13171A] active:scale-[0.98]"
                 }`}
               >
                 {isDispatching ? (
@@ -471,7 +471,7 @@ export function VideoPipelineCard({
                   </>
                 )}
               </button>
-              <p className="text-[10px] text-center text-slate-500">
+              <p className="text-[10px] text-center text-[#8E969E]">
                 Şəxsi Teleqram çatınıza video + Reels mətni və heşteqlər birbaşa ötürüləcək.
               </p>
             </div>
@@ -492,7 +492,7 @@ export function VideoPipelineCard({
           </div>
 
           {/* Photo Carousel / Preview (16:9) */}
-          <div className="relative aspect-video rounded-xl overflow-hidden bg-black/60 border border-slate-800 max-h-[220px]">
+          <div className="relative aspect-video rounded-xl overflow-hidden bg-black/60 border border-white/[0.12] max-h-[220px]">
             {displayPhotos.length > 0 ? (
               <img
                 src={displayPhotos[activePhotoIdx]}
@@ -500,7 +500,7 @@ export function VideoPipelineCard({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="flex flex-col items-center justify-center h-full text-slate-500 gap-1">
+              <div className="flex flex-col items-center justify-center h-full text-[#8E969E] gap-1">
                 <Film className="w-8 h-8 opacity-40" />
                 <span className="text-xs">Foto mövcud deyil</span>
               </div>
@@ -531,7 +531,7 @@ export function VideoPipelineCard({
 
             {/* Counter Pill */}
             {displayPhotos.length > 0 && (
-              <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/70 text-[10px] text-slate-300 backdrop-blur-sm border border-slate-700">
+              <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/70 text-[10px] text-[#F2F4F0] backdrop-blur-sm border border-white/[0.14]">
                 {activePhotoIdx + 1} / {displayPhotos.length}
               </div>
             )}
@@ -546,7 +546,7 @@ export function VideoPipelineCard({
                   onClick={() => setActivePhotoIdx(i)}
                   className={`relative w-14 h-10 rounded-lg overflow-hidden shrink-0 border-2 transition-all ${
                     activePhotoIdx === i
-                      ? "border-amber-400 scale-105"
+                      ? "border-[#E5B968] scale-105"
                       : "border-transparent opacity-60 hover:opacity-100"
                   }`}
                 >
@@ -557,17 +557,17 @@ export function VideoPipelineCard({
           )}
 
           {/* Specs Summary */}
-          <div className="p-2.5 rounded-xl bg-obsidian-900/80 border border-slate-800/80 space-y-1.5">
+          <div className="p-2.5 rounded-xl bg-white/[0.045] border border-white/[0.10] space-y-1.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-base font-bold text-amber-400 font-mono">
+              <span className="text-base font-bold text-[#F3D999] font-mono">
                 {priceAzn > 0 ? `${priceAzn.toLocaleString()} AZN` : "Qiymət gözlənilir"}
               </span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-[#AEB6BE]">
                 {rooms ? `${rooms} otaqlı` : "—"} • {areaM2 > 0 ? `${areaM2} m²` : "—"}
               </span>
             </div>
-            <p className="text-xs text-slate-300 flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <p className="text-xs text-[#F2F4F0] flex items-center gap-1.5">
+              <Building className="w-3.5 h-3.5 text-[#8E969E] shrink-0" />
               {location}
             </p>
           </div>
@@ -591,7 +591,7 @@ export function VideoPipelineCard({
                 </div>
                 <Link
                   href="/jobs?tab=worker"
-                  className="shrink-0 font-semibold text-gold-300 hover:underline"
+                  className="shrink-0 font-semibold text-[#F3D999] hover:underline"
                 >
                   İzlə →
                 </Link>
@@ -601,12 +601,12 @@ export function VideoPipelineCard({
             <button
               onClick={handleQueueRender}
               disabled={isQueueing || queueStatus === "success"}
-              className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all duration-200 shadow-lg ${
+              className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-xs font-semibold transition-all duration-200 shadow-lg ${
                 queueStatus === "success"
-                  ? "bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 cursor-default"
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 cursor-default"
                   : isQueueing
-                  ? "bg-amber-600/80 text-obsidian-950 cursor-wait"
-                  : "bg-amber-500 hover:bg-amber-400 text-obsidian-950 hover:shadow-amber-500/20 active:scale-[0.98]"
+                  ? "bg-[#E5B968]/80 text-[#13171A] cursor-wait"
+                  : "bg-[#E5B968] hover:brightness-110 text-[#13171A] active:scale-[0.98]"
               }`}
             >
               {isQueueing ? (
@@ -626,7 +626,7 @@ export function VideoPipelineCard({
                 </>
               )}
             </button>
-            <p className="text-[10px] text-center text-slate-500">
+            <p className="text-[10px] text-center text-[#8E969E]">
               Avtomatik olaraq səsləndirmə, FFmpeg vizual kompozisiyası və kinetik subtitrlər hazırlanacaq.
             </p>
           </div>

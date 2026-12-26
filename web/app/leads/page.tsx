@@ -1,5 +1,6 @@
 import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getDemoLeadsProps, isLocalDemoMode } from "@/lib/local-demo-data";
 import {
   LeadsClient,
   type AgencyCrmKpis,
@@ -31,6 +32,14 @@ export default async function LeadsPage({
 }) {
   const params = searchParams ? await searchParams : {};
   const initialOpenNewModal = params.new === "1" || params.new === "true";
+  if (isLocalDemoMode()) {
+    return (
+      <LeadsClient
+        {...getDemoLeadsProps()}
+        initialOpenNewModal={initialOpenNewModal}
+      />
+    );
+  }
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const pageSize = Math.min(
     100,

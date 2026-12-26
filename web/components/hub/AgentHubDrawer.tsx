@@ -132,29 +132,29 @@ export function AgentHubDrawer() {
       {/* Slide-over Drawer Container on Right */}
       <div
         ref={drawerRef}
-        className={`pointer-events-auto w-full sm:w-[540px] lg:w-[620px] h-full flex flex-col bg-obsidian-950 border-l border-slate-800/90 shadow-2xl transition-transform duration-300 ease-in-out ${
+        className={`pointer-events-auto w-full sm:w-[540px] lg:w-[620px] h-full flex flex-col border-l border-white/[0.14] bg-[#0C1014]/95 backdrop-blur-2xl shadow-2xl transition-transform duration-300 ease-in-out ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
         {/* Top Bar: Title, Model Badge, Thread Reset, Close */}
-        <div className="flex items-center justify-between border-b border-slate-800/90 px-4 py-3 bg-obsidian-900/95">
+        <div className="flex items-center justify-between border-b border-white/[0.12] px-4 py-3 bg-[#191D22]/60">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-gold-400 to-amber-600 text-obsidian-950 shadow-md">
-              <Zap className="h-4 w-4 fill-obsidian-950 text-obsidian-950" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#F3D999] to-[#E5B968] text-[#13171A] shadow-md">
+              <Zap className="h-4 w-4 fill-[#13171A] text-[#13171A]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-100">
-                  ⚡ AI İcraçı Qərargahı
+                <h2 className="text-sm font-bold text-white">
+                  AI İcraçı Qərargahı
                 </h2>
-                <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-semibold text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                   <span>Aktiv</span>
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 flex items-center gap-1.5">
+              <p className="text-[10px] text-[#AEB6BE] flex items-center gap-1.5">
                 <span>Model:</span>
-                <span className="font-mono text-gold-400">{currentTab.model}</span>
+                <span className="font-mono text-[#F3D999]">{currentTab.model}</span>
                 <span>•</span>
                 <span>{currentTab.badge}</span>
               </p>
@@ -166,13 +166,13 @@ export function AgentHubDrawer() {
             <button
               type="button"
               onClick={handleResetThread}
-              className="flex items-center gap-1 rounded-lg border border-slate-800 bg-obsidian-950 hover:bg-slate-800 px-2.5 py-1.5 text-xs text-slate-400 hover:text-slate-200 transition cursor-pointer"
+              className="flex items-center gap-1 rounded-lg border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.10] hover:border-white/25 px-2.5 py-1.5 text-xs text-[#E8ECE5] hover:text-white transition cursor-pointer"
               title="Söhbəti sıfırla və təmizlə"
             >
               {resetConfirm ? (
                 <>
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  <span className="text-emerald-400 text-[11px]">Sıfırlandı</span>
+                  <CheckCircle2 className="h-3.5 w-3.5 text-[#34D399]" />
+                  <span className="text-[#34D399] text-[11px]">Sıfırlandı</span>
                 </>
               ) : (
                 <>
@@ -186,7 +186,7 @@ export function AgentHubDrawer() {
             <button
               type="button"
               onClick={closeCopilot}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 transition cursor-pointer"
+              className="rounded-lg p-1.5 text-[#AEB6BE] hover:bg-white/[0.08] hover:text-white transition cursor-pointer"
               aria-label="Qərargahı Bağla"
             >
               <X className="h-5 w-5" />
@@ -195,7 +195,7 @@ export function AgentHubDrawer() {
         </div>
 
         {/* Persona Switcher Tabs (3 Tri-Persona Council) */}
-        <div className="flex items-center border-b border-slate-800/80 bg-obsidian-900/60 px-3 overflow-x-auto no-scrollbar">
+        <div className="flex items-center border-b border-white/[0.10] bg-white/[0.025] px-3 overflow-x-auto no-scrollbar">
           {PERSONA_TABS.map((tab) => {
             const active = tab.id === canonicalPersona;
             return (
@@ -205,8 +205,8 @@ export function AgentHubDrawer() {
                 onClick={() => setActivePersona(tab.id)}
                 className={`flex items-center gap-2 border-b-2 py-2.5 px-3.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                   active
-                    ? "border-gold-400 text-gold-300 bg-gold-500/10"
-                    : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30"
+                    ? "border-[#E5B968] text-[#F3D999] bg-[#E5B968]/10"
+                    : "border-transparent text-[#AEB6BE] hover:text-white hover:bg-white/[0.05]"
                 }`}
               >
                 <span className="text-sm">{tab.avatar}</span>

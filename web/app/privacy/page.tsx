@@ -8,16 +8,16 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <main className="min-h-screen bg-obsidian-950 text-slate-200 px-6 py-12">
-      <div className="mx-auto max-w-3xl space-y-6 rounded-2xl border border-slate-800 bg-obsidian-900/90 p-8 shadow-xl">
-        <header className="space-y-2 border-b border-slate-800 pb-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-400">
+    <main className="min-h-screen text-[#F2F4F0] px-6 py-12">
+      <div className="mx-auto max-w-3xl space-y-6 exec-card p-8">
+        <header className="space-y-2 border-b border-white/10 pb-4">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#F3D999]">
             BakuEstate-AI
           </p>
-          <h1 className="text-2xl font-bold text-slate-50">
+          <h1 className="text-2xl font-bold text-white">
             Privacy Policy (Məxfilik Siyasəti)
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#AEB6BE]">
             Last updated: December 16, 2026
           </p>
         </header>
@@ -75,7 +75,7 @@ export default function PrivacyPolicyPage() {
             Account owners may revoke API access at any time from their Meta or
             TikTok security settings, or request deletion of stored analytics
             and token records by contacting the BakuEstate-AI administrator at{" "}
-            <span className="font-mono text-gold-300">
+            <span className="font-mono text-gold-300 whitespace-nowrap">
               +994 99 101 41 59
             </span>
             .

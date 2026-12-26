@@ -34,6 +34,7 @@ import {
   Users,
   Video,
   X,
+  Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { GrowthRoadmapPanel } from "./GrowthRoadmapPanel";
@@ -216,32 +217,32 @@ const NICHE_TABS: NicheTabItem[] = [
     id: "ALL",
     label: "Hamısı",
     handle: "Bütün Kanallar",
-    badgeClass: "text-slate-300 border-slate-700 bg-obsidian-900",
-    activeClass: "bg-gold-500/20 text-gold-300 border-gold-500/50 shadow-sm",
+    badgeClass: "text-[#AEB6BE] border-white/[0.12] bg-white/[0.045]",
+    activeClass: "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/45 shadow-sm",
   },
   {
     id: "LUXURY",
     label: "💎 @bakuestate.premium",
     handle: "@bakuestate.premium",
-    badgeClass: "text-amber-300 border-amber-500/30 bg-amber-950/20",
+    badgeClass: "text-[#F3D999] border-[#E5B968]/30 bg-[#E5B968]/[0.08]",
     activeClass:
-      "bg-amber-500/25 text-amber-300 border-amber-500/60 shadow-sm shadow-amber-500/10",
+      "bg-[#E5B968]/22 text-[#F3D999] border-[#E5B968]/55 shadow-sm",
   },
   {
     id: "AFFORDABLE",
     label: "🏠 @baku.serfeli.evler",
     handle: "@baku.serfeli.evler",
-    badgeClass: "text-emerald-300 border-emerald-500/30 bg-emerald-950/20",
+    badgeClass: "text-emerald-300 border-emerald-400/30 bg-emerald-400/[0.08]",
     activeClass:
-      "bg-emerald-500/25 text-emerald-300 border-emerald-500/60 shadow-sm shadow-emerald-500/10",
+      "bg-emerald-400/20 text-[#34D399] border-emerald-400/50 shadow-sm",
   },
   {
     id: "GENERAL",
     label: "🏢 @bakuestate.official",
     handle: "@bakuestate.official",
-    badgeClass: "text-sky-300 border-sky-500/30 bg-sky-950/20",
+    badgeClass: "text-[#8CC4FF] border-[#8CC4FF]/30 bg-[#8CC4FF]/[0.08]",
     activeClass:
-      "bg-sky-500/25 text-sky-300 border-sky-500/60 shadow-sm shadow-sky-500/10",
+      "bg-[#8CC4FF]/20 text-[#8CC4FF] border-[#8CC4FF]/50 shadow-sm",
   },
 ];
 
@@ -660,33 +661,33 @@ export function AnalyticsClient({
       health = {
         label: "İlkin Telemetriya",
         description: "Baxış < 50 (soyuq başlanğıc mərhələsi)",
-        badgeClass: "bg-slate-500/15 text-slate-300 border-slate-500/30",
-        textColor: "text-slate-300",
-        dotColor: "bg-slate-400",
+        badgeClass: "bg-white/[0.08] text-[#AEB6BE] border-white/[0.14]",
+        textColor: "text-[#AEB6BE]",
+        dotColor: "bg-[#8E969E]",
       };
     } else if (erPercent > 3.5) {
       health = {
         label: "Yüksək / Əla",
         description: "ER > 3.5% • Yüksək auditoriya reaksiyası",
-        badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
-        textColor: "text-emerald-300",
-        dotColor: "bg-emerald-400",
+        badgeClass: "bg-emerald-400/15 text-[#34D399] border-emerald-400/35",
+        textColor: "text-[#34D399]",
+        dotColor: "bg-[#34D399]",
       };
     } else if (erPercent >= 1.5) {
       health = {
         label: "Normal / Qənaətbəxş",
         description: "ER 1.5% - 3.5% • Sənaye standartına uyğun",
-        badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/40",
-        textColor: "text-amber-300",
-        dotColor: "bg-amber-400",
+        badgeClass: "bg-[#E5B968]/15 text-[#F3D999] border-[#E5B968]/35",
+        textColor: "text-[#F3D999]",
+        dotColor: "bg-[#E5B968]",
       };
     } else {
       health = {
         label: "Zəif / Aşağı",
         description: "ER < 1.5% • Qarmaq optimizasiyası tövsiyə olunur",
-        badgeClass: "bg-slate-500/15 text-slate-400 border-slate-500/30",
-        textColor: "text-slate-400",
-        dotColor: "bg-slate-500",
+        badgeClass: "bg-white/[0.06] text-[#9CA29C] border-white/[0.12]",
+        textColor: "text-[#9CA29C]",
+        dotColor: "bg-[#8E969E]",
       };
     }
 
@@ -1187,27 +1188,180 @@ export function AnalyticsClient({
     };
   }, [publications, comments, roadmap]);
 
+  const studioAnalyticsModel = useMemo(() => {
+    const BAKU_OFFSET_MS = 4 * 60 * 60 * 1000;
+    const azDays = ["B", "B.e", "Ç.a", "Ç", "C.a", "C", "Ş"];
+    const bucketCount = 7;
+    const spanDays = Math.max(7, windowDays);
+    const nowBaku = new Date(Date.now() + BAKU_OFFSET_MS);
+    const endDayUtc = Date.UTC(
+      nowBaku.getUTCFullYear(),
+      nowBaku.getUTCMonth(),
+      nowBaku.getUTCDate()
+    );
+    const startDayUtc = endDayUtc - (spanDays - 1) * 86_400_000;
+    const bucketMs = (spanDays * 86_400_000) / bucketCount;
+
+    const buckets = Array.from({ length: bucketCount }, (_, i) => {
+      const bucketEndUtc = startDayUtc + (i + 1) * bucketMs - 1;
+      const d = new Date(bucketEndUtc);
+      const label =
+        spanDays <= 7
+          ? azDays[d.getUTCDay()] ?? `${d.getUTCDate()}`
+          : `${String(d.getUTCDate()).padStart(2, "0")}.${String(
+              d.getUTCMonth() + 1
+            ).padStart(2, "0")}`;
+      return { key: `b-${i}`, label, ig: 0, tt: 0, yt: 0 };
+    });
+
+    for (const p of rankedPublications) {
+      const ov = metricOverrides[p.id];
+      const views = Math.max(0, ov ? ov.views_count : Number(p.views_count || 0));
+      if (!p.published_at || views === 0) continue;
+      const t = Date.parse(p.published_at);
+      if (!Number.isFinite(t)) continue;
+      const tBaku = t + BAKU_OFFSET_MS;
+      const idx = Math.floor((tBaku - startDayUtc) / bucketMs);
+      if (idx < 0 || idx >= bucketCount) continue;
+      const ch = String(p.channel || "").toUpperCase();
+      if (ch.includes("TIKTOK")) buckets[idx].tt += views;
+      else if (ch.includes("YOUTUBE")) buckets[idx].yt += views;
+      else buckets[idx].ig += views;
+    }
+
+    const maxVal = Math.max(
+      1,
+      ...buckets.map((b) => Math.max(b.ig, b.tt, b.yt))
+    );
+    const stepX = bucketCount > 1 ? 508 / (bucketCount - 1) : 0;
+    const makePts = (key: "ig" | "tt" | "yt") =>
+      buckets.map((b, i) => ({
+        x: 28 + i * stepX,
+        y: 160 - (b[key] / maxVal) * 136,
+      }));
+    const smooth = (pts: Array<{ x: number; y: number }>) => {
+      if (pts.length === 0) return "";
+      let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i];
+        const p1 = pts[i + 1];
+        const cx = ((p0.x + p1.x) / 2).toFixed(1);
+        d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+      }
+      return d;
+    };
+    const igPts = makePts("ig");
+    const ttPts = makePts("tt");
+    const ytPts = makePts("yt");
+    const igLine = smooth(igPts);
+    const igArea = `${igLine} L ${igPts[igPts.length - 1]?.x ?? 536} 160 L ${igPts[0]?.x ?? 28} 160 Z`;
+    const ttLine = smooth(ttPts);
+    const ytLine = smooth(ytPts);
+    const hasYt = buckets.some((b) => b.yt > 0);
+
+    const hookMax = Math.max(
+      1,
+      abHookMetrics.priceFirst.avgViews,
+      abHookMetrics.locationFirst.avgViews,
+      abDurationMetrics.short.avgViews,
+      abDurationMetrics.long.avgViews
+    );
+    const hookRows = [
+      {
+        label: "Price-First (Qiymət Açılışı)",
+        metric: `${formatCompactNumber(abHookMetrics.priceFirst.avgViews)} ort. · ${abHookMetrics.priceFirst.avgLeads} lead`,
+        pct: Math.round((abHookMetrics.priceFirst.avgViews / hookMax) * 100),
+      },
+      {
+        label: "Location-First (Məkan Açılışı)",
+        metric: `${formatCompactNumber(abHookMetrics.locationFirst.avgViews)} ort. · ${abHookMetrics.locationFirst.avgLeads} lead`,
+        pct: Math.round((abHookMetrics.locationFirst.avgViews / hookMax) * 100),
+      },
+      {
+        label: "25–30 san (Qısa Format)",
+        metric: `${formatCompactNumber(abDurationMetrics.short.avgViews)} ort. · ${abDurationMetrics.short.avgLeads} lead`,
+        pct: Math.round((abDurationMetrics.short.avgViews / hookMax) * 100),
+      },
+      {
+        label: "40–50 san (Ətraflı Format)",
+        metric: `${formatCompactNumber(abDurationMetrics.long.avgViews)} ort. · ${abDurationMetrics.long.avgLeads} lead`,
+        pct: Math.round((abDurationMetrics.long.avgViews / hookMax) * 100),
+      },
+    ];
+
+    const accounts = (
+      [
+        { niche: "GENERAL" as const, fallbackHandle: "@bakuestate.official" },
+        { niche: "LUXURY" as const, fallbackHandle: "@bakuestate.premium" },
+        { niche: "AFFORDABLE" as const, fallbackHandle: "@baku.serfeli.evler" },
+      ]
+    ).map((a) => {
+      const bucket = summary?.by_niche?.[a.niche];
+      const localPubs = publications.filter(
+        (p) => (p.channel_niche || pubNicheMap.get(p.id) || "GENERAL") === a.niche
+      );
+      const views = bucket
+        ? bucket.views_count
+        : localPubs.reduce((s, p) => s + Number(p.views_count || 0), 0);
+      const leadsCount = bucket
+        ? bucket.leads_count
+        : localPubs.reduce(
+            (s, p) => s + (commentsByPub.get(p.id)?.leads ?? 0),
+            0
+          );
+      const postsCount = bucket ? bucket.publications_count : localPubs.length;
+      return {
+        niche: a.niche,
+        handle: channelProfiles?.[a.niche]?.handle?.trim() || a.fallbackHandle,
+        views,
+        badge: leadsCount > 0 ? `${leadsCount} sorğu` : `${postsCount} video`,
+      };
+    });
+
+    return {
+      buckets,
+      igLine,
+      igArea,
+      ttLine,
+      ytLine,
+      hasYt,
+      hookRows,
+      accounts,
+    };
+  }, [
+    windowDays,
+    rankedPublications,
+    metricOverrides,
+    abHookMetrics,
+    abDurationMetrics,
+    summary,
+    publications,
+    pubNicheMap,
+    commentsByPub,
+    channelProfiles,
+  ]);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-400">
-            Sosial İntellekt, SQL Aqreqasiya &amp; 4-Pilləli Qıf
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
+          <span className="inline-flex items-center rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#F3D999]">
+            Sosial İntellekt &amp; 4-Pilləli Qıf
+          </span>
+          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-white sm:text-[26px]">
             Sosial Media Analitikası
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-obsidian-900/90 p-1">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#9CA29C]">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-white/[0.12] bg-[#191D22]/60 backdrop-blur-xl p-1">
             <button
               type="button"
               onClick={() => setActiveView("analytics")}
-              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition border ${
                 activeView === "analytics"
-                  ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/40"
+                  : "border-transparent text-[#AEB6BE] hover:text-white"
               }`}
             >
               Analitika
@@ -1215,10 +1369,10 @@ export function AnalyticsClient({
             <button
               type="button"
               onClick={() => setActiveView("roadmap")}
-              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition border ${
                 activeView === "roadmap"
-                  ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/40"
+                  : "border-transparent text-[#AEB6BE] hover:text-white"
               }`}
             >
               Yol Xəritəsi
@@ -1226,16 +1380,16 @@ export function AnalyticsClient({
             <button
               type="button"
               onClick={() => setActiveView("evolution")}
-              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition border ${
                 activeView === "evolution"
-                  ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/40"
+                  : "border-transparent text-[#AEB6BE] hover:text-white"
               }`}
             >
               AI Təkamül
             </button>
           </div>
-          <div className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-obsidian-900/90 p-1">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-white/[0.12] bg-[#191D22]/60 backdrop-blur-xl p-1">
             {WINDOW_DAY_OPTIONS.map((d) => (
               <button
                 key={d}
@@ -1246,10 +1400,10 @@ export function AnalyticsClient({
                     navigateWithParams({ days: String(d) }, true);
                   }
                 }}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition border ${
                   windowDays === d
-                    ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/40"
+                    : "border-transparent text-[#AEB6BE] hover:text-white"
                 }`}
               >
                 {d} gün
@@ -1279,13 +1433,13 @@ export function AnalyticsClient({
                 setSyncingIg(false);
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-400/[0.12] px-3 py-1.5 text-[11px] font-semibold text-[#34D399] hover:bg-emerald-400/20 transition disabled:opacity-50"
           >
             <RefreshCw className={`h-3 w-3 ${syncingIg ? "animate-spin" : ""}`} />
             <span>{syncingIg ? "IG Yenilənir..." : "IG Yenilə"}</span>
           </button>
           {syncIgMsg && (
-            <span className="text-[11px] text-emerald-300">{syncIgMsg}</span>
+            <span className="text-[11px] text-[#34D399]">{syncIgMsg}</span>
           )}
           <button
             type="button"
@@ -1310,13 +1464,13 @@ export function AnalyticsClient({
                 setSyncingTt(false);
               }
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#8CC4FF]/35 bg-[#8CC4FF]/[0.12] px-3 py-1.5 text-[11px] font-semibold text-[#8CC4FF] hover:bg-[#8CC4FF]/20 transition disabled:opacity-50"
           >
             <RefreshCw className={`h-3 w-3 ${syncingTt ? "animate-spin" : ""}`} />
             <span>{syncingTt ? "TikTok Yenilənir..." : "TikTok Yenilə"}</span>
           </button>
           {syncTtMsg && (
-            <span className="text-[11px] text-sky-300">{syncTtMsg}</span>
+            <span className="text-[11px] text-[#8CC4FF]">{syncTtMsg}</span>
           )}
           <input
             ref={ssInputRef}
@@ -1396,16 +1550,16 @@ export function AnalyticsClient({
             type="button"
             disabled={importingSs}
             onClick={() => ssInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 px-3 py-1.5 text-[11px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/25 transition disabled:opacity-50"
             title="TikTok Studio və ya Instagram ekran görüntüsündən baxış, save və orta baxış müddətini avtomatik oxuyur"
           >
             <Upload className={`h-3 w-3 ${importingSs ? "animate-pulse" : ""}`} />
             <span>{importingSs ? "SS Oxunur..." : "SS-dən Oxu (AI)"}</span>
           </button>
           {ssMsg && (
-            <span className="text-[11px] text-gold-300">{ssMsg}</span>
+            <span className="text-[11px] text-[#F3D999]">{ssMsg}</span>
           )}
-          <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="flex h-2 w-2 rounded-full bg-[#34D399] animate-pulse" />
           <span>
             SQL Telemetriya • {snapshotsCount} Snapshot • Son {windowDays} gün
           </span>
@@ -1420,7 +1574,7 @@ export function AnalyticsClient({
           onRoadmapUpdated={(next) => setRoadmap(next)}
         />
       ) : activeView === "roadmap" ? (
-        <div className="exec-card p-6 text-xs text-slate-400">
+        <div className="exec-card p-6 text-xs text-[#9CA29C]">
           Yol xəritəsi məlumatları mövcud deyil.
         </div>
       ) : null}
@@ -1453,17 +1607,17 @@ export function AnalyticsClient({
         snapshotKey={weeklyAiData.snapshotKey}
         fallback={weeklyAiData.fallback}
       />
-      <div className="exec-card p-3 bg-obsidian-900/90 border-slate-800/80">
-        <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800/60">
+      <div className="exec-card p-4">
+        <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-white/[0.08]">
           <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-gold-400" />
-            <span className="text-xs font-semibold text-slate-200">
+            <Layers className="h-4 w-4 text-[#E5B968]" />
+            <span className="text-xs font-semibold text-white">
               Kanal &amp; Niş Filtri:
             </span>
           </div>
-          <span className="text-[11px] font-mono text-slate-400">
+          <span className="text-[11px] font-mono text-[#9CA29C]">
             Aktiv Niş Medianı:{" "}
-            <span className="font-bold text-gold-300">
+            <span className="font-bold text-[#F3D999]">
               {formatCompactNumber(currentNicheMedian)} baxış
             </span>
           </span>
@@ -1490,15 +1644,15 @@ export function AnalyticsClient({
                 className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-medium border transition-all ${
                   isSelected
                     ? tab.activeClass
-                    : "border-slate-800 bg-obsidian-950/70 text-slate-400 hover:text-slate-200 hover:border-slate-700"
+                    : "border-white/[0.10] bg-white/[0.045] text-[#AEB6BE] hover:text-white hover:bg-white/[0.08] hover:border-white/20"
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono font-semibold ${
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono font-semibold ${
                     isSelected
-                      ? "bg-obsidian-950/80 text-white"
-                      : "bg-slate-800/80 text-slate-400"
+                      ? "bg-[#121519]/60 text-white"
+                      : "bg-white/[0.08] text-[#9CA29C]"
                   }`}
                 >
                   {count}
@@ -1507,7 +1661,7 @@ export function AnalyticsClient({
             );
           })}
 
-          <div className="ml-auto inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-obsidian-950/80 p-1">
+          <div className="ml-auto inline-flex items-center gap-1 rounded-xl border border-white/[0.10] bg-[#121519]/55 p-1">
             {(
               [
                 { id: "ALL", label: "Hamısı" },
@@ -1519,10 +1673,10 @@ export function AnalyticsClient({
                 key={plat.id}
                 type="button"
                 onClick={() => setPlatformFilter(plat.id)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition border ${
                   platformFilter === plat.id
-                    ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/40"
+                    : "border-transparent text-[#AEB6BE] hover:text-white"
                 }`}
               >
                 {plat.label}
@@ -1532,23 +1686,23 @@ export function AnalyticsClient({
         </div>
 
         {/* Platforma Müqayisəsi & Bağlı Profil Linkləri */}
-        <div className="mt-3 pt-3 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="mt-3 pt-3 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-fuchsia-500/25 bg-fuchsia-950/20 px-2.5 py-1 text-fuchsia-200">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5B968]/30 bg-[#E5B968]/[0.08] px-2.5 py-1 text-[#F3D999]">
               <span>📸 Instagram Reels:</span>
               <span className="font-mono font-semibold">{platformBreakdown.ig.count} paylaşım</span>
-              <span className="text-slate-400">·</span>
+              <span className="text-[#8E969E]">·</span>
               <span className="font-mono">{formatCompactNumber(platformBreakdown.ig.views)} baxış</span>
-              <span className="text-slate-400">·</span>
-              <span className="font-mono text-emerald-300">{platformBreakdown.ig.leads} lead</span>
+              <span className="text-[#8E969E]">·</span>
+              <span className="font-mono text-[#34D399]">{platformBreakdown.ig.leads} lead</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/25 bg-cyan-950/20 px-2.5 py-1 text-cyan-200">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#8CC4FF]/30 bg-[#8CC4FF]/[0.08] px-2.5 py-1 text-[#8CC4FF]">
               <span>🎵 TikTok:</span>
               <span className="font-mono font-semibold">{platformBreakdown.tt.count} paylaşım</span>
-              <span className="text-slate-400">·</span>
+              <span className="text-[#8E969E]">·</span>
               <span className="font-mono">{formatCompactNumber(platformBreakdown.tt.views)} baxış</span>
-              <span className="text-slate-400">·</span>
-              <span className="font-mono text-emerald-300">{platformBreakdown.tt.leads} lead</span>
+              <span className="text-[#8E969E]">·</span>
+              <span className="font-mono text-[#34D399]">{platformBreakdown.tt.leads} lead</span>
             </span>
           </div>
 
@@ -1559,16 +1713,16 @@ export function AnalyticsClient({
               const shortTag =
                 niche === "LUXURY" ? "Premium" : niche === "AFFORDABLE" ? "Sərfəli" : "Official";
               return (
-                <span key={niche} className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-obsidian-950/80 px-2 py-0.5 text-[10px] text-slate-300">
-                  <span className="font-semibold text-slate-200">{shortTag}:</span>
+                <span key={niche} className="inline-flex items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.045] px-2 py-0.5 text-[10px] text-[#AEB6BE]">
+                  <span className="font-semibold text-white">{shortTag}:</span>
                   {prof.url && (
-                    <a href={prof.url} target="_blank" rel="noreferrer" className="text-fuchsia-300 hover:underline">
+                    <a href={prof.url} target="_blank" rel="noreferrer" className="text-[#F3D999] hover:underline">
                       IG
                     </a>
                   )}
-                  {prof.url && prof.tiktok_url && <span className="text-slate-600">/</span>}
+                  {prof.url && prof.tiktok_url && <span className="text-[#8E969E]">/</span>}
                   {prof.tiktok_url && (
-                    <a href={prof.tiktok_url} target="_blank" rel="noreferrer" className="text-cyan-300 hover:underline">
+                    <a href={prof.tiktok_url} target="_blank" rel="noreferrer" className="text-[#8CC4FF] hover:underline">
                       TikTok
                     </a>
                   )}
@@ -1579,200 +1733,322 @@ export function AnalyticsClient({
         </div>
       </div>
 
-      {/* 2. Executive Resilient ER & KPI Metric Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="exec-card p-4 space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-medium">Toplam Baxış</span>
-            <div className="rounded-lg bg-sky-500/10 p-1.5 text-sky-400 border border-sky-500/20">
-              <Eye className="h-4 w-4" />
-            </div>
+      {/* 2. Compact Inline Studio Performance Bar */}
+      <section className="exec-card px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[12px] text-[#AEB6BE]">Baxış ({windowDays}g):</span>
+            <span className="font-mono text-[16px] font-bold text-white">
+              {formatCompactNumber(erMetricCards.totalViews)}
+            </span>
+            <span className="text-[11px] text-emerald-300">
+              ({erMetricCards.activePubsCount} video)
+            </span>
           </div>
-          <p className="text-2xl font-bold tracking-tight text-slate-50">
-            {formatCompactNumber(erMetricCards.totalViews)}
-          </p>
-          <p className="text-[11px] text-slate-400">
-            {erMetricCards.activePubsCount} aktiv paylaşımdan (
-            {activeNicheTab.handle})
-          </p>
-        </div>
 
-        <div className="exec-card p-4 space-y-1 border-emerald-500/30 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-emerald-950/20">
-          <div className="flex items-center justify-between text-emerald-400">
-            <span className="text-xs font-semibold">İştirak Nisbəti (ER%)</span>
-            <div className="rounded-lg bg-emerald-500/20 p-1.5 text-emerald-300 border border-emerald-500/40">
-              <TrendingUp className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <p className="text-2xl font-bold tracking-tight text-emerald-300">
+          <span className="hidden sm:block h-4 w-px bg-white/[0.10]" aria-hidden="true" />
+
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] text-[#AEB6BE]">ER%:</span>
+            <span className="font-mono text-[16px] font-bold text-white">
               {erMetricCards.erPercent}%
-            </p>
+            </span>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border ${erMetricCards.health.badgeClass}`}
             >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${erMetricCards.health.dotColor}`}
-              />
+              <span className={`h-1.5 w-1.5 rounded-full ${erMetricCards.health.dotColor}`} />
               <span>{erMetricCards.health.label}</span>
             </span>
           </div>
-          <p className="text-[11px] text-slate-400 truncate">
-            {erMetricCards.health.description}
-          </p>
-        </div>
 
-        <div className="exec-card p-4 space-y-1">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-medium">Sosial Reaksiyalar</span>
-            <div className="rounded-lg bg-violet-500/10 p-1.5 text-violet-400 border border-violet-500/20">
-              <Heart className="h-4 w-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-bold tracking-tight text-violet-300">
-            {formatCompactNumber(erMetricCards.totalInteractions)}
-          </p>
-          <p className="text-[11px] text-slate-400">
-            {formatCompactNumber(erMetricCards.totalLikes)} like •{" "}
-            {formatCompactNumber(erMetricCards.totalComments)} şərh •{" "}
-            {formatCompactNumber(erMetricCards.totalShares)} paylaşım
-          </p>
-        </div>
+          <span className="hidden sm:block h-4 w-px bg-white/[0.10]" aria-hidden="true" />
 
-        <div className="exec-card p-4 space-y-1 border-gold-500/30 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-gold-950/20">
-          <div className="flex items-center justify-between text-gold-400">
-            <span className="text-xs font-semibold">Satış &amp; Komissiya</span>
-            <div className="rounded-lg bg-gold-500/20 p-1.5 text-gold-300 border border-gold-500/40">
-              <DollarSign className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <p className="text-2xl font-bold tracking-tight text-gold-300">
-              {formatAzn(funnelBreakdown.stage4.commissionAzn)}
-            </p>
-            <span className="text-xs font-semibold text-emerald-400">
-              ({funnelBreakdown.stage4.value} satış)
+          <div className="flex items-center gap-2 text-[12px]">
+            <span className="text-[#AEB6BE]">Reaksiyalar:</span>
+            <span className="font-mono text-[15px] font-bold text-white">
+              {formatCompactNumber(erMetricCards.totalInteractions)}
+            </span>
+            <span className="text-[11px] text-[#9CA29C]">
+              ({formatCompactNumber(erMetricCards.totalLikes)} bəyənmə · {formatCompactNumber(erMetricCards.totalComments)} şərh)
             </span>
           </div>
-          <p className="text-[11px] text-slate-400">
-            {funnelBreakdown.stage3.value} lead-dən tamamlanmış sövdələşmələr
-          </p>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-lg border border-[#E5B968]/30 bg-[#E5B968]/10 px-3 py-1">
+          <DollarSign className="h-3.5 w-3.5 text-[#F3D999]" />
+          <span className="text-[11.5px] font-medium text-[#F3D999]">Satış &amp; Komissiya:</span>
+          <span className="font-mono text-[14px] font-bold text-[#F3D999]">
+            {formatAzn(funnelBreakdown.stage4.commissionAzn)}
+          </span>
+          <span className="text-[11px] font-semibold text-emerald-300">
+            ({funnelBreakdown.stage4.value})
+          </span>
+        </div>
+      </section>
+
+      {/* 2.5 Studio 7/5 Section: Multi-Platform View Curve + Winning Hooks + 3-Account Balance */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+        <section className="exec-card lg:col-span-7 flex flex-col justify-between p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+            <div>
+              <h2 className="text-[16px] font-bold text-white">
+                Platformalar üzrə {windowDays} Günlük Baxış Dinamikası
+              </h2>
+              <p className="text-[12px] text-[#9CA29C]">
+                Instagram, TikTok{studioAnalyticsModel.hasYt ? " və YouTube" : ""} paylaşımlarının real izlənmə trendi
+              </p>
+            </div>
+            <div className="flex items-center gap-3 text-[11.5px] text-[#C2C7C1]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#E5B968]" />
+                Instagram
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#34D399]" />
+                TikTok
+              </span>
+              {studioAnalyticsModel.hasYt && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-[#8CC4FF]" />
+                  YouTube
+                </span>
+              )}
+            </div>
+          </div>
+
+          <svg
+            viewBox="0 0 560 190"
+            className="h-[210px] w-full overflow-visible"
+            role="img"
+            aria-label="Platformalar üzrə baxış dinamikası qrafiki"
+          >
+            <defs>
+              <linearGradient id="anaGoldFillReal" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#E5B968" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#E5B968" stopOpacity="0.01" />
+              </linearGradient>
+            </defs>
+            {[30, 75, 120, 160].map((y) => (
+              <line
+                key={y}
+                x1="20"
+                y1={y}
+                x2="540"
+                y2={y}
+                stroke="rgba(255,255,255,0.06)"
+                strokeDasharray="3 4"
+              />
+            ))}
+            <path d={studioAnalyticsModel.igArea} fill="url(#anaGoldFillReal)" />
+            <path
+              d={studioAnalyticsModel.igLine}
+              fill="none"
+              stroke="#E5B968"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+            <path
+              d={studioAnalyticsModel.ttLine}
+              fill="none"
+              stroke="#34D399"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            {studioAnalyticsModel.hasYt && (
+              <path
+                d={studioAnalyticsModel.ytLine}
+                fill="none"
+                stroke="#8CC4FF"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            )}
+            {studioAnalyticsModel.buckets.map((b, idx) => (
+              <text
+                key={b.key}
+                x={28 + idx * 84.6}
+                y="180"
+                textAnchor="middle"
+                className="fill-[#9CA29C] font-mono text-[11px]"
+              >
+                {b.label}
+              </text>
+            ))}
+          </svg>
+        </section>
+
+        <div className="lg:col-span-5 space-y-5">
+          <section className="rounded-2xl border border-[#E5B968]/30 bg-[#E5B968]/[0.08] p-5 backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.14)_inset]">
+            <div className="flex items-center justify-between pb-2">
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4 text-[#F3D999]" />
+                <h2 className="text-[15.5px] font-bold text-white">
+                  Qazanan A/B Hook Formatları
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] text-[#F3D999]">Real Data</span>
+            </div>
+            <div className="space-y-2.5 pt-1">
+              {studioAnalyticsModel.hookRows.map((h) => (
+                <div key={h.label} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="font-medium text-white truncate">{h.label}</span>
+                    <span className="font-mono text-[11px] text-emerald-300 shrink-0">
+                      {h.metric}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-[#E5B968] transition-all"
+                      style={{ width: `${Math.max(h.pct > 0 ? 6 : 0, h.pct)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="exec-card p-5">
+            <h2 className="pb-3 text-[15.5px] font-bold text-white">
+              3 Hesabın Həftəlik Balansı
+            </h2>
+            <div className="space-y-2.5">
+              {studioAnalyticsModel.accounts.map((acc) => (
+                <div
+                  key={acc.niche}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#121519]/55 px-3.5 py-2.5 text-[12.5px] transition hover:border-[#E5B968]/25 hover:bg-[#161A20]/80"
+                >
+                  <span className="font-mono font-semibold text-white truncate">
+                    {acc.handle}
+                  </span>
+                  <div className="flex items-center gap-3 shrink-0 tabular-nums">
+                    <span className="font-mono text-[#F3D999]">
+                      {formatCompactNumber(acc.views)}
+                    </span>
+                    <span className="rounded-md border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                      {acc.badge}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       </div>
 
       {/* 3. Real 4-Tier Pipeline Funnel */}
       <div className="exec-card p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-800/80 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-white/[0.08] pb-3">
           <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-gold-500/15 p-1.5 text-gold-300 border border-gold-500/30">
+            <div className="rounded-lg bg-[#E5B968]/15 p-1.5 text-[#F3D999] border border-[#E5B968]/30">
               <ShieldCheck className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-100">
+              <h2 className="text-sm font-bold text-white">
                 4-Pilləli Sosial Qıf &amp; Real Atribusiya
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#9CA29C]">
                 Video Baxış → Sosial Reaksiyalar → WhatsApp / Bio Leadləri →
                 Fiziki Baxış və Satış
               </p>
             </div>
           </div>
-          <span className="text-xs font-mono text-gold-400 bg-obsidian-950 px-2.5 py-1 rounded-lg border border-slate-800">
+          <span className="text-xs font-mono text-[#F3D999] bg-[#121519]/60 px-2.5 py-1 rounded-lg border border-white/[0.10]">
             kod:&#123;bina_id&#125; İzləmə Sistemi
           </span>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="relative rounded-2xl border border-sky-500/30 bg-gradient-to-b from-sky-950/20 to-obsidian-950 p-4 space-y-2">
+          <div className="relative rounded-xl border border-[#8CC4FF]/25 bg-white/[0.045] hover:bg-white/[0.07] transition p-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="rounded-md bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300 border border-sky-500/30">
+              <span className="rounded-md bg-[#8CC4FF]/15 px-2 py-0.5 text-[10px] font-bold text-[#8CC4FF] border border-[#8CC4FF]/30">
                 Pillə 1
               </span>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-[#9CA29C]">
                 {funnelBreakdown.stage1.rateText}
               </span>
             </div>
-            <h3 className="text-xs font-semibold text-slate-200">
+            <h3 className="text-xs font-semibold text-[#F2F4F0]">
               {funnelBreakdown.stage1.title}
             </h3>
-            <p className="text-2xl font-extrabold text-sky-300">
+            <p className="font-mono text-2xl font-extrabold text-[#8CC4FF]">
               {formatCompactNumber(funnelBreakdown.stage1.value)}
             </p>
-            <p className="text-[11px] text-slate-400 leading-tight">
+            <p className="text-[11px] text-[#9CA29C] leading-tight">
               {funnelBreakdown.stage1.subtitle}
             </p>
           </div>
 
-          <div className="relative rounded-2xl border border-violet-500/30 bg-gradient-to-b from-violet-950/20 to-obsidian-950 p-4 space-y-2">
+          <div className="relative rounded-xl border border-white/[0.12] bg-white/[0.045] hover:bg-white/[0.07] transition p-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="rounded-md bg-violet-500/20 px-2 py-0.5 text-[10px] font-bold text-violet-300 border border-violet-500/30">
+              <span className="rounded-md bg-white/[0.10] px-2 py-0.5 text-[10px] font-bold text-white border border-white/[0.16]">
                 Pillə 2
               </span>
-              <span className="text-[11px] font-mono text-emerald-400 font-semibold">
+              <span className="text-[11px] font-mono text-[#34D399] font-semibold">
                 {funnelBreakdown.stage2.rateText}
               </span>
             </div>
-            <h3 className="text-xs font-semibold text-slate-200">
+            <h3 className="text-xs font-semibold text-[#F2F4F0]">
               {funnelBreakdown.stage2.title}
             </h3>
-            <p className="text-2xl font-extrabold text-violet-300">
+            <p className="font-mono text-2xl font-extrabold text-white">
               {formatCompactNumber(funnelBreakdown.stage2.value)}
             </p>
-            <p className="text-[11px] text-slate-400 leading-tight">
+            <p className="text-[11px] text-[#9CA29C] leading-tight">
               {funnelBreakdown.stage2.subtitle}
             </p>
-            <div className="pt-2 border-t border-slate-800/80 flex items-center gap-1 text-[10px] text-violet-400 font-mono">
-              <MessageSquare className="h-3 w-3" />
+            <div className="pt-2 border-t border-dashed border-white/[0.10] flex items-center gap-1 text-[10px] text-[#AEB6BE] font-mono">
+              <MessageSquare className="h-3 w-3 text-[#8CC4FF]" />
               <span>{funnelBreakdown.stage2.badge}</span>
             </div>
           </div>
 
-          <div className="relative rounded-2xl border border-emerald-500/30 bg-gradient-to-b from-emerald-950/20 to-obsidian-950 p-4 space-y-2">
+          <div className="relative rounded-xl border border-emerald-400/25 bg-white/[0.045] hover:bg-white/[0.07] transition p-4 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-500/30">
+              <span className="rounded-md bg-emerald-400/15 px-2 py-0.5 text-[10px] font-bold text-[#34D399] border border-emerald-400/30">
                 Pillə 3
               </span>
-              <span className="text-[11px] font-mono text-emerald-400 font-semibold">
+              <span className="text-[11px] font-mono text-[#34D399] font-semibold">
                 {funnelBreakdown.stage3.rateText}
               </span>
             </div>
-            <h3 className="text-xs font-semibold text-slate-200">
+            <h3 className="text-xs font-semibold text-[#F2F4F0]">
               {funnelBreakdown.stage3.title}
             </h3>
-            <p className="text-2xl font-extrabold text-emerald-300">
+            <p className="font-mono text-2xl font-extrabold text-[#34D399]">
               {funnelBreakdown.stage3.value} Lead
             </p>
-            <p className="text-[11px] text-slate-400 leading-tight">
+            <p className="text-[11px] text-[#9CA29C] leading-tight">
               {funnelBreakdown.stage3.subtitle}
             </p>
-            <div className="pt-2 border-t border-slate-800/80 flex items-center gap-1 text-[10px] text-emerald-400 font-mono">
+            <div className="pt-2 border-t border-dashed border-white/[0.10] flex items-center gap-1 text-[10px] text-[#34D399] font-mono">
               <Sparkles className="h-3 w-3" />
               <span>{funnelBreakdown.stage3.badge}</span>
             </div>
           </div>
 
-          <div className="relative rounded-2xl border border-gold-500/40 bg-gradient-to-b from-gold-950/30 to-obsidian-950 p-4 space-y-2 shadow-lg shadow-gold-950/20">
+          <div className="relative rounded-xl border border-[#E5B968]/35 bg-[#E5B968]/[0.08] p-4 space-y-2 shadow-[0_1px_0_0_rgba(255,255,255,0.12)_inset]">
             <div className="flex items-center justify-between">
-              <span className="rounded-md bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300 border border-gold-500/40">
+              <span className="rounded-md bg-[#E5B968]/20 px-2 py-0.5 text-[10px] font-bold text-[#F3D999] border border-[#E5B968]/35">
                 Pillə 4
               </span>
-              <span className="text-[11px] font-mono text-gold-300 font-semibold">
+              <span className="text-[11px] font-mono text-[#F3D999] font-semibold">
                 {funnelBreakdown.stage4.rateText}
               </span>
             </div>
-            <h3 className="text-xs font-semibold text-slate-200">
+            <h3 className="text-xs font-semibold text-white">
               {funnelBreakdown.stage4.title}
             </h3>
-            <p className="text-2xl font-extrabold text-gold-300">
+            <p className="font-mono text-2xl font-extrabold text-[#F3D999]">
               {funnelBreakdown.stage4.badge}
             </p>
-            <p className="text-[11px] text-slate-400 leading-tight">
+            <p className="text-[11px] text-[#E8ECE5]/80 leading-tight">
               {funnelBreakdown.stage4.subtitle}
             </p>
-            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-gold-400">
+            <div className="pt-2 border-t border-dashed border-[#E5B968]/25 flex items-center justify-between text-[10px] font-mono text-[#F3D999]">
               <span>{funnelBreakdown.stage4.showingsCount} baxış</span>
-              <span className="font-bold text-emerald-400 inline-flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+              <span className="font-bold text-[#34D399] inline-flex items-center gap-1">
+                <CheckCircle2 className="h-3 w-3 text-[#34D399]" />
                 <span>{funnelBreakdown.stage4.value} satış qapandı</span>
               </span>
             </div>
@@ -1780,170 +2056,23 @@ export function AnalyticsClient({
         </div>
       </div>
 
-      {/* 4. A/B Performance Summary & NER Niche Medians */}
+      {/* 4. Top-Performing Video Leaderboard + Server Pagination */}
       <div className="exec-card p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-800/80 pb-3">
+        <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
           <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-gold-500/15 p-1.5 text-gold-300 border border-gold-500/30">
-              <TrendingUp className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-100">
-                A/B Test Nəticələri &amp; Niş-Seqmentli NER Analizi
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                Qarmaq növü və video xronometrajının auditoriya konversiyasına
-                təsiri
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowFormulaTooltip(!showFormulaTooltip)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-obsidian-850 px-2.5 py-1 text-xs text-slate-300 hover:text-gold-300 hover:border-gold-500/40 transition"
-          >
-            <Info className="h-3.5 w-3.5 text-gold-400" />
-            <span>Niş Medianı &amp; NER Düsturu</span>
-          </button>
-        </div>
-
-        {showFormulaTooltip && (
-          <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-4 text-xs space-y-2">
-            <div className="flex items-center gap-2 font-bold text-gold-300">
-              <HelpCircle className="h-4 w-4" />
-              <span>Ədalətli Niş-Seqmentli NER Düsturu</span>
-            </div>
-            <div className="font-mono bg-obsidian-950/80 p-2.5 rounded-lg border border-slate-800 text-slate-200">
-              NER = (Views_48h / Niche_Median_Views) × 0.6 + (Leads_48h /
-              max(1, Comments_48h)) × 0.4
-            </div>
-          </div>
-        )}
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300">
-                Qarmaq Növü (Hook Angle)
-              </span>
-              <span className="text-[11px] font-mono text-gold-400">
-                {abHookMetrics.priceFirst.avgViews === 0 &&
-                abHookMetrics.locationFirst.avgViews === 0 &&
-                abHookMetrics.priceFirst.avgLeads === 0 &&
-                abHookMetrics.locationFirst.avgLeads === 0
-                  ? "Data gözlənilir"
-                  : abHookMetrics.priceFirst.avgNer >=
-                      abHookMetrics.locationFirst.avgNer
-                    ? "🏆 Price-First Öndədir"
-                    : "🏆 Location-First Öndədir"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-lg border border-slate-800/90 bg-obsidian-900/90 p-3 space-y-1">
-                <p className="text-[11px] font-semibold text-gold-300">
-                  Price-First (Qiymət)
-                </p>
-                <p className="text-lg font-bold text-slate-100">
-                  {formatCompactNumber(abHookMetrics.priceFirst.avgViews)} baxış
-                </p>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
-                  <span>Ort. Müştəri:</span>
-                  <span className="font-mono text-emerald-400">
-                    {abHookMetrics.priceFirst.avgLeads}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-slate-800/90 bg-obsidian-900/90 p-3 space-y-1">
-                <p className="text-[11px] font-semibold text-sky-300">
-                  Location-First (Məkan)
-                </p>
-                <p className="text-lg font-bold text-slate-100">
-                  {formatCompactNumber(abHookMetrics.locationFirst.avgViews)}{" "}
-                  baxış
-                </p>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
-                  <span>Ort. Müştəri:</span>
-                  <span className="font-mono text-emerald-400">
-                    {abHookMetrics.locationFirst.avgLeads}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-300">
-                Xronometraj (Duration Bucket)
-              </span>
-              <span className="text-[11px] font-mono text-emerald-400">
-                {abDurationMetrics.short.avgViews === 0 &&
-                abDurationMetrics.long.avgViews === 0 &&
-                abDurationMetrics.short.avgLeads === 0 &&
-                abDurationMetrics.long.avgLeads === 0
-                  ? "Data gözlənilir"
-                  : abDurationMetrics.short.avgViews >=
-                      abDurationMetrics.long.avgViews
-                    ? "⚡ 25–30s Daha Çox Baxılır"
-                    : "⚡ 40–50s Daha Çox Baxılır"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-lg border border-slate-800/90 bg-obsidian-900/90 p-3 space-y-1">
-                <p className="text-[11px] font-semibold text-emerald-300">
-                  25–30 san (Qısa)
-                </p>
-                <p className="text-lg font-bold text-slate-100">
-                  {formatCompactNumber(abDurationMetrics.short.avgViews)} baxış
-                </p>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
-                  <span>Ort. Müştəri:</span>
-                  <span className="font-mono text-emerald-400">
-                    {abDurationMetrics.short.avgLeads}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-slate-800/90 bg-obsidian-900/90 p-3 space-y-1">
-                <p className="text-[11px] font-semibold text-violet-300">
-                  40–50 san (Ətraflı)
-                </p>
-                <p className="text-lg font-bold text-slate-100">
-                  {formatCompactNumber(abDurationMetrics.long.avgViews)} baxış
-                </p>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
-                  <span>Ort. Müştəri:</span>
-                  <span className="font-mono text-violet-400">
-                    {abDurationMetrics.long.avgLeads}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 5. Top-Performing Video Leaderboard + Server Pagination */}
-      <div className="exec-card p-5 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-gold-500/15 p-1.5 text-gold-300 border border-gold-500/30">
+            <div className="rounded-lg bg-[#E5B968]/15 p-1.5 text-[#F3D999] border border-[#E5B968]/30">
               <Trophy className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-100">
+              <h2 className="text-sm font-bold text-white">
                 Top Video Reytinqi ({activeNicheTab.label})
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#9CA29C]">
                 Ən çox baxış və müştəri sorğusu gətirən paylaşımlar
               </p>
             </div>
           </div>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs font-mono text-[#9CA29C]">
             {platformFilter === "ALL"
               ? `Cəmi ${groupedLeaderboard.length} video`
               : `Cəmi ${groupedLeaderboard.length} paylaşım`}
@@ -1951,24 +2080,24 @@ export function AnalyticsClient({
         </div>
 
         {groupedLeaderboard.length === 0 ? (
-          <div className="py-10 text-center text-slate-500 text-xs">
+          <div className="py-10 text-center text-[#8E969E] text-xs">
             Seçilmiş niş üzrə hələlik telemetriya toplanmış video paylaşımı
             yoxdur.
           </div>
         ) : (
-          <div className="divide-y divide-slate-800/60">
+          <div className="divide-y divide-white/[0.08]">
             {groupedLeaderboard.map((group, index) => {
               const item = group.primary;
               const thumb = item.listing?.photo_urls?.[0];
               const rank = (currentPage - 1) * pageSize + index + 1;
               const medalColor =
                 rank === 1
-                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                  ? "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/45"
                   : rank === 2
-                    ? "bg-slate-300/20 text-slate-200 border-slate-400/40"
+                    ? "bg-white/[0.14] text-white border-white/30"
                     : rank === 3
-                      ? "bg-amber-700/20 text-amber-600 border-amber-700/40"
-                      : "bg-obsidian-950 text-slate-400 border-slate-800";
+                      ? "bg-[#E5B968]/[0.12] text-[#E5B968] border-[#E5B968]/30"
+                      : "bg-white/[0.045] text-[#9CA29C] border-white/[0.10]";
 
               const itemNiche =
                 item.channel_niche || pubNicheMap.get(item.id) || "GENERAL";
@@ -1995,10 +2124,10 @@ export function AnalyticsClient({
                         );
                       }
                     }}
-                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5 px-2 rounded-xl transition cursor-pointer ${
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2.5 px-2.5 rounded-xl transition cursor-pointer ${
                       isExpanded
-                        ? "bg-obsidian-850/70 ring-1 ring-gold-500/30"
-                        : "hover:bg-obsidian-850/40"
+                        ? "bg-white/[0.08] ring-1 ring-[#E5B968]/35"
+                        : "hover:bg-white/[0.05]"
                     }`}
                   >
                   <div className="flex items-center gap-3">
@@ -2008,7 +2137,7 @@ export function AnalyticsClient({
                       {rank}
                     </span>
 
-                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-slate-800 bg-obsidian-950">
+                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/[0.12] bg-[#121519]/75">
                       {thumb ? (
                         <img
                           src={thumb}
@@ -2016,7 +2145,7 @@ export function AnalyticsClient({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center text-slate-600">
+                        <div className="flex h-full w-full items-center justify-center text-[#8E969E]">
                           <Video className="h-5 w-5" />
                         </div>
                       )}
@@ -2028,33 +2157,33 @@ export function AnalyticsClient({
                           <Link
                             href={`/listings/${listingSlug}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-mono text-xs font-bold text-gold-300 hover:underline"
+                            className="font-mono text-xs font-bold text-[#F3D999] hover:underline"
                           >
                             {item.listing?.bina_id
                               ? `#${item.listing.bina_id}`
                               : "OFF-MARKET"}
                           </Link>
                         )}
-                        <span className="text-xs font-semibold text-slate-100 line-clamp-1">
+                        <span className="text-xs font-semibold text-white line-clamp-1">
                           {item.listing?.title ||
                             item.listing?.location ||
                             "Mənzil"}
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#9CA29C]">
                         {item.listing?.price_azn_normalized && (
-                          <span className="font-semibold text-slate-300">
+                          <span className="font-mono font-semibold text-[#F3D999]">
                             {formatAzn(item.listing.price_azn_normalized)}
                           </span>
                         )}
                         {item.render?.hook_type && (
-                          <span className="rounded bg-obsidian-950 px-1.5 py-0.5 text-[10px] text-gold-400 border border-slate-800">
+                          <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-[#F3D999] border border-white/[0.10]">
                             {HOOK_TYPE_LABELS[item.render.hook_type]}
                           </span>
                         )}
                         {item.render?.duration_bucket && (
-                          <span className="rounded bg-obsidian-950 px-1.5 py-0.5 text-[10px] text-sky-400 border border-slate-800">
+                          <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-[#8CC4FF] border border-white/[0.10]">
                             {
                               DURATION_BUCKET_LABELS[
                                 item.render.duration_bucket
@@ -2062,7 +2191,7 @@ export function AnalyticsClient({
                             }
                           </span>
                         )}
-                        <span className="rounded bg-obsidian-950 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 border border-slate-800">
+                        <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-mono text-[#AEB6BE] border border-white/[0.10]">
                           {item.target_account_handle || itemNiche}
                         </span>
                         {group.platforms.map((p) => {
@@ -2072,10 +2201,10 @@ export function AnalyticsClient({
                           return (
                             <span
                               key={p.id}
-                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold border ${
+                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-mono font-semibold border ${
                                 isTt
-                                  ? "bg-sky-500/10 text-sky-300 border-sky-500/30"
-                                  : "bg-pink-500/10 text-pink-300 border-pink-500/30"
+                                  ? "bg-[#8CC4FF]/[0.12] text-[#8CC4FF] border-[#8CC4FF]/30"
+                                  : "bg-[#E5B968]/[0.12] text-[#F3D999] border-[#E5B968]/30"
                               }`}
                             >
                               <span>{isTt ? "TikTok" : "IG"}: {formatCompactNumber(pViews)}</span>
@@ -2117,11 +2246,11 @@ export function AnalyticsClient({
 
                   <div className="flex items-center gap-4 sm:gap-6 self-end sm:self-center">
                     <div className="text-right">
-                      <p className="text-xs font-bold text-slate-100 flex items-center gap-1 justify-end">
-                        <Eye className="h-3 w-3 text-sky-400" />
+                      <p className="font-mono text-xs font-bold text-white flex items-center gap-1 justify-end">
+                        <Eye className="h-3 w-3 text-[#8CC4FF]" />
                         <span>{formatCompactNumber(group.totalViews)}</span>
                       </p>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[10px] text-[#9CA29C]">
                         {group.totalReach > 0
                           ? `${formatCompactNumber(group.totalReach)} nəfər`
                           : "baxış"}
@@ -2130,31 +2259,31 @@ export function AnalyticsClient({
 
                     {(group.avgWatchSec !== null || group.totalSaves > 0) && (
                       <div className="text-right hidden sm:block">
-                        <p className="text-xs font-bold text-emerald-300">
+                        <p className="font-mono text-xs font-bold text-[#34D399]">
                           {group.avgWatchSec !== null ? `${group.avgWatchSec}s` : `${group.totalSaves} save`}
                         </p>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-[10px] text-[#9CA29C]">
                           {group.avgWatchSec !== null ? "orta baxış" : "saxlama"}
                         </p>
                       </div>
                     )}
 
                     <div className="text-right">
-                      <p className="text-xs font-bold text-rose-300 flex items-center gap-1 justify-end">
+                      <p className="font-mono text-xs font-bold text-white flex items-center gap-1 justify-end">
                         <Heart className="h-3 w-3 text-rose-400" />
                         <span>{formatCompactNumber(group.totalLikes)}</span>
                       </p>
-                      <p className="text-[10px] text-slate-400">like</p>
+                      <p className="text-[10px] text-[#9CA29C]">like</p>
                     </div>
 
                     <div className="text-right">
-                      <p className="text-xs font-bold text-gold-300 flex items-center gap-1 justify-end">
-                        <Users className="h-3 w-3 text-gold-400" />
+                      <p className="font-mono text-xs font-bold text-[#F3D999] flex items-center gap-1 justify-end">
+                        <Users className="h-3 w-3 text-[#E5B968]" />
                         <span>{group.totalLeads} lead</span>
                       </p>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[10px] text-[#9CA29C]">
                         NER:{" "}
-                        <span className="font-bold text-gold-300">
+                        <span className="font-mono font-bold text-[#F3D999]">
                           {group.maxNer ?? "—"}
                         </span>
                       </p>
@@ -2173,15 +2302,15 @@ export function AnalyticsClient({
                       </a>
                     )}
                     <ChevronDown
-                      className={`h-4 w-4 text-slate-400 shrink-0 transition-transform ${
-                        isExpanded ? "rotate-180 text-gold-300" : ""
+                      className={`h-4 w-4 text-[#8E969E] shrink-0 transition-transform ${
+                        isExpanded ? "rotate-180 text-[#F3D999]" : ""
                       }`}
                     />
                   </div>
                 </div>
 
                 {isExpanded && (
-                  <div className="mt-1.5 mb-2 mx-2 rounded-xl border border-slate-800/90 bg-obsidian-950/75 p-3">
+                  <div className="mt-1.5 mb-2 mx-2 rounded-xl border border-white/[0.10] bg-[#121519]/55 p-3">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {group.platforms.map((p) => {
                         const ov = metricOverrides[p.id];
@@ -2212,8 +2341,8 @@ export function AnalyticsClient({
                             key={p.id}
                             className={`rounded-xl border p-3 space-y-2.5 ${
                               isTt
-                                ? "border-sky-500/25 bg-sky-500/[0.04]"
-                                : "border-pink-500/25 bg-pink-500/[0.04]"
+                                ? "border-[#8CC4FF]/25 bg-[#8CC4FF]/[0.06]"
+                                : "border-[#E5B968]/25 bg-[#E5B968]/[0.06]"
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
@@ -2221,17 +2350,17 @@ export function AnalyticsClient({
                                 <span
                                   className={`rounded-md px-2 py-0.5 text-[11px] font-bold border ${
                                     isTt
-                                      ? "bg-sky-500/15 text-sky-300 border-sky-500/35"
-                                      : "bg-pink-500/15 text-pink-300 border-pink-500/35"
+                                      ? "bg-[#8CC4FF]/15 text-[#8CC4FF] border-[#8CC4FF]/35"
+                                      : "bg-[#E5B968]/15 text-[#F3D999] border-[#E5B968]/35"
                                   }`}
                                 >
                                   {isTt ? "TikTok" : "Instagram Reels"}
                                 </span>
-                                <span className="text-[11px] font-mono text-slate-300 truncate">
+                                <span className="text-[11px] font-mono text-[#AEB6BE] truncate">
                                   {p.target_account_handle || itemNiche}
                                 </span>
                                 {p.published_at && (
-                                  <span className="text-[10px] text-slate-500 shrink-0">
+                                  <span className="text-[10px] text-[#8E969E] shrink-0">
                                     • {formatRelativeAz(p.published_at)}
                                   </span>
                                 )}
@@ -2242,7 +2371,7 @@ export function AnalyticsClient({
                                     href={p.post_url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-obsidian-900 px-2 py-1 text-[10px] font-semibold text-slate-200 hover:text-white hover:border-slate-500"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-white/[0.14] bg-white/[0.06] px-2 py-1 text-[10px] font-semibold text-slate-200 hover:bg-white/[0.10] hover:text-white hover:border-white/25"
                                   >
                                     <span>Videonu Aç</span>
                                     <ExternalLink className="h-2.5 w-2.5" />
@@ -2260,7 +2389,7 @@ export function AnalyticsClient({
                                       setEditShares(String(pShares));
                                       setMetricsError(null);
                                     }}
-                                    className="rounded-lg border border-slate-700/80 bg-obsidian-900 p-1 text-slate-300 hover:text-white hover:border-slate-500"
+                                    className="rounded-lg border border-white/[0.14] bg-white/[0.06] p-1 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white hover:border-white/25"
                                   >
                                     <Pencil className="h-3 w-3" />
                                   </button>
@@ -2269,57 +2398,57 @@ export function AnalyticsClient({
                             </div>
 
                             <div className="grid grid-cols-4 gap-2 text-center">
-                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
-                                <p className="text-[10px] text-slate-400">Baxış</p>
-                                <p className="text-xs font-bold text-slate-100">
+                              <div className="rounded-lg bg-white/[0.045] border border-white/[0.08] py-1.5 px-1">
+                                <p className="text-[10px] text-[#9CA29C]">Baxış</p>
+                                <p className="font-mono text-xs font-bold text-white">
                                   {formatCompactNumber(pViews)}
                                 </p>
                               </div>
-                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
-                                <p className="text-[10px] text-slate-400">Reach</p>
-                                <p className="text-xs font-bold text-slate-100">
+                              <div className="rounded-lg bg-white/[0.045] border border-white/[0.08] py-1.5 px-1">
+                                <p className="text-[10px] text-[#9CA29C]">Reach</p>
+                                <p className="font-mono text-xs font-bold text-white">
                                   {pReach > 0 ? formatCompactNumber(pReach) : "—"}
                                 </p>
                               </div>
-                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
-                                <p className="text-[10px] text-slate-400">Orta Baxış</p>
-                                <p className="text-xs font-bold text-emerald-300">
+                              <div className="rounded-lg bg-white/[0.045] border border-white/[0.08] py-1.5 px-1">
+                                <p className="text-[10px] text-[#9CA29C]">Orta Baxış</p>
+                                <p className="font-mono text-xs font-bold text-[#34D399]">
                                   {pWatch !== null ? `${pWatch}s` : "—"}
                                 </p>
                               </div>
-                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
-                                <p className="text-[10px] text-slate-400">ER%</p>
-                                <p className="text-xs font-bold text-gold-300">
+                              <div className="rounded-lg bg-white/[0.045] border border-white/[0.08] py-1.5 px-1">
+                                <p className="text-[10px] text-[#9CA29C]">ER%</p>
+                                <p className="font-mono text-xs font-bold text-[#F3D999]">
                                   {pEr}%
                                 </p>
                               </div>
-                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
-                                <p className="text-[10px] text-slate-400">Bəyənmə</p>
-                                <p className="text-xs font-bold text-rose-300">
+                              <div className="rounded-lg bg-white/[0.045] border border-white/[0.08] py-1.5 px-1">
+                                <p className="text-[10px] text-[#9CA29C]">Bəyənmə</p>
+                                <p className="font-mono text-xs font-bold text-rose-300">
                                   {formatCompactNumber(pLikes)}
                                 </p>
                               </div>
-                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
-                                <p className="text-[10px] text-slate-400">Şərh</p>
-                                <p className="text-xs font-bold text-slate-200">
+                              <div className="rounded-lg bg-white/[0.045] border border-white/[0.08] py-1.5 px-1">
+                                <p className="text-[10px] text-[#9CA29C]">Şərh</p>
+                                <p className="font-mono text-xs font-bold text-[#F2F4F0]">
                                   {formatCompactNumber(pComments)}
                                 </p>
                               </div>
-                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
-                                <p className="text-[10px] text-slate-400">Paylaşım</p>
-                                <p className="text-xs font-bold text-slate-200">
+                              <div className="rounded-lg bg-white/[0.045] border border-white/[0.08] py-1.5 px-1">
+                                <p className="text-[10px] text-[#9CA29C]">Paylaşım</p>
+                                <p className="font-mono text-xs font-bold text-[#F2F4F0]">
                                   {formatCompactNumber(pShares)}
                                 </p>
                               </div>
-                              <div className="rounded-lg bg-obsidian-900/80 border border-slate-800/80 py-1.5 px-1">
-                                <p className="text-[10px] text-slate-400">Saxlama</p>
-                                <p className="text-xs font-bold text-emerald-300">
+                              <div className="rounded-lg bg-white/[0.045] border border-white/[0.08] py-1.5 px-1">
+                                <p className="text-[10px] text-[#9CA29C]">Saxlama</p>
+                                <p className="font-mono text-xs font-bold text-[#34D399]">
                                   {formatCompactNumber(pSaves)}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+                            <div className="flex items-center justify-between text-[10px] text-[#9CA29C] pt-0.5">
                               <span>
                                 Son yenilənmə:{" "}
                                 {raw.last_scraped_at
@@ -2327,8 +2456,8 @@ export function AnalyticsClient({
                                   : "Hələ yoxdur"}
                               </span>
                               <span>
-                                NER: <strong className="text-gold-300">{p.ner_score ?? "—"}</strong> • Lead:{" "}
-                                <strong className="text-slate-200">{p.leads_count || 0}</strong>
+                                NER: <strong className="font-mono text-[#F3D999]">{p.ner_score ?? "—"}</strong> • Lead:{" "}
+                                <strong className="font-mono text-white">{p.leads_count || 0}</strong>
                               </span>
                             </div>
                           </div>
@@ -2344,9 +2473,9 @@ export function AnalyticsClient({
         )}
 
         {isServerPaginated && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-3 text-xs">
-            <span className="text-slate-400">
-              <strong className="text-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-3 text-xs">
+            <span className="text-[#9CA29C]">
+              <strong className="text-white">
                 {`Səhifə ${currentPage} / ${totalPages}`}
               </strong>{" "}
               • Cəmi {`${totalCount} video`}
@@ -2387,17 +2516,17 @@ export function AnalyticsClient({
 
       {/* 6. Live Social Comments Stream */}
       <div className="exec-card p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800/80 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-white/[0.08] pb-3">
           <div className="flex items-center gap-2">
-            <div className="rounded-lg bg-emerald-500/15 p-1.5 text-emerald-300 border border-emerald-500/30">
+            <div className="rounded-lg bg-emerald-400/15 p-1.5 text-[#34D399] border border-emerald-400/30">
               <MessageCircle className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-100">
+              <h2 className="text-sm font-bold text-white">
                 Canlı Sosial Şərhlər &amp; Alıcı Sorğuları (
                 {activeNicheTab.label})
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#9CA29C]">
                 Cari səhifədəki paylaşımlar üzrə real vaxt şərhləri
               </p>
             </div>
@@ -2407,10 +2536,10 @@ export function AnalyticsClient({
             <button
               type="button"
               onClick={() => setCommentFilter("ALL")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition border ${
                 commentFilter === "ALL"
-                  ? "bg-gold-500/20 text-gold-300 border border-gold-500/40"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/40"
+                  : "border-transparent text-[#AEB6BE] hover:text-white"
               }`}
             >
               Hamısı ({nicheComments.length})
@@ -2418,10 +2547,10 @@ export function AnalyticsClient({
             <button
               type="button"
               onClick={() => setCommentFilter("LEADS_ONLY")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition border ${
                 commentFilter === "LEADS_ONLY"
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-emerald-400/20 text-[#34D399] border-emerald-400/40"
+                  : "border-transparent text-[#AEB6BE] hover:text-white"
               }`}
             >
               🎯 Alıcı Sorğuları (
@@ -2435,10 +2564,10 @@ export function AnalyticsClient({
             <button
               type="button"
               onClick={() => setCommentFilter("PRICE")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition border ${
                 commentFilter === "PRICE"
-                  ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#E5B968]/20 text-[#F3D999] border-[#E5B968]/40"
+                  : "border-transparent text-[#AEB6BE] hover:text-white"
               }`}
             >
               Qiymət
@@ -2446,10 +2575,10 @@ export function AnalyticsClient({
             <button
               type="button"
               onClick={() => setCommentFilter("MORTGAGE")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition border ${
                 commentFilter === "MORTGAGE"
-                  ? "bg-sky-500/20 text-sky-300 border border-sky-500/40"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-[#8CC4FF]/20 text-[#8CC4FF] border-[#8CC4FF]/40"
+                  : "border-transparent text-[#AEB6BE] hover:text-white"
               }`}
             >
               İpoteka
@@ -2458,7 +2587,7 @@ export function AnalyticsClient({
         </div>
 
         {filteredComments.length === 0 ? (
-          <div className="py-12 text-center text-slate-500 text-xs">
+          <div className="py-12 text-center text-[#8E969E] text-xs">
             Seçilmiş filtrə və nişə uyğun şərh tapılmadı.
           </div>
         ) : (
@@ -2482,14 +2611,14 @@ export function AnalyticsClient({
               return (
                 <div
                   key={comment.id}
-                  className="rounded-xl border border-slate-800 bg-obsidian-950/70 p-4 space-y-2.5 transition hover:border-slate-700"
+                  className="rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.07] p-4 space-y-2.5 transition"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-200 text-xs">
+                      <span className="font-semibold text-white text-xs">
                         @{cleanHandle}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-[#8E969E]">
                         {formatRelativeAz(comment.created_at)}
                       </span>
                       <StatusBadge
@@ -2497,7 +2626,7 @@ export function AnalyticsClient({
                         tone={categoryMeta.tone}
                       />
                       {(comment.is_intent_lead || effectiveLeadId) && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-950/80 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold text-[#34D399]">
                           <Sparkles className="h-3 w-3" />
                           <span>CRM Alıcı</span>
                         </span>
@@ -2507,7 +2636,7 @@ export function AnalyticsClient({
                     {comment.listing && (
                       <Link
                         href={`/listings/${comment.listing.bina_id || comment.listing.id}`}
-                        className="text-[11px] font-mono text-gold-400 hover:underline"
+                        className="text-[11px] font-mono text-[#F3D999] hover:underline"
                       >
                         {comment.listing.bina_id
                           ? `Elan #${comment.listing.bina_id}`
@@ -2516,20 +2645,20 @@ export function AnalyticsClient({
                     )}
                   </div>
 
-                  <p className="text-xs text-slate-100 bg-obsidian-900/90 p-2.5 rounded-lg border border-slate-850">
+                  <p className="text-xs text-[#F2F4F0] bg-[#121519]/55 p-2.5 rounded-lg border border-white/[0.08]">
                     &ldquo;{comment.comment_text}&rdquo;
                   </p>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
                     {comment.suggested_reply ? (
-                      <p className="text-[11px] text-slate-400 line-clamp-2 italic">
-                        <span className="text-gold-400 font-medium">
+                      <p className="text-[11px] text-[#AEB6BE] line-clamp-2 italic">
+                        <span className="text-[#F3D999] font-medium">
                           Təklif olunan cavab:
                         </span>{" "}
                         {comment.suggested_reply}
                       </p>
                     ) : (
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-[#8E969E]">
                         {comment.listing?.bina_id
                           ? `Hazır WhatsApp cavabı (Kod: #${comment.listing.bina_id})`
                           : "Cavab göndərilməyib"}
@@ -2540,11 +2669,11 @@ export function AnalyticsClient({
                       <button
                         type="button"
                         onClick={() => handleCopyCommentReply(comment)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#8CC4FF]/35 bg-[#8CC4FF]/15 px-2.5 py-1 text-[11px] font-semibold text-[#8CC4FF] hover:bg-[#8CC4FF]/25 transition"
                       >
                         {copiedCommentId === comment.id ? (
                           <>
-                            <Check className="h-3 w-3 text-emerald-300" />
+                            <Check className="h-3 w-3 text-[#34D399]" />
                             <span>Kopyalandı</span>
                           </>
                         ) : (
@@ -2560,7 +2689,7 @@ export function AnalyticsClient({
                           href="/leads"
                           className="exec-btn-secondary text-[11px] py-1 px-2.5"
                         >
-                          <Users className="h-3 w-3 text-gold-400" />
+                          <Users className="h-3 w-3 text-[#E5B968]" />
                           <span>Müştəri Kartı</span>
                         </Link>
                       ) : (
@@ -2568,7 +2697,7 @@ export function AnalyticsClient({
                           type="button"
                           disabled={creatingCommentId === comment.id}
                           onClick={() => handleCreateLeadFromComment(comment)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-gold-500/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition disabled:opacity-60"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 px-2.5 py-1 text-[11px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/25 transition disabled:opacity-60"
                         >
                           {creatingCommentId === comment.id ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -2583,7 +2712,7 @@ export function AnalyticsClient({
                         href={dmUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25 transition"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/35 bg-emerald-400/15 px-3 py-1 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-400/25 transition"
                       >
                         <Send className="h-3 w-3" />
                         <span>{isTikTokComment ? "TikTok Profili" : "DM-də Cavab Ver"}</span>
@@ -2602,64 +2731,64 @@ export function AnalyticsClient({
 
       {/* Manual Metric Edit Modal */}
       {editingPub && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-obsidian-900 p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-white/[0.16] bg-[#16191D]/[0.92] backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-100">
+              <h3 className="text-sm font-bold text-white">
                 Statistikanı Əl ilə Yenilə
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingPub(null)}
-                className="text-slate-400 hover:text-slate-200"
+                className="rounded-lg border border-white/[0.14] bg-white/[0.06] p-1 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <label className="space-y-1">
-                <span className="text-slate-400">Baxış</span>
+                <span className="text-[#AEB6BE]">Baxış</span>
                 <input
                   type="number"
                   min={0}
                   value={editViews}
                   onChange={(e) => setEditViews(e.target.value)}
-                  className="w-full rounded-xl border border-slate-800 bg-obsidian-950 px-3 py-2 text-slate-100"
+                  className="exec-input py-2 text-xs"
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">Bəyənmə</span>
+                <span className="text-[#AEB6BE]">Bəyənmə</span>
                 <input
                   type="number"
                   min={0}
                   value={editLikes}
                   onChange={(e) => setEditLikes(e.target.value)}
-                  className="w-full rounded-xl border border-slate-800 bg-obsidian-950 px-3 py-2 text-slate-100"
+                  className="exec-input py-2 text-xs"
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">Şərh</span>
+                <span className="text-[#AEB6BE]">Şərh</span>
                 <input
                   type="number"
                   min={0}
                   value={editComments}
                   onChange={(e) => setEditComments(e.target.value)}
-                  className="w-full rounded-xl border border-slate-800 bg-obsidian-950 px-3 py-2 text-slate-100"
+                  className="exec-input py-2 text-xs"
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-slate-400">Paylaşım</span>
+                <span className="text-[#AEB6BE]">Paylaşım</span>
                 <input
                   type="number"
                   min={0}
                   value={editShares}
                   onChange={(e) => setEditShares(e.target.value)}
-                  className="w-full rounded-xl border border-slate-800 bg-obsidian-950 px-3 py-2 text-slate-100"
+                  className="exec-input py-2 text-xs"
                 />
               </label>
             </div>
             {metricsError && (
-              <p className="text-xs text-rose-400">{metricsError}</p>
+              <p className="text-xs text-rose-300">{metricsError}</p>
             )}
             <div className="flex justify-end gap-2">
               <button

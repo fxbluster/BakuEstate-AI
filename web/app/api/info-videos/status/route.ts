@@ -2,11 +2,21 @@ import { NextResponse } from "next/server";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { getOperationalBakuDateParts } from "@/lib/growth-roadmap";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isLocalDemoMode } from "@/lib/local-demo-data";
 import type { InfoVideoJobRow } from "@/lib/types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: Request) {
+  if (isLocalDemoMode()) {
+    return NextResponse.json({
+      ok: true,
+      job: null,
+      stage: null,
+      stage_updated_at: null,
+      error_code: null,
+    });
+  }
   const auth = await requireOperator(request);
   if (!auth.ok) return auth.response;
 

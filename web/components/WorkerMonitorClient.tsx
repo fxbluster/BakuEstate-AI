@@ -247,13 +247,13 @@ export function WorkerLivePanel({
   return (
     <div className="space-y-4">
       {/* Simple Plain-Language Summary Card */}
-      <div className="exec-card p-5 space-y-4 border-gold-500/25">
+      <div className="exec-card p-5 space-y-4 border-[#E5B968]/30">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-slate-100">
+            <h2 className="text-base font-bold text-white">
               Sadə Vəziyyət Xülasəsi
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#AEB6BE]">
               Texniki detallarsız qısa hesabat — sistem işləyirmi, videolar hazırlanıbmı, problem varmı?
             </p>
           </div>
@@ -276,12 +276,12 @@ export function WorkerLivePanel({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5 space-y-2">
-            <p className="text-xs font-semibold text-slate-200">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3.5 space-y-2">
+            <p className="text-xs font-semibold text-[#F2F4F0]">
               Son Video Renderləri
             </p>
             {simpleSummary.renderJobs.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#AEB6BE]">
                 Son tapşırıqlar arasında yeni video renderi yoxdur.
               </p>
             ) : (
@@ -310,24 +310,24 @@ export function WorkerLivePanel({
                   return (
                     <li
                       key={rj.id}
-                      className="flex items-center justify-between gap-2 border-b border-slate-900/70 pb-1 last:border-b-0"
+                      className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-1 last:border-b-0"
                     >
                       <span className="truncate">
                         {rj.listings?.bina_id ? (
                           <Link
                             href={`/listings/${rj.listings.bina_id}`}
-                            className="font-semibold text-gold-300 hover:underline"
+                            className="font-semibold text-[#F3D999] hover:underline"
                           >
                             {tag}
                           </Link>
                         ) : (
-                          <span className="font-semibold text-slate-200">
+                          <span className="font-semibold text-[#F2F4F0]">
                             {tag}
                           </span>
                         )}{" "}
                         <span className={stCls}>• {stText}</span>
                       </span>
-                      <span className="text-[11px] text-slate-400 shrink-0">
+                      <span className="text-[11px] text-[#9CA29C] shrink-0">
                         {when}
                       </span>
                     </li>
@@ -337,8 +337,8 @@ export function WorkerLivePanel({
             )}
           </div>
 
-          <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5 space-y-2">
-            <p className="text-xs font-semibold text-slate-200">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3.5 space-y-2">
+            <p className="text-xs font-semibold text-[#F2F4F0]">
               Problem Yaşanırmı?
             </p>
             {simpleSummary.issueNotes.length === 0 ? (
@@ -380,7 +380,7 @@ export function WorkerLivePanel({
 
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="text-base font-bold text-slate-100">
+                <h2 className="text-base font-bold text-white">
                   Railway Bulud Worker Flotu
                 </h2>
                 <span
@@ -404,53 +404,53 @@ export function WorkerLivePanel({
                   </span>
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-[#AEB6BE]">
                 Bulud Docker replikaları • Cloudflare R2 video saxlancı • Avtomatik paralel iş növbəsi
               </p>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-obsidian-950/70 px-3 py-1.5 text-xs text-slate-400">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-white/[0.045] px-3 py-1.5 text-xs text-[#AEB6BE]">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
             <span>Canlı Realtime Telemetriya</span>
           </span>
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] p-3.5 transition">
+            <p className="text-[11px] uppercase tracking-wider text-[#9CA29C]">
               Aktiv Konteynerlər
             </p>
-            <p className="mt-1.5 text-lg font-bold text-slate-100">
+            <p className="mt-1.5 text-lg font-bold text-white">
               {onlineCount} onlayn • {busyCount} işləyir
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] p-3.5 transition">
+            <p className="text-[11px] uppercase tracking-wider text-[#9CA29C]">
               Növbəti Avto-Yığım
             </p>
-            <p className="mt-1.5 flex items-center gap-1.5 text-lg font-bold text-gold-300">
-              <CalendarClock className="h-4 w-4 text-gold-400" />
+            <p className="mt-1.5 flex items-center gap-1.5 text-lg font-bold text-[#F3D999]">
+              <CalendarClock className="h-4 w-4 text-[#E5B968]" />
               <span>{nextScheduleBaku}</span>
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] p-3.5 transition">
+            <p className="text-[11px] uppercase tracking-wider text-[#9CA29C]">
               Hazırda Növbədə
             </p>
-            <p className="mt-1.5 text-lg font-bold text-slate-100">
+            <p className="mt-1.5 text-lg font-bold text-white">
               {queuedCount} gözləyir • {totalSessionProcessed} bitib
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] p-3.5 transition">
+            <p className="text-[11px] uppercase tracking-wider text-[#9CA29C]">
               Son Tapşırıqlar
             </p>
             <p className="mt-1.5 text-lg font-bold">
-              <span className="text-emerald-400">
+              <span className="text-[#34D399]">
                 {succeededRecentCount} uğurlu
               </span>
               {failedRecentCount > 0 && (
@@ -481,7 +481,7 @@ export function WorkerLivePanel({
 
         {/* Multi-Replica Container List */}
         {displayedReplicas.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.02] p-6 text-center text-xs text-[#AEB6BE]">
             Hələ heç bir Railway worker replikası siqnal (heartbeat) göndərməyib.
           </div>
         ) : (
@@ -502,18 +502,18 @@ export function WorkerLivePanel({
                   key={rep.worker.worker_id}
                   className={`rounded-xl border p-4 space-y-3 transition ${
                     isSelected
-                      ? "border-gold-500/50 bg-obsidian-950/90"
-                      : "border-slate-800/80 bg-obsidian-950/60 hover:border-slate-700"
+                      ? "border-[#E5B968]/50 bg-white/[0.08]"
+                      : "border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] hover:border-white/[0.18]"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
-                      <Server className="h-4 w-4 text-gold-400 shrink-0" />
-                      <span className="font-mono text-sm font-bold text-slate-100 truncate">
+                      <Server className="h-4 w-4 text-[#E5B968] shrink-0" />
+                      <span className="font-mono text-sm font-bold text-white truncate">
                         {rep.worker.worker_id}
                       </span>
                       {typeof rep.meta.pid === "number" && (
-                        <span className="rounded border border-slate-800 bg-obsidian-900 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                        <span className="rounded-md border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#AEB6BE]">
                           PID {rep.meta.pid}
                         </span>
                       )}
@@ -553,7 +553,7 @@ export function WorkerLivePanel({
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#AEB6BE]">
                     <span>
                       Son siqnal:{" "}
                       {rep.worker.last_seen_at
@@ -582,7 +582,7 @@ export function WorkerLivePanel({
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#C7CDD4]">
                         {rep.activeJobType && (
                           <span>
                             {JOB_TYPE_LABELS[rep.activeJobType] ??
@@ -592,7 +592,7 @@ export function WorkerLivePanel({
                         {rep.activeListingLinkId && (
                           <Link
                             href={`/listings/${rep.activeListingLinkId}`}
-                            className="inline-flex items-center gap-1 rounded bg-gold-500/20 px-1.5 py-0.5 font-mono font-semibold text-gold-300 hover:underline"
+                            className="inline-flex items-center gap-1 rounded bg-[#E5B968]/20 px-1.5 py-0.5 font-mono font-semibold text-[#F3D999] hover:underline"
                           >
                             <span>
                               {rep.activeBinaId
@@ -603,7 +603,7 @@ export function WorkerLivePanel({
                           </Link>
                         )}
                         {rep.activeTitle && (
-                          <span className="text-slate-400 truncate">
+                          <span className="text-[#AEB6BE] truncate">
                             {rep.activeTitle}
                           </span>
                         )}
@@ -618,7 +618,7 @@ export function WorkerLivePanel({
                       </span>
                     </div>
                   ) : (
-                    <div className="rounded-lg border border-rose-500/25 bg-rose-500/5 px-3 py-2 text-xs text-rose-200/90">
+                    <div className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-200/90">
                       Konteyner dayandırılıb və ya heartbeat vaxtı bitib.
                     </div>
                   )}
@@ -631,10 +631,10 @@ export function WorkerLivePanel({
 
       {/* Live Terminal Console Stream with Replica Tabs */}
       <div className="exec-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 px-4 py-3 bg-obsidian-900/90">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.10] px-4 py-3 bg-white/[0.04]">
           <div className="flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-gold-400" />
-            <h3 className="text-sm font-semibold text-slate-100">
+            <Terminal className="h-4 w-4 text-[#E5B968]" />
+            <h3 className="text-sm font-semibold text-white">
               Canlı Konsol Logları
             </h3>
           </div>
@@ -650,23 +650,23 @@ export function WorkerLivePanel({
                   onClick={() => setSelectedWorkerId(rep.worker.worker_id)}
                   className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
                     active
-                      ? "border-gold-500/50 bg-gold-500/15 text-gold-300"
-                      : "border-slate-800 bg-obsidian-950 text-slate-400 hover:text-slate-200"
+                      ? "border-[#E5B968]/50 bg-[#E5B968]/15 text-[#F3D999]"
+                      : "border-white/[0.10] bg-white/[0.045] text-[#AEB6BE] hover:bg-white/[0.08] hover:text-white"
                   }`}
                 >
                   {rep.worker.worker_id}
                 </button>
               );
             })}
-            <span className="text-[11px] font-mono text-slate-400 ml-1">
+            <span className="text-[11px] font-mono text-[#9CA29C] ml-1">
               Son {logs.length} sətir
             </span>
           </div>
         </div>
 
-        <div className="bg-obsidian-950/95 p-4 max-h-80 overflow-y-auto font-mono text-xs space-y-1.5">
+        <div className="bg-[#121519]/60 p-4 max-h-80 overflow-y-auto font-mono text-xs space-y-1.5">
           {logs.length === 0 ? (
-            <p className="text-slate-500 py-4 text-center">
+            <p className="text-[#8E969E] py-4 text-center">
               Bu replika üçün hələ canlı konsol logu ötürülməyib. Railway
               konteyneri aktiv olduqda əməliyyat sətirləri burada canlı görünəcək.
             </p>
@@ -678,20 +678,20 @@ export function WorkerLivePanel({
                   ? "text-rose-400"
                   : lvl === "WARNING"
                     ? "text-amber-300"
-                    : "text-emerald-400";
+                    : "text-[#34D399]";
 
               return (
                 <div
                   key={`${entry.ts}-${idx}`}
-                  className="flex items-start gap-2.5 border-b border-slate-900/70 pb-1 last:border-b-0"
+                  className="flex items-start gap-2.5 border-b border-white/[0.07] pb-1 last:border-b-0"
                 >
-                  <span className="text-slate-500 shrink-0">
+                  <span className="text-[#8E969E] shrink-0">
                     {formatBakuTime(entry.ts)}
                   </span>
                   <span className={`font-semibold shrink-0 w-16 ${lvlCls}`}>
                     [{lvl}]
                   </span>
-                  <span className="text-slate-200 break-words leading-relaxed">
+                  <span className="text-[#F2F4F0] break-words leading-relaxed">
                     {entry.msg}
                   </span>
                 </div>

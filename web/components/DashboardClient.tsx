@@ -6,18 +6,26 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
   Bot,
+  Building2,
   CalendarClock,
   CheckCircle2,
   Clock,
   Copy,
   CopyCheck,
+  Cpu,
   ExternalLink,
+  Film,
+  MessageSquare,
+  Plus,
   RefreshCw,
+  Sparkles,
   TrendingDown,
   Video,
+  Wrench,
   XCircle,
-  Sparkles,
+  Zap,
 } from "lucide-react";
 import { AiBriefCards } from "@/components/AiBriefCards";
 import { LiveRenderPipeline, type LiveFlowData } from "@/components/LiveRenderPipeline";
@@ -78,6 +86,29 @@ export interface DuplicatePair {
   > | null;
 }
 
+export interface ShowcaseListingItem {
+  id: string;
+  bina_id: string;
+  title: string | null;
+  price_azn_normalized: number;
+  location: string | null;
+  rooms: number | null;
+  area: number | null;
+  floor: number | null;
+  floors: number | null;
+  has_bill_of_sale: boolean;
+  drop_azn: number | null;
+  thumbnail_url: string | null;
+  status_label: string;
+}
+
+export interface SocialSeriesPoint {
+  dateBaku: string;
+  dayLabel: string;
+  igViews: number;
+  ttViews: number;
+}
+
 interface DashboardClientProps {
   initialTasks: FollowUpTask[];
   initialPriceAlerts: ListingEvent[];
@@ -88,6 +119,8 @@ interface DashboardClientProps {
     string,
     Array<{ channel: string; account_handle: string | null; post_url: string | null }>
   >;
+  initialShowcaseListings?: ShowcaseListingItem[];
+  initialSocialSeries?: SocialSeriesPoint[];
   initialRoadmap?: GrowthRoadmapPayload | null;
   initialAutoRenderEnabled?: boolean;
   initialLastLivenessAt?: string | null;
@@ -114,6 +147,21 @@ const SOLD_COMMENT_TEMPLATE =
 const EMPTY_REMOVED_ALERTS: NonNullable<DashboardClientProps["initialRemovedAlerts"]> = [];
 const EMPTY_PUBLISHED_IDS: string[] = [];
 const EMPTY_PUBLISHED_LINKS: NonNullable<DashboardClientProps["publishedLinksByListing"]> = {};
+const EMPTY_SHOWCASE: ShowcaseListingItem[] = [];
+const EMPTY_SOCIAL_SERIES: SocialSeriesPoint[] = [];
+
+function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const cx = ((p0.x + p1.x) / 2).toFixed(1);
+    d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+  return d;
+}
 
 export function DashboardClient({
   initialTasks,
@@ -122,6 +170,8 @@ export function DashboardClient({
   initialHandledEventIds,
   publishedListingIds = EMPTY_PUBLISHED_IDS,
   publishedLinksByListing = EMPTY_PUBLISHED_LINKS,
+  initialShowcaseListings = EMPTY_SHOWCASE,
+  initialSocialSeries = EMPTY_SOCIAL_SERIES,
   initialRoadmap = null,
   initialAutoRenderEnabled = false,
   initialLastLivenessAt = null,
@@ -1179,17 +1229,28 @@ export function DashboardClient({
           }
         }
       } catch {
-        const allDone = renderReadiness.missingHandles.length === 0 && !lastRenderError;
+        const allDone =
+          renderReadiness.readyCount > 0 &&
+          renderReadiness.missingHandles.length === 0 &&
+          !lastRenderError;
+        const noneReady =
+          renderReadiness.readyCount === 0 &&
+          renderReadiness.missingHandles.length === 0 &&
+          !lastRenderError;
         setRenderReportAi({
           loading: false,
           headline: allDone
             ? `Bütün hesablar üçün videolar tamdır (${renderReadiness.readyCount}/${renderReadiness.totalAccounts}).`
-            : `${renderReadiness.readyCount}/${renderReadiness.totalAccounts} hesab hazırdır — ${renderReadiness.missingHandles.join(", ")} əksikdir.`,
+            : noneReady
+              ? `Bu gün üçün hazır video hələ yoxdur (0/${renderReadiness.totalAccounts}).`
+              : `${renderReadiness.readyCount}/${renderReadiness.totalAccounts} hesab hazırdır — ${renderReadiness.missingHandles.join(", ")} əksikdir.`,
           detail: lastRenderError
             ? `Son yoxlamada problem çıxdı: ${lastRenderError}`
             : allDone
               ? "Əlavə video düzəltməyə ehtiyac yoxdur."
-              : "Yuxarıdakı «Çatışmayanı Düzəlt» düyməsinə basıb çatışmayan hesabı tamamlaya bilərsən.",
+              : noneReady
+                ? "Yol xəritəsi yükləndikdə və ya render tamamlandıqda hesablar burada göstəriləcək."
+                : "Yuxarıdakı «Çatışmayanı Düzəlt» düyməsinə basıb çatışmayan hesabı tamamlaya bilərsən.",
           tone: lastRenderError ? "urgent" : allDone ? "normal" : "attention",
         });
       }
@@ -1568,32 +1629,118 @@ export function DashboardClient({
 
   const liveStatsPulse = useLiveStatsPulse(initialRoadmap);
 
-  return (
-    <div className="2xl:grid 2xl:grid-cols-[216px_minmax(0,1fr)_224px] 2xl:gap-6 items-start">
-      {/* Left Gutter: Followers */}
-      <aside className="hidden 2xl:block">
-        <FollowersRailCard pulse={liveStatsPulse} />
-      </aside>
+  const [hoveredChartIdx, setHoveredChartIdx] = useState<number | null>(null);
 
-      {/* Center: Main Dashboard Content */}
-      <div className="min-w-0 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+  const chartModel = useMemo(() => {
+    const series =
+      initialSocialSeries.length > 0
+        ? initialSocialSeries
+        : ["B.e", "Ç.a", "Ç", "C.a", "C", "Ş", "B"].map((dayLabel, i) => ({
+            dateBaku: `d-${i}`,
+            dayLabel,
+            igViews: 0,
+            ttViews: 0,
+          }));
+    const totalIg = series.reduce((acc, p) => acc + p.igViews, 0);
+    const totalTt = series.reduce((acc, p) => acc + p.ttViews, 0);
+    const total = totalIg + totalTt;
+    const maxVal = Math.max(
+      1,
+      ...series.map((p) => Math.max(p.igViews, p.ttViews))
+    );
+    const stepX = series.length > 1 ? 380 / (series.length - 1) : 0;
+    const igPts = series.map((p, i) => ({
+      x: 20 + i * stepX,
+      y: total > 0 ? 114 - (p.igViews / maxVal) * 90 : 108,
+    }));
+    const ttPts = series.map((p, i) => ({
+      x: 20 + i * stepX,
+      y: total > 0 ? 114 - (p.ttViews / maxVal) * 90 : 112,
+    }));
+    const igLine = buildSmoothPath(igPts);
+    const igArea = `${igLine} L ${igPts[igPts.length - 1]?.x ?? 400} 114 L ${igPts[0]?.x ?? 20} 114 Z`;
+    const ttLine = buildSmoothPath(ttPts);
+    const ttArea = `${ttLine} L ${ttPts[ttPts.length - 1]?.x ?? 400} 114 L ${ttPts[0]?.x ?? 20} 114 Z`;
+    return { series, total, totalIg, totalTt, igPts, ttPts, igLine, igArea, ttLine, ttArea };
+  }, [initialSocialSeries]);
+
+  const readinessRatio = useMemo(
+    () =>
+      renderReadiness.totalAccounts > 0
+        ? Math.min(1, Math.max(0, renderReadiness.readyCount / renderReadiness.totalAccounts))
+        : 0,
+    [renderReadiness.readyCount, renderReadiness.totalAccounts]
+  );
+  const ringCircumference = 2 * Math.PI * 16;
+  const activeListingsFill = useMemo(
+    () => Math.min(1, Math.max(0.18, kpi.activeListings / 40)),
+    [kpi.activeListings]
+  );
+  const openTasksFill = useMemo(
+    () => (visibleTasks.length === 0 ? 1 : Math.min(1, Math.max(0.2, visibleTasks.length / 10))),
+    [visibleTasks.length]
+  );
+
+  const totalViewsCompact = useMemo(() => {
+    if (chartModel.total >= 1000) {
+      return `${(chartModel.total / 1000).toFixed(1)}K`;
+    }
+    return String(chartModel.total);
+  }, [chartModel.total]);
+
+  const activeChartPoint =
+    hoveredChartIdx !== null && chartModel.series[hoveredChartIdx]
+      ? chartModel.series[hoveredChartIdx]
+      : null;
+
+  const todayDateAz = useMemo(() => {
+    const months = [
+      "Yanvar",
+      "Fevral",
+      "Mart",
+      "Aprel",
+      "May",
+      "İyun",
+      "İyul",
+      "Avqust",
+      "Sentyabr",
+      "Oktyabr",
+      "Noyabr",
+      "Dekabr",
+    ];
+    const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
+    return `${nowBaku.getUTCDate()} ${months[nowBaku.getUTCMonth()]}`;
+  }, []);
+
+  return (
+    <div className="w-full space-y-5">
+      {/* Compact Studio Sub-header */}
+      <div className="studio-enter stagger-1 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-400">
-            Gündəlik Əməliyyat Mərkəzi
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
-            İcmal &amp; Bugünkü Follow-Up-lar
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-[#C8D0D8] backdrop-blur-md">
+              <span className="relative flex h-1.5 w-1.5 shrink-0">
+                <span className="status-dot-halo absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              </span>
+              <span>{todayDateAz} · Gündəlik əməliyyat studiyası</span>
+            </span>
+          </div>
+          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-white sm:text-[26px]">
+            İcmal &amp; Video Konveyeri
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/leads?new=1" className="exec-btn-primary">
-            <Sparkles className="h-4 w-4" />
-            <span>Yeni Müştəri</span>
-          </Link>
-          <Link href="/listings" className="exec-btn-secondary">
+          <Link href="/listings" className="exec-btn-secondary py-2 text-xs">
+            <Building2 className="h-3.5 w-3.5 text-[#AEB6BE]" />
             <span>Bütün Elanlar</span>
+          </Link>
+          <Link
+            href="/leads?new=1"
+            className="exec-btn-primary py-2 text-xs whitespace-nowrap"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Yeni Müştəri</span>
           </Link>
         </div>
       </div>
@@ -1601,10 +1748,10 @@ export function DashboardClient({
       {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+          className={`studio-enter flex items-center justify-between rounded-xl border px-4 py-3 text-sm backdrop-blur-xl ${
             feedback.type === "ok"
-              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-              : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+              ? "border-emerald-400/35 bg-emerald-500/[0.12] text-emerald-200"
+              : "border-rose-400/35 bg-rose-500/[0.12] text-rose-200"
           }`}
         >
           <span>{feedback.text}</span>
@@ -1618,140 +1765,578 @@ export function DashboardClient({
         </div>
       )}
 
-      {/* Worker Status + KPI Grid */}
-      <WorkerStatusBadge
-        initialWorkers={initialWorkers}
-        controls={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={autoBusy}
-              onClick={handleToggleAutoRender}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
-                autoRenderEnabled
-                  ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
-                  : "border-slate-700 bg-obsidian-850 text-slate-300 hover:bg-obsidian-800"
-              }`}
-              title="Hər səhər 09:00–10:00 (Bakı) avtomatik 3 yeni video hazırla"
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  autoRenderEnabled ? "bg-emerald-400" : "bg-slate-500"
-                }`}
-              />
-              <span>
-                {autoBusy
-                  ? "Saxlanılır..."
-                  : autoRenderEnabled
-                    ? "Avtomatik (09–10): AÇIQ"
-                    : "Avtomatik (09–10): BAĞLI"}
-              </span>
-            </button>
+      {/* Row 1: Compact Inline Studio Telemetry Ribbon */}
+      <section className="exec-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 studio-enter stagger-2">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 tabular-nums">
+          <Link href="/listings" className="group flex items-center gap-2.5 hover:opacity-90 transition">
+            <span className="h-2 w-2 rounded-full bg-[#E5B968]" />
+            <span className="text-[12px] text-[#AEB6BE]">Aktiv Elan</span>
+            <span className="font-mono text-[15px] font-bold text-white group-hover:text-[#F3D999] transition-colors">
+              {kpi.activeListings}
+            </span>
+            <span className="text-[11px] text-emerald-300/90">bina.az</span>
+          </Link>
 
-            <button
-              type="button"
-              disabled={infoJobBusy || infoJob?.status === "PENDING" || infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"}
-              onClick={() => void handleTriggerInfoVideos()}
-              title={
-                initialRoadmap?.is_info_day_today
-                  ? "Bu günün 3 məlumat videosunu hazırla"
-                  : "Növbəti Məlumat günü üçün 3 videonu əvvəlcədən hazırla"
-              }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition disabled:opacity-60"
+          <span className="hidden sm:block h-4 w-px bg-white/[0.10]" aria-hidden="true" />
+
+          <div className="flex items-center gap-2.5">
+            <svg viewBox="0 0 32 32" className="h-6 w-6 shrink-0 -rotate-90" aria-hidden="true">
+              <circle cx="16" cy="16" r="12" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3" />
+              <circle
+                cx="16"
+                cy="16"
+                r="12"
+                fill="none"
+                stroke={renderReadiness.missingHandles.length === 0 ? "#34D399" : "#E5B968"}
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 12}
+                strokeDashoffset={2 * Math.PI * 12 * (1 - readinessRatio)}
+              />
+            </svg>
+            <span className="text-[12px] text-[#AEB6BE]">Video Hazırlıq</span>
+            <span className="font-mono text-[15px] font-bold text-white">
+              {renderReadiness.readyCount}/{renderReadiness.totalAccounts}
+            </span>
+            <span className="text-[11px] text-[#9CA29C]">
+              {renderReadiness.missingHandles.length === 0
+                ? "tam hazırdır"
+                : `${renderReadiness.missingHandles.length} slot əksik`}
+            </span>
+          </div>
+
+          <span className="hidden sm:block h-4 w-px bg-white/[0.10]" aria-hidden="true" />
+
+          <Link href="/jobs?tab=worker" className="flex items-center gap-2 hover:opacity-90 transition">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                workerOnline ? "bg-emerald-400" : "bg-rose-400"
+              }`}
+            />
+            <span className="text-[12px] text-[#AEB6BE]">Bulud Worker</span>
+            <span
+              className={`font-mono text-[13px] font-bold ${
+                workerOnline ? "text-emerald-300" : "text-rose-300"
+              }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>
-                {infoJobBusy
-                  ? "Göndərilir..."
-                  : infoJob?.status === "PENDING"
-                    ? `AntiGravity gözlənilir${infoJob.stage ? ` (${infoJob.stage})` : ""}`
-                    : infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"
-                      ? `Hazırlanır${infoJob.stage ? ` · ${infoJob.stage}` : "..."}`
-                      : infoJob?.status === "COMPLETED"
-                        ? "Məlumat: 3/3 Hazır ✓"
-                        : infoJob?.status === "FAILED"
-                          ? `Məlumat: Xəta${infoJob.error_code ? ` (${infoJob.error_code})` : ""} — Yenidən`
-                          : "Məlumat Videosu Hazırla"}
-              </span>
-            </button>
-            {(infoJob?.stage || infoJob?.error_code) && (
-              <span
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold ${
-                  infoJob?.error_code
-                    ? "border-rose-500/40 bg-rose-500/15 text-rose-200"
-                    : "border-sky-500/30 bg-sky-500/10 text-sky-200"
-                }`}
-                title={infoJob?.error_text ?? undefined}
-              >
-                {infoJob?.stage && <span>Stage: {infoJob.stage}</span>}
-                {infoJob?.error_code && <span>{infoJob.error_code}</span>}
+              {workerOnline ? "Onlayn" : "Oflayn"}
+            </span>
+            {kpi.queuedJobs > 0 && (
+              <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10.5px] text-[#F3D999]">
+                {kpi.queuedJobs} növbə
               </span>
             )}
+          </Link>
+        </div>
 
-            <button
-              type="button"
-              disabled={now3Busy}
-              onClick={handleTriggerNow3Videos}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400 transition disabled:opacity-60"
-              title="Yalnız hazır videosu olmayan hesablar üçün (hər hesabda max 1 hazır video) render başladır"
+        <div className="flex items-center gap-3 tabular-nums">
+          <div className="flex items-center gap-2 text-[12px]">
+            <span className="text-[#AEB6BE]">Açıq Tapşırıq:</span>
+            <span
+              className={`font-mono text-[14px] font-bold ${
+                overdueTasks.length > 0 ? "text-rose-300" : "text-white"
+              }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>{now3Busy ? "Hazırlanır..." : "Çatışmayanı Düzəlt (1/hesab)"}</span>
-            </button>
+              {visibleTasks.length}
+            </span>
+            {overdueTasks.length > 0 && (
+              <span className="text-[11px] font-medium text-rose-300">
+                ({overdueTasks.length} gecikmiş)
+              </span>
+            )}
           </div>
-        }
-      />
+          <span className="text-[11px] text-[#8E969E]">· {kpi.openLeads} müştəri</span>
+        </div>
+      </section>
 
-      {/* AI Video Hazırlıq Raporu */}
-      <div
-        className={`w-full text-left exec-card p-4 transition-colors duration-200 motion-reduce:transition-none ${
-          renderReportAi.tone === "urgent"
-            ? "border-rose-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-rose-500/10"
-            : renderReportAi.tone === "attention"
-              ? "border-amber-500/40 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-amber-500/10"
-              : "border-emerald-500/35 bg-gradient-to-r from-obsidian-900 via-obsidian-900 to-emerald-500/10"
-        }`}
-      >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Bot className="h-4 w-4 text-gold-300" />
-              <span className="text-xs font-bold text-slate-100">
-                AI Video Hazırlıq Raporu
-              </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                  renderReadiness.missingHandles.length === 0
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-amber-500/20 text-amber-300"
-                }`}
-              >
-                {renderReadiness.readyCount}/{renderReadiness.totalAccounts} Tam
-              </span>
-              {(now3Busy || liveFlowActive || renderReportAi.loading) && (
-                <span className="text-[11px] text-sky-300 animate-pulse motion-reduce:animate-none">
-                  {now3Busy || liveFlowActive
-                    ? "Videolar yoxlanılır və hazırlanır..."
-                    : "AI analiz edir..."}
-                </span>
-              )}
+      {/* Row 2: Hero Broadcast Stage (8 cols) + AI Tövsiyə & Şərh Axını (4 cols) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+        <div className="lg:col-span-8 min-w-0 flex flex-col">
+          {/* Hero Stage: Bu Günün Yayım Konveyeri */}
+          <section className="studio-hero-card studio-enter stagger-2 p-5 lg:p-6 space-y-4 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#E5B968]/30 bg-[#E5B968]/[0.12]">
+                    <Video className="h-4 w-4 text-[#F3D999]" />
+                  </span>
+                  <h2 className="text-[19px] font-bold tracking-tight text-white">
+                    Bu Günün Yayım Konveyeri
+                  </h2>
+                  <span
+                    className={`rounded-md border px-2 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums ${
+                      renderReadiness.missingHandles.length === 0
+                        ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
+                        : "border-amber-400/30 bg-amber-400/[0.12] text-amber-200"
+                    }`}
+                  >
+                    {renderReadiness.readyCount} / {renderReadiness.totalAccounts} Hazır
+                  </span>
+                </div>
+                <p className="mt-1 text-[12.5px] text-[#AEB6BE]">
+                  {todayDateAz} · {todaySlots.length || 3} sosial hesab üzrə planlaşdırılmış əmlak videoları ·{" "}
+                  <Link
+                    href="/analytics?tab=roadmap"
+                    className="text-[#F3D999] hover:underline"
+                  >
+                    Yol Xəritəsi ↗
+                  </Link>
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={autoBusy}
+                  onClick={handleToggleAutoRender}
+                  className={`rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-[border-color,background-color,color,transform] duration-150 ease-out active:scale-[0.96] whitespace-nowrap ${
+                    autoRenderEnabled
+                      ? "border-emerald-400/40 bg-emerald-400/15 text-emerald-200 hover:bg-emerald-400/25"
+                      : "border-white/[0.12] bg-white/[0.05] text-[#C2C7C1] hover:text-white hover:bg-white/[0.09]"
+                  }`}
+                  title="Hər səhər 09:00–10:00 (Bakı) avtomatik 3 yeni video hazırla"
+                >
+                  {autoBusy
+                    ? "Saxlanılır..."
+                    : autoRenderEnabled
+                      ? "Avtomatik (09–10): Açıq"
+                      : "Avtomatik (09–10): Bağlı"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={
+                    infoJobBusy ||
+                    infoJob?.status === "PENDING" ||
+                    infoJob?.status === "CLAIMED" ||
+                    infoJob?.status === "RUNNING"
+                  }
+                  onClick={() => void handleTriggerInfoVideos()}
+                  title={
+                    initialRoadmap?.is_info_day_today
+                      ? "Bu günün 3 məlumat videosunu hazırla"
+                      : "Növbəti Məlumat günü üçün 3 videonu əvvəlcədən hazırla"
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-400/[0.12] px-3 py-1.5 text-[12px] font-semibold text-[#8CC4FF] hover:bg-sky-400/20 active:scale-[0.96] transition-[border-color,background-color,transform] duration-150 ease-out disabled:opacity-60 whitespace-nowrap"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {infoJobBusy
+                      ? "Göndərilir..."
+                      : infoJob?.status === "PENDING"
+                        ? `Gözlənilir${infoJob.stage ? ` (${infoJob.stage})` : ""}`
+                        : infoJob?.status === "CLAIMED" || infoJob?.status === "RUNNING"
+                          ? `Hazırlanır${infoJob.stage ? ` · ${infoJob.stage}` : "..."}`
+                          : infoJob?.status === "COMPLETED"
+                            ? "Məlumat: 3/3 ✓"
+                            : infoJob?.status === "FAILED"
+                              ? "Məlumat: Yenidən"
+                              : "Məlumat Videosu"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={now3Busy}
+                  onClick={handleTriggerNow3Videos}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 px-3 py-1.5 text-[12px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/25 active:scale-[0.96] transition-[border-color,background-color,transform] duration-150 ease-out disabled:opacity-60 whitespace-nowrap"
+                  title="Yalnız hazır videosu olmayan hesablar üçün (hər hesabda max 1 hazır video) render başladır"
+                >
+                  <Wrench className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {now3Busy
+                      ? "Hazırlanır..."
+                      : `Çatışmayanı Düzəlt${
+                          renderReadiness.missingHandles.length > 0
+                            ? ` (${renderReadiness.missingHandles.length})`
+                            : ""
+                        }`}
+                  </span>
+                </button>
+              </div>
             </div>
+
+            {(infoJob?.stage || infoJob?.error_code) && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-semibold ${
+                    infoJob?.error_code
+                      ? "border-rose-400/35 bg-rose-500/15 text-rose-200"
+                      : "border-sky-400/30 bg-sky-400/[0.12] text-[#8CC4FF]"
+                  }`}
+                  title={infoJob?.error_text ?? undefined}
+                >
+                  {infoJob?.stage && <span>Stage: {infoJob.stage}</span>}
+                  {infoJob?.error_code && <span>{infoJob.error_code}</span>}
+                </span>
+              </div>
+            )}
+
+            {/* 3 Architectural Photo-Based Storyboard Cards */}
+            {todaySlots.length === 0 ? (
+              <div className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-4 py-4 text-xs text-emerald-200">
+                {initialRoadmap
+                  ? "Bu günün planlaşdırılmış video paylaşımları tamamlanıb."
+                  : "Yol Xəritəsi məlumatı mövcud deyil."}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {todaySlots.map((slot, idx) => {
+                  const draft = slot.suggested_draft;
+                  const slotKey = slot.slot_key || slot.niche;
+                  const tt = slot.platform_times?.TIKTOK || slot.time_baku;
+                  const ig = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
+                  const isTicked =
+                    dailyTicks.includes(slotKey) ||
+                    (!slot.slot_key && dailyTicks.includes(slot.niche)) ||
+                    slot.platforms_remaining.length === 0;
+                  const isScheduled =
+                    !isTicked &&
+                    (scheduledTicks.includes(slotKey) ||
+                      (!slot.slot_key && scheduledTicks.includes(slot.niche)));
+                  const plan = schedulePlan[slotKey] ?? schedulePlan[slot.niche];
+                  const isPickerOpen = schedulePickerNiche === slotKey;
+                  const isCurrent =
+                    !isTicked &&
+                    !isScheduled &&
+                    (initialRoadmap?.today_next_slot?.slot_key ||
+                      initialRoadmap?.today_next_slot?.niche) === slotKey &&
+                    initialRoadmap?.today_next_slot?.date_baku === slot.date_baku;
+                  const displayTime =
+                    isScheduled && plan?.scheduled_time
+                      ? plan.scheduled_time
+                      : plan?.recommended_time && !plan.overflows_day
+                        ? plan.recommended_time
+                        : slot.time_baku;
+                  const badgeLabel = isTicked
+                    ? "Paylaşıldı"
+                    : isScheduled
+                      ? `Plan: ${plan?.scheduled_time ?? slot.time_baku}`
+                      : draft
+                        ? "Hazır"
+                        : "Yoxlanılır";
+                  const badgeTone = isTicked || draft
+                    ? "border-emerald-400/35 bg-emerald-500/25 text-emerald-200"
+                    : isScheduled
+                      ? "border-sky-400/35 bg-sky-500/25 text-[#8CC4FF]"
+                      : "border-amber-400/35 bg-amber-500/25 text-amber-200";
+                  const titleText = slot.is_info_day
+                    ? draft?.title || slot.info_topic || "Məlumat Günü Videosu"
+                    : draft?.title || "Yeni elan gözlənilir";
+                  const staggerClass = idx === 0 ? "stagger-2" : idx === 1 ? "stagger-3" : "stagger-4";
+
+                  return (
+                    <div
+                      key={`${slot.date_baku}-${slot.niche}-${idx}`}
+                      className={`studio-enter ${staggerClass} exec-card-interactive group flex flex-col overflow-hidden rounded-xl border ${
+                        isTicked
+                          ? "border-emerald-400/30 bg-emerald-400/[0.04]"
+                          : isCurrent
+                            ? "border-[#E5B968]/50 bg-white/[0.055] shadow-[0_0_28px_-14px_rgba(229,185,104,0.5)]"
+                            : "border-white/[0.12] bg-white/[0.045]"
+                      }`}
+                    >
+                      {/* Photo / Studio Frame */}
+                      <div className="relative h-40 xl:h-44 w-full overflow-hidden bg-[#14171B] outline outline-1 -outline-offset-1 outline-white/10">
+                        <img
+                          src={
+                            draft?.thumbnail_url ||
+                            (slot.niche === "LUXURY"
+                              ? "/preview/port-baku.jpg"
+                              : slot.niche === "AFFORDABLE"
+                                ? "/preview/nerimanov.jpg"
+                                : "/preview/ag-seher.jpg")
+                          }
+                          alt={titleText}
+                          className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05] ${
+                            draft?.thumbnail_url ? "" : "opacity-80"
+                          }`}
+                        />
+                        <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/60 to-transparent" />
+
+                        <div className="absolute left-2.5 right-2.5 top-2.5 flex items-center justify-between gap-2">
+                          <span className="rounded-md border border-white/10 bg-black/65 px-2 py-0.5 font-mono text-[11.5px] font-bold text-white tabular-nums backdrop-blur-md">
+                            {displayTime}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold backdrop-blur-md ${badgeTone}`}
+                          >
+                            {isTicked || draft ? (
+                              <CheckCircle2 className="h-3 w-3 shrink-0" />
+                            ) : (
+                              <Clock className="h-3 w-3 shrink-0" />
+                            )}
+                            <span>{badgeLabel}</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Clean Editorial Caption & Controls */}
+                      <div className="flex flex-1 flex-col justify-between gap-2.5 px-3.5 py-3 text-[11.5px]">
+                        <div className="space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="truncate text-[13.5px] font-bold text-white leading-snug">
+                              {titleText}
+                            </span>
+                            {!slot.is_info_day && draft?.price_azn ? (
+                              <span className="shrink-0 font-mono text-[12px] font-bold text-[#F3D999] tabular-nums">
+                                {draft.price_azn.toLocaleString("en-US").replace(/,/g, " ")} ₼
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-[#AEB6BE]">
+                            <span className="truncate font-mono text-[10.5px] text-[#9CA29C]">
+                              {slot.account_handle} · TT {tt} / IG {ig}
+                            </span>
+                            <span className="shrink-0 font-mono text-[10px] text-[#8E969E]">
+                              {draft?.bina_id
+                                ? `#${draft.bina_id}`
+                                : slot.is_info_day
+                                  ? "Məlumat"
+                                  : "Boş"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {!slot.is_info_day && !draft && retryReports[slot.niche] && (
+                          <p
+                            className={`text-[10.5px] leading-snug ${
+                              retryReports[slot.niche].status === "found"
+                                ? "text-emerald-300"
+                                : retryReports[slot.niche].status === "error"
+                                  ? "text-rose-300"
+                                  : retryReports[slot.niche].status === "searching"
+                                    ? "text-[#8CC4FF]"
+                                    : "text-amber-200"
+                            }`}
+                          >
+                            {retryReports[slot.niche].message}
+                          </p>
+                        )}
+
+                        <div className="space-y-1.5 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                          {slot.is_info_day ? (
+                            !isTicked && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSharePackTarget({
+                                    binaId: draft?.bina_id || "",
+                                    niche: slot.niche,
+                                    accountHandle: slot.account_handle,
+                                    title:
+                                      draft?.title ||
+                                      slot.info_topic ||
+                                      "Məlumat Günü Videosu",
+                                    isInfoDay: !draft?.bina_id,
+                                    infoTopic: slot.info_topic ?? null,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-sky-400/30 bg-sky-400/[0.12] px-2 py-1 text-[10.5px] font-semibold text-[#8CC4FF] hover:bg-sky-400/20 active:scale-[0.96] transition-[background-color,transform] duration-150"
+                              >
+                                <span>TT + IG</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </button>
+                            )
+                          ) : draft ? (
+                            <>
+                              <Link
+                                href={`/listings/${draft.bina_id}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-400/[0.12] px-2 py-1 text-[10.5px] font-semibold text-emerald-200 hover:bg-emerald-400/20 active:scale-[0.96] transition-[background-color,transform] duration-150"
+                              >
+                                <span>Video</span>
+                                <ArrowRight className="h-2.5 w-2.5" />
+                              </Link>
+                              {!isTicked && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSharePackTarget({
+                                      binaId: draft.bina_id,
+                                      niche: slot.niche,
+                                      accountHandle: slot.account_handle,
+                                      title: draft.title,
+                                      priceAzn: draft.price_azn ?? null,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.12] bg-white/[0.06] px-2 py-1 text-[10.5px] font-medium text-[#D2D7DC] hover:border-[#E5B968]/40 hover:text-[#F3D999] active:scale-[0.96] transition-[border-color,color,transform] duration-150"
+                                >
+                                <span>TT + IG</span>
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                </button>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                disabled={retryingNiche !== null}
+                                onClick={() => void handleRetryMissingNiche(slot.niche)}
+                                className="inline-flex items-center gap-1 rounded-md border border-amber-400/30 bg-amber-400/[0.12] px-2 py-1 text-[10.5px] font-semibold text-amber-200 hover:bg-amber-400/20 active:scale-[0.96] transition-[background-color,transform] duration-150 disabled:opacity-50"
+                              >
+                                <RefreshCw
+                                  className={`h-2.5 w-2.5 ${
+                                    retryingNiche === slot.niche ? "animate-spin" : ""
+                                  }`}
+                                />
+                                <span>
+                                  {retryingNiche === slot.niche ? "Yoxlanılır..." : "Yoxla"}
+                                </span>
+                              </button>
+                              <Link
+                                href={`/listings?niche=${slot.niche}`}
+                                className="inline-flex items-center gap-1 rounded-md bg-[#E5B968] px-2 py-1 text-[10.5px] font-bold text-[#13171A] hover:brightness-110 active:scale-[0.96] transition-[filter,transform] duration-150"
+                              >
+                                <span>Elan Seç</span>
+                              </Link>
+                            </>
+                          )}
+
+                          {!isTicked && (
+                            <button
+                              type="button"
+                              disabled={tickBusyNiche === slotKey}
+                              onClick={() => {
+                                if (isPickerOpen) {
+                                  setSchedulePickerNiche(null);
+                                } else {
+                                  setSchedulePickerNiche(slotKey);
+                                  setScheduleTimeDraft(
+                                    plan?.scheduled_time ||
+                                      plan?.recommended_time ||
+                                      slot.time_baku
+                                  );
+                                }
+                              }}
+                              className={`ml-auto inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-semibold active:scale-[0.96] transition-[border-color,background-color,color,transform] duration-150 ${
+                                isScheduled
+                                  ? "border-sky-400/40 bg-sky-400/15 text-[#8CC4FF]"
+                                  : "border-white/[0.12] bg-white/[0.05] text-[#AEB6BE] hover:text-white"
+                              }`}
+                            >
+                              <Clock className="h-2.5 w-2.5" />
+                              <span>{isScheduled ? "Dəyiş" : "Plan"}</span>
+                            </button>
+                          )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={tickBusyNiche === slotKey}
+                            onClick={() =>
+                              handleToggleSlotTick(slot.date_baku, slot.niche, slot.slot_key)
+                            }
+                            className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold active:scale-[0.97] transition-[border-color,background-color,color,transform] duration-150 ${
+                              isTicked
+                                ? "border-emerald-400/40 bg-emerald-400/15 text-emerald-200"
+                                : "border-white/[0.12] bg-white/[0.045] text-[#D2D7DC] hover:border-emerald-400/35 hover:bg-emerald-400/[0.09] hover:text-emerald-200"
+                            }`}
+                          >
+                            <CheckCircle2 className="h-3 w-3 shrink-0" />
+                            <span>{isTicked ? "Paylaşıldı ✓" : "Paylaşdım"}</span>
+                          </button>
+                        </div>
+
+                        {isPickerOpen && !isTicked && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/10 p-2 text-[11px]">
+                            <input
+                              type="time"
+                              value={scheduleTimeDraft}
+                              onChange={(e) => setScheduleTimeDraft(e.target.value)}
+                              className="rounded border border-sky-400/35 bg-[#121519]/80 px-1.5 py-0.5 font-mono text-[11px] text-white outline-none focus:border-[#E5B968]"
+                            />
+                            <button
+                              type="button"
+                              disabled={tickBusyNiche === slotKey || !scheduleTimeDraft}
+                              onClick={() =>
+                                handleConfirmScheduledTime(
+                                  slot.date_baku,
+                                  slot.niche,
+                                  scheduleTimeDraft,
+                                  slot.slot_key
+                                )
+                              }
+                              className="rounded bg-[#E5B968] px-2 py-0.5 font-bold text-[#13171A]"
+                            >
+                              Təsdiq
+                            </button>
+                            {isScheduled && (
+                              <button
+                                type="button"
+                                disabled={tickBusyNiche === slotKey}
+                                onClick={() =>
+                                  handleToggleScheduledTick(
+                                    slot.date_baku,
+                                    slot.niche,
+                                    null,
+                                    slot.slot_key
+                                  )
+                                }
+                                className="rounded border border-rose-400/35 bg-rose-500/15 px-1.5 py-0.5 text-rose-200"
+                              >
+                                Sil
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {(liveFlowActive || now3Busy) && liveFlow && (
+              <LiveRenderPipeline flow={liveFlow} />
+            )}
+          </section>
+        </div>
+
+        {/* RIGHT 4 COLS: Golden AI Gündəlik Tövsiyə + Şərh və Broker Axını */}
+        <div className="flex flex-col gap-5 lg:col-span-4 min-w-0">
+          {/* Golden Glass AI Gündəlik Tövsiyə (AI Video Hazırlıq Raporu) */}
+          <section
+            className={`studio-enter stagger-4 p-5 ${
+              renderReportAi.tone === "urgent"
+                ? "exec-card exec-card-interactive border-rose-400/35 bg-rose-500/[0.08]"
+                : "exec-card-gold"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15">
+                  <Zap className="h-3.5 w-3.5 text-[#F3D999] fill-[#F3D999]/30" />
+                </span>
+                <h2 className="text-[15.5px] font-bold text-white">
+                  AI Gündəlik Tövsiyə
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5B968]/35 bg-[#E5B968]/20 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wide text-[#F3D999]">
+                <span className="studio-gold-rim h-1.5 w-1.5 rounded-full bg-[#F3D999]" />
+                {now3Busy || liveFlowActive || renderReportAi.loading
+                  ? "ANALİZ"
+                  : "CANLI"}
+              </span>
+            </div>
+
             {renderReportAi.loading && !renderReportAi.headline ? (
-              <p className="text-xs text-slate-400">
+              <p className="mt-2.5 text-[13px] text-[#D8DEE4]">
                 {kpi.queuedJobs > 0 || liveFlowActive
                   ? "Worker hazırda videonu yığır (hazırlanır)..."
                   : "Hazırlıq vəziyyəti yoxlanılır..."}
               </p>
             ) : (
               <>
-                <p className="text-sm font-medium text-slate-100">
+                <p className="mt-2.5 text-[13.5px] font-semibold leading-snug text-white">
                   {renderReportAi.headline}
                 </p>
-                <p className="text-[13px] text-slate-300">
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-[#E8ECE5]/90">
                   {renderReportAi.detail}
                 </p>
               </>
             )}
+
             {(() => {
               const infoSlots = (initialRoadmap?.rolling_7d_slots ?? []).filter(
                 (s) => s.is_info_day
@@ -1760,7 +2345,9 @@ export function DashboardClient({
               const nextDate = infoSlots[0].date_baku;
               const sameDay = infoSlots.filter((s) => s.date_baku === nextDate);
               const readyCount = sameDay.filter(
-                (s) => (s.ready_drafts_count ?? 0) > 0 || Boolean(s.suggested_draft?.bina_id)
+                (s) =>
+                  (s.ready_drafts_count ?? 0) > 0 ||
+                  Boolean(s.suggested_draft?.bina_id)
               ).length;
               const totalCount = Math.min(3, sameDay.length);
               const bakuToday = initialRoadmap?.baku_today ?? "";
@@ -1777,442 +2364,446 @@ export function DashboardClient({
                   ? "Sabah"
                   : nextDate.slice(5);
               return (
-                <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                <div className="mt-3">
                   <span
-                    className={`rounded-full border px-2 py-0.5 font-semibold ${
+                    className={`inline-flex rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${
                       readyCount >= totalCount
-                        ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
-                        : "border-sky-400/35 bg-sky-500/15 text-sky-200"
+                        ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                        : "border-sky-400/35 bg-sky-500/15 text-[#8CC4FF]"
                     }`}
                   >
-                    {whenLabel} Məlumat günü ({nextDate.slice(5)}) • {readyCount}/{totalCount}{" "}
-                    {readyCount >= totalCount ? "hazırdır ✓" : "hazır deyil"}
+                    {whenLabel} Məlumat günü ({nextDate.slice(5)}) • {readyCount}/
+                    {totalCount} {readyCount >= totalCount ? "hazırdır ✓" : "hazır deyil"}
                   </span>
                 </div>
               );
             })()}
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              copilot?.openAgentHub("analitika", {
-                initialPrompt: renderReportAi.headline
-                  ? `Video hazırlığı raporunu müzakirə edək: "${renderReportAi.headline} ${renderReportAi.detail}". Nə edək?`
-                  : "Çatışmayan videolarla bağlı vəziyyətə baxaq.",
-                autoSend: true,
-                freshThread: false,
-              })
-            }
-            className="inline-flex items-center gap-1.5 self-start sm:self-center shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gold-300 hover:bg-gold-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 transition-colors duration-150 motion-reduce:transition-none"
-          >
-            <span>Qərargahda Danış</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
 
-        {(liveFlowActive || now3Busy) && liveFlow && (
-          <LiveRenderPipeline flow={liveFlow} />
-        )}
-      </div>
+            <button
+              type="button"
+              onClick={() =>
+                copilot?.openAgentHub("analitika", {
+                  initialPrompt: renderReportAi.headline
+                    ? `Video hazırlığı raporunu müzakirə edək: "${renderReportAi.headline} ${renderReportAi.detail}". Nə edək?`
+                    : "Çatışmayan videolarla bağlı vəziyyətə baxaq.",
+                  autoSend: true,
+                  freshThread: false,
+                })
+              }
+              className="mt-3.5 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#F3D999] hover:text-white transition"
+            >
+              <span>AI Qərargahında müzakirə et</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
+          </section>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="exec-card p-4">
-          <p className="text-xs text-slate-400">Açıq / Gecikmiş Tapşırıq</p>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-slate-50">
-              {visibleTasks.length}
-            </span>
-            {overdueTasks.length > 0 && (
-              <span className="text-xs font-medium text-rose-400">
-                ({overdueTasks.length} gecikmiş)
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="exec-card p-4">
-          <p className="text-xs text-slate-400">Şübhəli Təkrar Gözləyən</p>
-          <p className="mt-2 text-2xl font-bold text-amber-300">
-            {duplicates.length}
-          </p>
-        </div>
-        <div className="exec-card p-4">
-          <p className="text-xs text-slate-400">Aktiv Elanlar (bina.az)</p>
-          <p className="mt-2 text-2xl font-bold text-emerald-300">
-            {kpi.activeListings}
-          </p>
-        </div>
-        <div className="exec-card p-4">
-          <p className="text-xs text-slate-400">Açıq Müştəri / Növbə</p>
-          <p className="mt-2 text-2xl font-bold text-gold-300">
-            {kpi.openLeads}{" "}
-            <span className="text-sm font-normal text-slate-400">
-              / {kpi.queuedJobs} iş
-            </span>
-          </p>
-        </div>
-      </div>
-
-      <SocialSyncAlertBanner health={initialRoadmap?.social_sync_health} />
-
-      {/* AI Gündəlik Baxış — 3 Geniş Kart (Bu gün: Tapşırıqlar, Videolar, Hesablar) */}
-      <AiBriefCards
-        scope="daily"
-        sectionTitle="AI Gündəlik Baxış"
-        requestPayload={dailyBriefPayload}
-        snapshotKey={snapshotFingerprint}
-        fallback={dailyFallback}
-      />
-
-      {/* Bugünkü Tapşırıq Kokpiti */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7 exec-card border-gold-500/30 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-gold-500/10 p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Video className="h-4 w-4 text-gold-300" />
-              <h2 className="text-sm font-bold text-slate-100">
-                Tapşırıq Kokpiti — Bugünkü Paylaşımlar
-              </h2>
-              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300">
-                min. +{MIN_SCHEDULE_LEAD_MINUTES} dəq (IG limiti 20 dəq) • 2 saat fasilə
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/analytics?tab=roadmap"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-gold-300 hover:text-gold-200"
+          {/* Compact Studio Şərh və Broker Axını */}
+          <section className="exec-card exec-card-interactive studio-enter stagger-5 p-5 space-y-3 flex-1">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <MessageSquare className="h-4 w-4 text-[#8CC4FF] shrink-0" />
+                <h2 className="text-[15.5px] font-bold text-white truncate">
+                  Şərh və Broker Axını
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof document !== "undefined") {
+                    document
+                      .getElementById("comment-tasks-panel")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }
+                }}
+                className="font-mono text-[11.5px] text-[#F3D999] hover:text-white transition-colors shrink-0"
               >
-                <span>Yol Xəritəsi</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                Hamısı ↗
+              </button>
+            </div>
+
+            {(() => {
+              const recentCommented = (
+                liveStatsPulse.roadmap?.commented_recent_publications ?? []
+              ).slice(0, 2);
+              const recentLead = initialOpenLeads[0] ?? null;
+              if (recentCommented.length === 0 && !recentLead) {
+                return (
+                  <div className="rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-3 text-xs text-[#9CA29C]">
+                    Yeni şərh və ya aktiv broker sorğusu yoxdur.
+                  </div>
+                );
+              }
+              return (
+                <div className="divide-y divide-white/[0.06]">
+                  {recentCommented.map((c, i) => {
+                    const isTt = String(c.channel || "")
+                      .toUpperCase()
+                      .includes("TIKTOK");
+                    return (
+                      <button
+                        key={`sig-c-${c.account_handle}-${c.date_baku}-${i}`}
+                        type="button"
+                        onClick={() => {
+                          if (typeof document !== "undefined") {
+                            document
+                              .getElementById("comment-tasks-panel")
+                              ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                          }
+                        }}
+                        className="w-full text-left py-2.5 px-1.5 rounded-lg transition hover:bg-white/[0.04]"
+                      >
+                        <div className="flex items-center justify-between text-[11.5px]">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-white truncate">
+                              {c.account_handle}
+                            </span>
+                            <span
+                              className={`font-medium shrink-0 ${
+                                isTt ? "text-[#8CC4FF]" : "text-[#F3D999]"
+                              }`}
+                            >
+                              · {isTt ? "TikTok" : "Instagram"}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[11px] text-[#8E969E] shrink-0">
+                            {c.time_baku}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-[#D2D7DC] leading-snug truncate">
+                          {c.comments} şərh · {c.listing_title || c.district || "Yeni video"}
+                        </p>
+                      </button>
+                    );
+                  })}
+                  {recentLead && (
+                    <Link
+                      href="/leads"
+                      className="block py-2.5 px-1.5 rounded-lg transition hover:bg-white/[0.04]"
+                    >
+                      <div className="flex items-center justify-between text-[11.5px]">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-semibold text-white truncate">
+                            {recentLead.client_name || recentLead.phone_normalized || "Alıcı"}
+                          </span>
+                          <span className="font-medium text-emerald-300 shrink-0">
+                            · WhatsApp
+                          </span>
+                        </div>
+                        <span className="font-mono text-[11px] text-[#F3D999] shrink-0 tabular-nums">
+                          {recentLead.budget_max_azn
+                            ? formatAzn(recentLead.budget_max_azn)
+                            : "CRM"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[12px] text-[#D2D7DC] leading-snug truncate">
+                        {(recentLead.preferred_districts ?? []).join(", ") || "Bakı"} · Broker təqibi
+                      </p>
+                    </Link>
+                  )}
+                  <Link
+                    href="/leads"
+                    className="group/leads flex items-center justify-between pt-2.5 px-1.5 text-[11.5px] font-medium text-[#C8D0D8] transition-colors hover:text-[#F3D999]"
+                  >
+                    <span>Müştəri CRM &amp; bütün sorğular</span>
+                    <ArrowRight className="h-3.5 w-3.5 text-[#F3D999] transition-transform duration-150 group-hover/leads:translate-x-0.5" />
+                  </Link>
+                </div>
+              );
+            })()}
+          </section>
+        </div>
+      </div>
+
+      {/* Row 3: 3-Column Balanced Full-Screen Bento (Elan Vitrini + Sosial Dinamika + Elan Axını) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch studio-enter stagger-5">
+        {/* bina.az Elan Vitrini */}
+        <section className="exec-card lg:col-span-4 p-5 flex flex-col justify-between min-w-0">
+          <div>
+            <div className="flex items-center justify-between pb-3.5">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[15.5px] font-bold text-white">
+                  bina.az Elan Vitrini
+                </h2>
+                <span className="rounded-md border border-white/[0.10] bg-white/[0.08] px-2 py-0.5 font-mono text-[11px] text-[#D2D7DC] tabular-nums">
+                  {kpi.activeListings}
+                </span>
+              </div>
+              <Link
+                href="/listings"
+                className="group/link inline-flex items-center gap-1 text-[12px] font-semibold text-[#F3D999] hover:text-white transition-colors duration-150"
+              >
+                <span>Hamısı</span>
+                <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5" />
               </Link>
             </div>
-          </div>
 
-          {todaySlots.length === 0 ? (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
-              {initialRoadmap
-                ? "Bu günün planlaşdırılmış video paylaşımları tamamlanıb."
-                : "Yol Xəritəsi məlumatı mövcud deyil."}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {todaySlots.map((slot, idx) => {
-                const draft = slot.suggested_draft;
-                const slotKey = slot.slot_key || slot.niche;
-                const tt = slot.platform_times?.TIKTOK || slot.time_baku;
-                const ig = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
-                const isTicked =
-                  dailyTicks.includes(slotKey) ||
-                  (!slot.slot_key && dailyTicks.includes(slot.niche)) ||
-                  slot.platforms_remaining.length === 0;
-                const isScheduled =
-                  !isTicked &&
-                  (scheduledTicks.includes(slotKey) ||
-                    (!slot.slot_key && scheduledTicks.includes(slot.niche)));
-                const plan = schedulePlan[slotKey] ?? schedulePlan[slot.niche];
-                const isPickerOpen = schedulePickerNiche === slotKey;
-                const isCurrent =
-                  !isTicked &&
-                  !isScheduled &&
-                  (initialRoadmap?.today_next_slot?.slot_key || initialRoadmap?.today_next_slot?.niche) === slotKey &&
-                  initialRoadmap?.today_next_slot?.date_baku === slot.date_baku;
-                return (
-                  <div
-                    key={`${slot.date_baku}-${slot.niche}-${idx}`}
-                    className={`flex flex-col gap-2.5 rounded-xl border px-3.5 py-2.5 transition ${
-                      isTicked
-                        ? "border-emerald-500/35 bg-emerald-500/5"
-                        : isCurrent
-                          ? "border-gold-400/60 bg-obsidian-950/90"
-                          : "border-slate-800 bg-obsidian-950/80"
-                    }`}
+            {initialShowcaseListings.length === 0 ? (
+              <div className="rounded-xl border border-white/10 bg-white/[0.045] px-4 py-6 text-center text-xs text-[#9CA29C]">
+                Aktiv elan vitrini yüklənir və ya mövcud deyil.
+              </div>
+            ) : (
+              <div className="divide-y divide-white/[0.06]">
+                {initialShowcaseListings.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/listings/${item.bina_id}`}
+                    className="group/row flex items-center gap-3 py-2.5 px-1.5 rounded-lg transition hover:bg-white/[0.04]"
                   >
-                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-mono font-bold text-gold-300">
-                          {slot.account_handle}
-                        </span>
-                        <span className="text-slate-200 font-medium">
-                          {slot.window_label || `${slot.time_baku} Bakı`}
-                        </span>
-                        <span className="font-mono text-[11px] text-slate-400">
-                          TT {tt} / IG {ig}
-                        </span>
-                        {isTicked ? (
-                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                            Paylaşıldı ✓
-                          </span>
-                        ) : isScheduled ? (
-                          <span className="rounded-full border border-sky-500/35 bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-                            Planlaşdırıldı: {plan?.scheduled_time ?? slot.time_baku} ⏰
-                          </span>
-                        ) : plan ? (
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
-                              plan.overflows_day
-                                ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
-                                : "border-gold-500/40 bg-gold-500/15 text-gold-200"
-                            }`}
-                          >
-                            {plan.overflows_day
-                              ? "Sabaha saxla"
-                              : `Bu saata planlaşdır: ${plan.recommended_time}`}
-                          </span>
-                        ) : null}
-                        {!isTicked && !isScheduled && slot.platforms_completed.length > 0 && slot.platforms_remaining.length > 0 && (
-                          <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
-                            1/2 Paylaşılıb ({slot.platforms_remaining[0] === "TIKTOK" ? "TT qalır" : "IG qalır"})
-                          </span>
-                        )}
-                        {slot.is_info_day && (
-                          <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                            Məlumat Günü
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {slot.is_info_day
-                          ? `Mövzu: ${draft?.title || slot.info_topic || "Məlumat videosu"}`
-                          : draft
-                            ? `#${draft.bina_id} • ${draft.title}${draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}`
-                            : retryReports[slot.niche]?.message ||
-                              "Filtrlərə uyğun yeni elan tapılmadı — dərin axtarış üçün «Yenidən yoxla» bas."}
-                      </div>
-                      {!slot.is_info_day && !draft && retryReports[slot.niche] && (
-                        <div
-                          className={`text-[10px] font-medium ${
-                            retryReports[slot.niche].status === "found"
-                              ? "text-emerald-300"
-                              : retryReports[slot.niche].status === "error"
-                                ? "text-rose-300"
-                                : retryReports[slot.niche].status === "searching"
-                                  ? "text-sky-300"
-                                  : "text-amber-300"
-                          }`}
-                        >
-                          {retryReports[slot.niche].status === "searching"
-                            ? "⏳ Axtarış gedir..."
-                            : retryReports[slot.niche].status === "found"
-                              ? "✓ Hazırlandı"
-                              : retryReports[slot.niche].status === "empty"
-                                ? "Nəticə: uyğun elan çıxmadı"
-                                : "Xəta baş verdi"}
+                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#14171B] outline outline-1 -outline-offset-1 outline-white/10">
+                      {item.thumbnail_url ? (
+                        <img
+                          src={item.thumbnail_url}
+                          alt={item.title || item.location || "Elan şəkli"}
+                          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover/row:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[#8E969E]">
+                          <Building2 className="h-4 w-4" />
                         </div>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {slot.is_info_day ? (
-                        !isTicked && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSharePackTarget({
-                                binaId: draft?.bina_id || "",
-                                niche: slot.niche,
-                                accountHandle: slot.account_handle,
-                                title:
-                                  draft?.title ||
-                                  slot.info_topic ||
-                                  "Məlumat Günü Videosu",
-                                isInfoDay: !draft?.bina_id,
-                                infoTopic: slot.info_topic ?? null,
-                              })
-                            }
-                            title="Məlumat videosu mətnini hazırla və TikTok + Instagram aç"
-                            className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/25"
-                          >
-                            <span>TT + IG Aç</span>
-                            <ExternalLink className="h-3 w-3" />
-                          </button>
-                        )
-                      ) : draft ? (
-                        <>
-                          <Link
-                            href={`/listings/${draft.bina_id}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
-                          >
-                            <span>Videoya Bax</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
-                          {!isTicked && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSharePackTarget({
-                                  binaId: draft.bina_id,
-                                  niche: slot.niche,
-                                  accountHandle: slot.account_handle,
-                                  title: draft.title,
-                                  priceAzn: draft.price_azn ?? null,
-                                })
-                              }
-                              title="Video, qapaq və mətni hazırla — sonra TikTok + Instagram aç"
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200"
-                            >
-                              <span>TT + IG Aç</span>
-                              <ExternalLink className="h-3 w-3" />
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            disabled={retryingNiche !== null}
-                            onClick={() => void handleRetryMissingNiche(slot.niche)}
-                            title="bina.az-da daha dərin səhifələri (6 səh / 80 elan) yoxla"
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 disabled:opacity-50"
-                          >
-                            <RefreshCw
-                              className={`h-3.5 w-3.5 ${
-                                retryingNiche === slot.niche ? "animate-spin" : ""
-                              }`}
-                            />
-                            <span>
-                              {retryingNiche === slot.niche ? "Yoxlanılır..." : "Yenidən yoxla"}
-                            </span>
-                          </button>
-                          <Link
-                            href={`/listings?niche=${slot.niche}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-gold-500 px-2.5 py-1.5 text-xs font-bold text-obsidian-950 hover:bg-gold-400"
-                          >
-                            <span>Elan Seç</span>
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </Link>
-                        </>
-                      )}
-
-                      {!isTicked && (
-                        <button
-                          type="button"
-                          disabled={tickBusyNiche === slotKey}
-                          onClick={() => {
-                            if (isPickerOpen) {
-                              setSchedulePickerNiche(null);
-                            } else {
-                              setSchedulePickerNiche(slotKey);
-                              setScheduleTimeDraft(
-                                plan?.scheduled_time ||
-                                  plan?.recommended_time ||
-                                  slot.time_baku
-                              );
-                            }
-                          }}
-                          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                            isScheduled
-                              ? "border-sky-500/50 bg-sky-500/20 text-sky-200 hover:bg-sky-500/30"
-                              : "border-slate-700 bg-obsidian-900 text-slate-300 hover:border-sky-500/40 hover:text-sky-200"
-                          }`}
-                        >
-                          <Clock className="h-3.5 w-3.5" />
-                          <span>
-                            {isScheduled
-                              ? `${plan?.scheduled_time ?? ""} • Dəyiş`
-                              : "Planlaşdırdım"}
-                          </span>
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={tickBusyNiche === slotKey}
-                        onClick={() => handleToggleSlotTick(slot.date_baku, slot.niche, slot.slot_key)}
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                          isTicked
-                            ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
-                            : "border-slate-700 bg-obsidian-900 text-slate-200 hover:border-emerald-500/40 hover:text-emerald-200"
-                        }`}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>{isTicked ? "Paylaşıldı" : "Paylaşdım"}</span>
-                      </button>
-                    </div>
-                    </div>
-
-                    {isPickerOpen && !isTicked && (
-                      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs">
-                        <span className="text-sky-200 font-medium">
-                          Planlaşdırılan saat (Bakı):
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="shrink-0 font-mono text-[10.5px] text-[#8E969E]">
+                          #{item.bina_id}
                         </span>
-                        <input
-                          type="time"
-                          value={scheduleTimeDraft}
-                          onChange={(e) => setScheduleTimeDraft(e.target.value)}
-                          className="rounded-md border border-sky-500/40 bg-obsidian-950 px-2 py-1 font-mono text-xs text-slate-100 outline-none focus:border-gold-400"
-                        />
-                        <button
-                          type="button"
-                          disabled={tickBusyNiche === slotKey || !scheduleTimeDraft}
-                          onClick={() =>
-                            handleConfirmScheduledTime(
-                              slot.date_baku,
-                              slot.niche,
-                              scheduleTimeDraft,
-                              slot.slot_key
-                            )
-                          }
-                          className="rounded-md bg-sky-500 px-2.5 py-1 font-bold text-obsidian-950 hover:bg-sky-400 disabled:opacity-50"
-                        >
-                          Təsdiqlə
-                        </button>
-                        {isScheduled && (
-                          <button
-                            type="button"
-                            disabled={tickBusyNiche === slotKey}
-                            onClick={() =>
-                              handleToggleScheduledTick(slot.date_baku, slot.niche, null, slot.slot_key)
-                            }
-                            className="rounded-md border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 font-semibold text-rose-200 hover:bg-rose-500/25"
-                          >
-                            Sil
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setSchedulePickerNiche(null)}
-                          className="ml-auto text-slate-400 hover:text-slate-200"
-                        >
-                          Bağla
-                        </button>
+                        <span className="truncate text-[13px] font-semibold text-white">
+                          {item.title || item.location || "Elan"}
+                        </span>
                       </div>
-                    )}
-                  </div>
+                      <div className="mt-0.5 truncate text-[11px] text-[#9CA29C]">
+                        {[
+                          item.rooms ? `${item.rooms} otaq` : null,
+                          item.area ? `${item.area} m²` : null,
+                          item.floor && item.floors
+                            ? `${item.floor}/${item.floors}`
+                            : item.location,
+                          item.has_bill_of_sale ? "Kupçalı" : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") || "bina.az elanı"}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 text-right tabular-nums">
+                      <div className="font-mono text-[13px] font-bold text-[#F3D999]">
+                        {formatAzn(item.price_azn_normalized)}
+                      </div>
+                      {item.drop_azn && item.drop_azn > 0 ? (
+                        <div className="inline-flex items-center justify-end gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-300">
+                          <TrendingDown className="h-3 w-3 shrink-0" />
+                          <span>-{formatAzn(item.drop_azn)}</span>
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-[#AEB6BE]">
+                          {item.status_label}
+                        </div>
+                      )}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Sosial Media Dinamikası (Real 7-day Animated SVG Chart) */}
+        <section className="exec-card exec-card-interactive lg:col-span-4 flex flex-col justify-between p-5 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-[15.5px] font-bold text-white">
+                Sosial Media Dinamikası
+              </h2>
+              <div className="mt-1 flex flex-wrap items-baseline gap-2 tabular-nums">
+                <span className="font-mono text-[24px] font-bold leading-none text-white">
+                  {activeChartPoint
+                    ? `${((activeChartPoint.igViews + activeChartPoint.ttViews) / 1000).toFixed(1)}K`
+                    : totalViewsCompact}
+                </span>
+                <span className="text-[12px] font-semibold text-emerald-300">
+                  {activeChartPoint
+                    ? `${activeChartPoint.dayLabel} · IG ${activeChartPoint.igViews.toLocaleString("en-US")} · TT ${activeChartPoint.ttViews.toLocaleString("en-US")}`
+                    : "son 7 gün baxış"}
+                </span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-3 text-[11px] font-medium text-[#AEB6BE]">
+              <span className="inline-flex items-center gap-1.5 text-[#F3D999]">
+                <span className="h-0.5 w-3 rounded-full bg-[#E5B968]" />
+                IG
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                <span className="h-0.5 w-3 rounded-full bg-[#34D399]" />
+                TT
+              </span>
+            </div>
+          </div>
+
+          <div className="w-full pt-3">
+            {(() => {
+              const chartPeak = Math.max(
+                1,
+                ...chartModel.series.map((s) => Math.max(s.igViews, s.ttViews))
+              );
+              const fmtTick = (n: number) =>
+                n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}K` : String(Math.round(n));
+              return (
+            <svg
+              viewBox="0 0 420 148"
+              className="h-[168px] w-full overflow-visible"
+              role="img"
+              aria-label="Son 7 günün sosial media baxış qrafiki"
+              onMouseLeave={() => setHoveredChartIdx(null)}
+            >
+              <defs>
+                <linearGradient id="studioGoldFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#E5B968" stopOpacity="0.34" />
+                  <stop offset="100%" stopColor="#E5B968" stopOpacity="0.01" />
+                </linearGradient>
+                <linearGradient id="studioEmeraldFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#34D399" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#34D399" stopOpacity="0.01" />
+                </linearGradient>
+              </defs>
+              {[
+                { y: 24, label: fmtTick(chartPeak) },
+                { y: 64, label: fmtTick(chartPeak / 2) },
+                { y: 104, label: "0" },
+              ].map((tick) => (
+                <g key={tick.y}>
+                  <line
+                    x1="14"
+                    y1={tick.y}
+                    x2="386"
+                    y2={tick.y}
+                    stroke="rgba(255,255,255,0.06)"
+                    strokeDasharray="3 4"
+                  />
+                  <text
+                    x="414"
+                    y={tick.y + 3}
+                    textAnchor="end"
+                    className="fill-[#8E969E] font-mono text-[9px]"
+                  >
+                    {tick.label}
+                  </text>
+                </g>
+              ))}
+              {hoveredChartIdx !== null && chartModel.igPts[hoveredChartIdx] && (
+                <line
+                  x1={chartModel.igPts[hoveredChartIdx].x}
+                  y1="16"
+                  x2={chartModel.igPts[hoveredChartIdx].x}
+                  y2="114"
+                  stroke="rgba(229,185,104,0.35)"
+                  strokeDasharray="2 3"
+                />
+              )}
+              <path d={chartModel.ttArea} fill="url(#studioEmeraldFill)" className="chart-area-reveal" />
+              <path d={chartModel.igArea} fill="url(#studioGoldFill)" className="chart-area-reveal" />
+              <path
+                d={chartModel.igLine}
+                pathLength={1}
+                fill="none"
+                stroke="#E5B968"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                className="chart-line-draw"
+              />
+              <path
+                d={chartModel.ttLine}
+                pathLength={1}
+                fill="none"
+                stroke="#34D399"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                className="chart-line-draw-delayed"
+              />
+              {chartModel.series.map((p, idx) => {
+                const igPt = chartModel.igPts[idx];
+                const ttPt = chartModel.ttPts[idx];
+                const isActivePt = hoveredChartIdx === idx;
+                return (
+                  <g
+                    key={p.dateBaku}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredChartIdx(idx)}
+                  >
+                    <rect
+                      x={igPt.x - 24}
+                      y="10"
+                      width="48"
+                      height="128"
+                      fill="transparent"
+                    />
+                    <circle
+                      cx={igPt.x}
+                      cy={igPt.y}
+                      r={isActivePt ? 4.8 : 2.6}
+                      fill="#E5B968"
+                      stroke="#191D22"
+                      strokeWidth={isActivePt ? 2 : 1}
+                      className="transition-[r] duration-150 ease-out"
+                    />
+                    <circle
+                      cx={ttPt.x}
+                      cy={ttPt.y}
+                      r={isActivePt ? 4.2 : 2.2}
+                      fill="#34D399"
+                      stroke="#191D22"
+                      strokeWidth={isActivePt ? 2 : 1}
+                      className="transition-[r] duration-150 ease-out"
+                    />
+                    <text
+                      x={igPt.x}
+                      y="136"
+                      textAnchor="middle"
+                      className={`font-mono text-[10px] transition-colors duration-150 ${
+                        isActivePt ? "fill-[#F3D999] font-bold" : "fill-[#9CA29C]"
+                      }`}
+                    >
+                      {p.dayLabel}
+                    </text>
+                  </g>
                 );
               })}
-            </div>
-          )}
-        </div>
+            </svg>
+              );
+            })()}
 
-        <div className="lg:col-span-5 exec-card p-5 space-y-3">
+            <div className="mt-1 flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] font-mono tabular-nums text-[#AEB6BE]">
+              <span>
+                IG: <strong className="text-[#F3D999]">{chartModel.totalIg.toLocaleString("en-US")}</strong>
+              </span>
+              <span>
+                TT: <strong className="text-emerald-300">{chartModel.totalTt.toLocaleString("en-US")}</strong>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Elan & Dəyişiklik Axını (Liveness Check + Alerts) */}
+        <section className="exec-card lg:col-span-4 p-5 space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-100">
-                Paylaşılmış Elanlarda Dəyişikliklər
+            <div className="flex items-center gap-2 min-w-0">
+              <CheckCircle2 className="h-4 w-4 text-[#F3D999] shrink-0" />
+              <h2 className="text-[15.5px] font-bold text-white truncate">
+                Elan &amp; Dəyişiklik Axını
               </h2>
-              {livenessMeta.checkedToday ? (
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                  ✓ Bu gün yoxlanılıb{livenessMeta.timeBaku ? ` (${livenessMeta.timeBaku})` : ""}
-                </span>
-              ) : (
-                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                  Bu gün yoxlanılmayıb
-                </span>
-              )}
             </div>
-
             <button
               type="button"
               disabled={livenessBusy}
               onClick={handleRunLivenessCheck}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-[border-color,background-color,color,transform] duration-150 ease-out active:scale-[0.96] disabled:opacity-60 ${
                 livenessMeta.checkedToday
-                  ? "border border-slate-700 bg-obsidian-900 text-slate-200 hover:border-slate-500"
-                  : "bg-gold-500 text-obsidian-950 hover:bg-gold-400"
+                  ? "border border-white/[0.12] bg-white/[0.06] text-[#D2D7DC] hover:bg-white/[0.10]"
+                  : "bg-[#E5B968] text-[#13171A] hover:brightness-110"
               }`}
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${livenessBusy ? "animate-spin" : ""}`}
+                className={`h-3 w-3 ${livenessBusy ? "animate-spin" : ""}`}
               />
               <span>
                 {livenessBusy
@@ -2222,6 +2813,17 @@ export function DashboardClient({
                     : "Elanları Yoxla"}
               </span>
             </button>
+          </div>
+
+          <div className="flex items-center justify-between text-[11px] text-[#9CA29C]">
+            <span>Paylaşılan elanların canlı vəziyyəti</span>
+            {livenessMeta.checkedToday ? (
+              <span className="text-emerald-300 font-medium">
+                ✓ Bu gün {livenessMeta.timeBaku ?? ""}
+              </span>
+            ) : (
+              <span className="text-amber-200 font-medium">Yoxlanılmayıb</span>
+            )}
           </div>
 
           <button
@@ -2235,66 +2837,55 @@ export function DashboardClient({
                 freshThread: false,
               })
             }
-            className={`w-full text-left rounded-xl border p-4 transition hover:brightness-110 cursor-pointer space-y-1.5 ${
+            className={`w-full text-left rounded-r-xl border-l-2 py-2.5 pl-3 pr-2 transition hover:bg-white/[0.04] cursor-pointer space-y-1 ${
               livenessAi.tone === "urgent"
-                ? "border-rose-500/40 bg-rose-500/10"
+                ? "border-rose-400 bg-rose-500/[0.06]"
                 : livenessAi.tone === "attention"
-                  ? "border-amber-500/40 bg-amber-500/10"
-                  : "border-emerald-500/30 bg-obsidian-950/70"
+                  ? "border-[#E5B968] bg-[#E5B968]/[0.05]"
+                  : "border-[#E5B968]/50 bg-white/[0.025]"
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200">
-                <Bot className="h-3.5 w-3.5 text-gold-300" />
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                <Bot className="h-3.5 w-3.5 text-[#F3D999]" />
                 <span>AI Menecer Rəyi</span>
               </span>
               {livenessAi.loading && (
-                <span className="text-[11px] text-sky-300 animate-pulse">
-                  Analiz edilir...
-                </span>
+                <span className="text-[#8CC4FF] animate-pulse">Analiz...</span>
               )}
             </div>
             {livenessAi.loading && !livenessAi.headline ? (
-              <p className="text-xs text-slate-400">Vəziyyət yoxlanılır...</p>
+              <p className="text-xs text-[#9CA29C]">Vəziyyət yoxlanılır...</p>
             ) : (
               <>
-                <p className="text-sm font-medium text-slate-100">
+                <p className="text-[12.5px] font-medium text-white">
                   {livenessAi.headline}
                 </p>
-                <p className="text-[13px] leading-relaxed text-slate-300">
+                <p className="text-[11.5px] leading-snug text-[#D2D7DC]">
                   {livenessAi.detail}
                 </p>
               </>
             )}
-            <div className="pt-1 flex justify-end">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-gold-300">
-                <span>Qərargahda Danış</span>
-                <ArrowRight className="h-3 w-3" />
-              </span>
-            </div>
           </button>
 
           {(publishedRemovedAlerts.length > 0 || publishedPriceDrops.length > 0) && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {publishedRemovedAlerts.map((ev) => (
                 <div
                   key={ev.id}
-                  className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 space-y-2 text-xs"
+                  className="rounded-xl border border-rose-400/30 bg-rose-500/[0.08] p-3 space-y-2 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-rose-200">
                       ❌ #{ev.listings?.bina_id} satılıb / silinib
                     </span>
-                    <span className="text-[10px] text-rose-300">Videonu silmə!</span>
+                    <span className="text-[10px] text-rose-300">Silmə!</span>
                   </div>
-                  <p className="text-[11px] text-slate-300">
-                    Baxışları qorumaq üçün kommenti kopyalayıb videonun altına pinlə:
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleCopySoldComment(ev.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/40 bg-obsidian-950/80 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 hover:bg-obsidian-900"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-[#121519]/70 px-2.5 py-1 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/20"
                     >
                       <Copy className="h-3 w-3" />
                       <span>
@@ -2307,7 +2898,7 @@ export function DashboardClient({
                       type="button"
                       disabled={busyId === `dismiss-${ev.id}`}
                       onClick={() => handleDismissListingEvent(ev.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-emerald-200 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-[#E8ECE5] hover:border-emerald-400/40 hover:text-emerald-200 disabled:opacity-50"
                     >
                       <CheckCircle2 className="h-3 w-3" />
                       <span>{busyId === `dismiss-${ev.id}` ? "..." : "Etdim ✓"}</span>
@@ -2337,55 +2928,68 @@ export function DashboardClient({
                     : `📌 Yeniləmə: Elanın qiyməti endirilib (${newP > 0 ? formatAzn(newP) : "yeni qiymət"}). Ətraflı məlumat üçün DM yazın.`;
                 const isQueued = Boolean(ev.listing_id && queuedRenderIds[ev.listing_id]);
                 const isCopied = copiedId === `pin-${ev.id}`;
-                const pubLinks = ev.listing_id ? (publishedLinksByListing[ev.listing_id] ?? []) : [];
-                const accountHandle = pubLinks.find((p) => p.account_handle)?.account_handle ?? null;
-                const ttLink = pubLinks.find((p) => p.channel === "TIKTOK")?.post_url ?? null;
-                const igLink = pubLinks.find((p) => p.channel === "INSTAGRAM_REELS")?.post_url ?? null;
+                const pubLinks = ev.listing_id
+                  ? (publishedLinksByListing[ev.listing_id] ?? [])
+                  : [];
+                const accountHandle =
+                  pubLinks.find((p) => p.account_handle)?.account_handle ?? null;
+                const ttLink =
+                  pubLinks.find((p) => p.channel === "TIKTOK")?.post_url ?? null;
+                const igLink =
+                  pubLinks.find((p) => p.channel === "INSTAGRAM_REELS")?.post_url ??
+                  null;
                 return (
                   <div
                     key={ev.id}
-                    className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3 space-y-2 text-xs"
+                    className="rounded-xl border border-emerald-400/30 bg-emerald-500/[0.08] p-3 space-y-2 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold text-emerald-200">
-                        🔥 #{ev.listings?.bina_id} qiyməti düşdü ({Number(ev.price_delta_pct).toFixed(1)}%)
+                        🔥 #{ev.listings?.bina_id} ({Number(ev.price_delta_pct).toFixed(1)}%)
                         {accountHandle && (
-                          <span className="ml-1.5 rounded bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] font-mono text-slate-300 border border-slate-700">
+                          <span className="ml-1.5 rounded border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#D2D7DC]">
                             {accountHandle}
                           </span>
                         )}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-200">
-                        {oldP > 0 ? formatAzn(oldP) : "—"} → {newP > 0 ? formatAzn(newP) : "—"}
+                      <span className="font-mono text-[11px] text-white">
+                        {oldP > 0 ? formatAzn(oldP) : "—"} →{" "}
+                        {newP > 0 ? formatAzn(newP) : "—"}
                       </span>
                     </div>
-                    <p className="rounded-lg border border-slate-800 bg-obsidian-950/70 px-2.5 py-1.5 text-[11px] text-slate-300 select-all">
+                    <p className="rounded-lg border border-white/10 bg-[#121519]/60 px-2.5 py-1.5 text-[11px] text-[#D2D7DC] select-all">
                       {pinCommentText}
                     </p>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
                           if (typeof navigator !== "undefined" && navigator.clipboard) {
                             void navigator.clipboard.writeText(pinCommentText);
                             setCopiedId(`pin-${ev.id}`);
-                            setTimeout(() => setCopiedId((prev) => (prev === `pin-${ev.id}` ? null : prev)), 2500);
+                            setTimeout(
+                              () =>
+                                setCopiedId((prev) =>
+                                  prev === `pin-${ev.id}` ? null : prev
+                                ),
+                              2500
+                            );
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-1.5 text-[11px] font-bold text-gold-200 hover:bg-gold-500/25"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 px-2.5 py-1 text-[11px] font-bold text-[#F3D999] hover:bg-[#E5B968]/25"
                       >
                         <CheckCircle2 className="h-3 w-3" />
-                        <span>{isCopied ? "Şərh Kopyalandı ✓" : "Pinlənəcək Şərhi Kopyala"}</span>
+                        <span>{isCopied ? "Kopyalandı ✓" : "Şərhi Kopyala"}</span>
                       </button>
                       {ttLink && (
                         <a
                           href={ttLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25"
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-400/[0.12] px-2 py-1 text-[11px] font-semibold text-[#8CC4FF]"
                         >
-                          <span>TikTok Aç</span>
-                          <ExternalLink className="h-3 w-3" />
+                          <span>TT</span>
+                          <ExternalLink className="h-2.5 w-2.5" />
                         </a>
                       )}
                       {igLink && (
@@ -2393,10 +2997,10 @@ export function DashboardClient({
                           href={igLink}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-pink-500/40 bg-pink-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-pink-200 hover:bg-pink-500/25"
+                          className="inline-flex items-center gap-1 rounded-lg border border-pink-400/35 bg-pink-400/[0.12] px-2 py-1 text-[11px] font-semibold text-pink-200"
                         >
-                          <span>IG Aç</span>
-                          <ExternalLink className="h-3 w-3" />
+                          <span>IG</span>
+                          <ExternalLink className="h-2.5 w-2.5" />
                         </a>
                       )}
                       {ev.listing_id && (
@@ -2404,21 +3008,24 @@ export function DashboardClient({
                           type="button"
                           disabled={isQueued || busyId === `render-${ev.listing_id}`}
                           onClick={() =>
-                            handleQueueDiscountVideo(ev.listing_id!, ev.listings?.bina_id)
+                            handleQueueDiscountVideo(
+                              ev.listing_id!,
+                              ev.listings?.bina_id
+                            )
                           }
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold disabled:opacity-60 ${
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold disabled:opacity-60 ${
                             isSmallDrop
-                              ? "border border-emerald-500/35 bg-obsidian-900/70 text-emerald-300 hover:bg-emerald-500/15"
-                              : "bg-emerald-500 text-obsidian-950 hover:bg-emerald-400"
+                              ? "border border-emerald-400/35 bg-white/[0.05] text-emerald-300"
+                              : "bg-emerald-400 text-[#13171A] hover:brightness-110"
                           }`}
                         >
                           <RefreshCw className="h-3 w-3" />
                           <span>
                             {isQueued
-                              ? "Növbəyə Göndərildi"
+                              ? "Növbədə"
                               : busyId === `render-${ev.listing_id}`
-                                ? "Göndərilir..."
-                                : "Endirim videosu yarat"}
+                                ? "..."
+                                : "Endirim videosu"}
                           </span>
                         </button>
                       )}
@@ -2426,7 +3033,7 @@ export function DashboardClient({
                         type="button"
                         disabled={busyId === `dismiss-${ev.id}`}
                         onClick={() => handleDismissListingEvent(ev.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-obsidian-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-emerald-500/50 hover:text-emerald-200 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2 py-1 text-[11px] font-semibold text-[#E8ECE5] hover:border-emerald-400/40 hover:text-emerald-200 disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-3 w-3" />
                         <span>{busyId === `dismiss-${ev.id}` ? "..." : "Etdim ✓"}</span>
@@ -2437,34 +3044,142 @@ export function DashboardClient({
               })}
             </div>
           )}
+        </section>
+      </div>
+
+      <SocialSyncAlertBanner health={initialRoadmap?.social_sync_health} />
+
+      {/* AI Gündəlik Baxış — Unified 3-Column Editorial Strip */}
+      <div className="studio-enter stagger-7">
+        <AiBriefCards
+          scope="daily"
+          sectionTitle="AI Gündəlik Baxış"
+          requestPayload={dailyBriefPayload}
+          snapshotKey={snapshotFingerprint}
+          fallback={dailyFallback}
+        />
+      </div>
+
+      {/* Row 5: Unified 12-Column Broadcast Telemetry Console (İzləyicilər + Bugünkü Videolar + Köhnə Videolar) */}
+      <section className="exec-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] studio-enter stagger-8">
+        <div className="lg:col-span-3 min-w-0">
+          <FollowersRailCard pulse={liveStatsPulse} />
+        </div>
+        <div className="lg:col-span-5 min-w-0">
+          <TodayVideosRailCard pulse={liveStatsPulse} />
+        </div>
+        <div className="lg:col-span-4 min-w-0">
+          <OlderVideosRailCard pulse={liveStatsPulse} />
         </div>
       </section>
 
-      <div className="2xl:hidden">
-        <LiveStatsPulseWidget initialRoadmap={initialRoadmap} />
-      </div>
+      {visibleTasks.length === 0 && duplicates.length === 0 ? (
+        <div className="studio-enter stagger-8 grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+          <div className="lg:col-span-8 min-w-0">
+            <CommentTasksPanel roadmap={liveStatsPulse.roadmap} />
+          </div>
+          <section className="lg:col-span-4 min-w-0 space-y-3">
+            <div className="exec-card p-5 space-y-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-[15px] font-bold text-white">
+                  <TrendingDown className="h-4 w-4 text-emerald-400 shrink-0" />
+                  <span>Son Qiymət Dəyişiklikləri</span>
+                </h2>
+                <span className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-0.5 font-mono text-[10.5px] text-[#AEB6BE] tabular-nums">
+                  {initialPriceAlerts.length}
+                </span>
+              </div>
+              {initialPriceAlerts.length === 0 ? (
+                <div className="rounded-xl border border-white/[0.08] bg-white/[0.035] px-4 py-3 text-xs text-[#AEB6BE]">
+                  Son dövrdə qeydə alınmış qiymət dəyişikliyi yoxdur.
+                </div>
+              ) : (
+                <div className="divide-y divide-white/[0.06]">
+                  {initialPriceAlerts.map((ev) => {
+                    const oldP = Number(
+                      ev.old_value_json?.price_azn ??
+                        ev.old_value_json?.price_azn_normalized ??
+                        ev.old_value_json?.price ??
+                        0
+                    );
+                    const newP = Number(
+                      ev.new_value_json?.price_azn ??
+                        ev.new_value_json?.price_azn_normalized ??
+                        ev.new_value_json?.price ??
+                        0
+                    );
+                    const delta = ev.price_delta_pct;
+                    const isDrop = delta !== null && Number(delta) < 0;
+                    const isDone = Boolean(dismissedEventIds[ev.id]);
+                    return (
+                      <div
+                        key={ev.id}
+                        className={`py-3 first:pt-1 last:pb-1 space-y-1.5 transition-opacity ${
+                          isDone ? "opacity-60" : ""
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          {ev.listings ? (
+                            <Link
+                              href={`/listings/${ev.listings.bina_id}`}
+                              className={`text-xs font-semibold text-[#F3D999] hover:underline ${
+                                isDone ? "line-through" : ""
+                              }`}
+                            >
+                              Elan #{ev.listings.bina_id}
+                            </Link>
+                          ) : (
+                            <span className="text-xs text-[#AEB6BE]">Elan</span>
+                          )}
+                          {delta !== null && (
+                            <span
+                              className={`font-mono text-[11px] font-bold tabular-nums ${
+                                isDrop ? "text-emerald-300" : "text-rose-300"
+                              }`}
+                            >
+                              {Number(delta) > 0 ? "+" : ""}
+                              {Number(delta).toFixed(1)}%
+                            </span>
+                          )}
+                        </div>
+                        {ev.listings?.title && (
+                          <p className="text-xs text-[#E8ECE5] line-clamp-1">
+                            {ev.listings.title}
+                          </p>
+                        )}
+                        <div className="flex items-center gap-2 text-sm font-semibold tabular-nums">
+                          <span className="text-[#8E969E] line-through text-xs">
+                            {oldP > 0 ? formatAzn(oldP) : "—"}
+                          </span>
+                          <span className="text-[#8E969E]">→</span>
+                          <span className="text-[#F3F5F7]">
+                            {newP > 0 ? formatAzn(newP) : "—"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      ) : (
+        <>
+          <CommentTasksPanel roadmap={liveStatsPulse.roadmap} />
 
-      <CommentTasksPanel roadmap={liveStatsPulse.roadmap} />
-
-      {/* Main 2-column Layout */}
-      <div
-        className={`grid gap-6 ${
-          visibleTasks.length > 0 || duplicates.length > 0
-            ? "lg:grid-cols-3"
-            : "grid-cols-1"
-        }`}
-      >
+          {/* Main 2-column Layout */}
+          <div className="grid gap-6 lg:grid-cols-3">
         {/* Left 2 Columns: Follow-Up Queue & Duplicates (shown only when items exist) */}
-        {(visibleTasks.length > 0 || duplicates.length > 0) && (
         <section className="space-y-4 lg:col-span-2">
           {visibleTasks.length > 0 && (
           <>
           <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-100">
-              <CalendarClock className="h-5 w-5 text-gold-400" />
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-[#F3F5F7]">
+              <CalendarClock className="h-5 w-5 text-[#E5B968]" />
               <span>Gecikmiş və Bugünkü Follow-Up-lar</span>
             </h2>
-            <span className="text-xs text-slate-400">Bakı vaxtı (UTC+4)</span>
+            <span className="text-xs text-[#AEB6BE]">Bakı vaxtı (UTC+4)</span>
           </div>
 
           <div className="space-y-3">
@@ -2477,8 +3192,8 @@ export function DashboardClient({
                     key={task.id}
                     className={`exec-card p-4 transition ${
                       overdue
-                        ? "border-rose-500/40 bg-rose-950/15"
-                        : "hover:border-slate-700"
+                        ? "border-rose-400/40 bg-rose-500/[0.08]"
+                        : "hover:border-white/25"
                     }`}
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -2496,17 +3211,17 @@ export function DashboardClient({
                             <StatusBadge label="Gecikmiş" tone="rose" />
                           )}
                           {task.snooze_count > 0 && (
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-[11px] text-[#8E969E]">
                               • {task.snooze_count}x təxirə salınıb
                             </span>
                           )}
                         </div>
 
-                        <p className="text-sm font-semibold text-slate-100">
+                        <p className="text-sm font-semibold text-[#F3F5F7]">
                           {task.title}
                         </p>
 
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#AEB6BE]">
                           <span
                             className={
                               overdue ? "font-medium text-rose-300" : ""
@@ -2518,7 +3233,7 @@ export function DashboardClient({
                           {task.buyer_leads && (
                             <Link
                               href="/leads"
-                              className="text-gold-300 hover:underline"
+                              className="text-[#F3D999] hover:underline"
                             >
                               Müştəri: {task.buyer_leads.client_name}
                             </Link>
@@ -2550,7 +3265,7 @@ export function DashboardClient({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleTaskAction(task, "snooze_3h")}
-                          className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-obsidian-850 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-amber-500/40 hover:text-amber-200 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-[#D2D7DC] transition hover:border-amber-400/40 hover:text-amber-200 disabled:opacity-50"
                         >
                           <Clock className="h-3.5 w-3.5" />
                           <span>+3 saat</span>
@@ -2559,7 +3274,7 @@ export function DashboardClient({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleTaskAction(task, "tomorrow")}
-                          className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-obsidian-850 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-gold-500/40 hover:text-gold-300 disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-[#D2D7DC] transition hover:border-[#E5B968]/40 hover:text-[#F3D999] disabled:opacity-50"
                         >
                           <span>Sabaha</span>
                         </button>
@@ -2575,7 +3290,7 @@ export function DashboardClient({
           {/* Duplicate Review Cards */}
           {duplicates.length > 0 && (
           <div className="pt-4 space-y-3">
-            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-100">
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-[#F3F5F7]">
               <CopyCheck className="h-5 w-5 text-amber-400" />
               <span>Şübhəli Təkrar Elan Təsdiqi ({duplicates.length})</span>
             </h2>
@@ -2608,7 +3323,7 @@ export function DashboardClient({
                         </div>
                         <Link
                           href={`/listings/${pair.candidate.bina_id}`}
-                          className="inline-flex items-center gap-1 text-xs text-gold-300 hover:underline"
+                          className="inline-flex items-center gap-1 text-xs text-[#F3D999] hover:underline"
                         >
                           <span>Detala bax</span>
                           <ExternalLink className="h-3 w-3" />
@@ -2616,31 +3331,31 @@ export function DashboardClient({
                       </div>
 
                       <div className="grid gap-3 sm:grid-cols-2 text-xs">
-                        <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 p-3 space-y-1">
-                          <p className="font-semibold text-slate-300">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.045] p-3 space-y-1">
+                          <p className="font-semibold text-[#D2D7DC]">
                             Namizəd (#{pair.candidate.bina_id})
                           </p>
-                          <p className="text-slate-100 line-clamp-1">
+                          <p className="text-white line-clamp-1">
                             {pair.candidate.title || "Başlıq yoxdur"}
                           </p>
-                          <p className="text-gold-300 font-semibold">
+                          <p className="text-[#F3D999] font-semibold">
                             {formatAzn(pair.candidate.price_azn_normalized)}
                           </p>
-                          <p className="text-slate-400">
+                          <p className="text-[#9CA29C]">
                             {pair.candidate.location || "—"} •{" "}
                             {pair.candidate.rooms ?? "?"} otaq •{" "}
                             {pair.candidate.area ?? "?"} m² • Mərtəbə{" "}
                             {pair.candidate.floor ?? "?"}
                           </p>
                           {pair.candidate.owner_phone_raw && (
-                            <p className="font-mono text-slate-400">
+                            <p className="font-mono text-[#9CA29C]">
                               Tel: {pair.candidate.owner_phone_raw}
                             </p>
                           )}
                         </div>
 
-                        <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 p-3 space-y-1">
-                          <p className="font-semibold text-slate-300">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.045] p-3 space-y-1">
+                          <p className="font-semibold text-[#D2D7DC]">
                             Mövcud Orijinal{" "}
                             {pair.original ? `(#${pair.original.bina_id})` : ""}
                           </p>
@@ -2652,23 +3367,23 @@ export function DashboardClient({
                               >
                                 {pair.original.title || "Başlıq yoxdur"}
                               </Link>
-                              <p className="text-gold-300 font-semibold">
+                              <p className="text-[#F3D999] font-semibold">
                                 {formatAzn(pair.original.price_azn_normalized)}
                               </p>
-                              <p className="text-slate-400">
+                              <p className="text-[#AEB6BE]">
                                 {pair.original.location || "—"} •{" "}
                                 {pair.original.rooms ?? "?"} otaq •{" "}
                                 {pair.original.area ?? "?"} m² • Mərtəbə{" "}
                                 {pair.original.floor ?? "?"}
                               </p>
                               {pair.original.owner_phone_raw && (
-                                <p className="font-mono text-slate-400">
+                                <p className="font-mono text-[#AEB6BE]">
                                   Tel: {pair.original.owner_phone_raw}
                                 </p>
                               )}
                             </>
                           ) : (
-                            <p className="text-slate-500">
+                            <p className="text-[#8E969E]">
                               Orijinal elan məlumatı tapılmadı.
                             </p>
                           )}
@@ -2706,17 +3421,16 @@ export function DashboardClient({
           </div>
           )}
         </section>
-        )}
 
         {/* Right Column: Recent Price Drops */}
         <section className="space-y-4">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-100">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-[#F3F5F7]">
             <TrendingDown className="h-5 w-5 text-emerald-400" />
             <span>Son Qiymət Dəyişiklikləri</span>
           </h2>
 
           {initialPriceAlerts.length === 0 ? (
-            <div className="exec-card p-5 text-xs text-slate-400">
+            <div className="exec-card p-5 text-xs text-[#AEB6BE]">
               Son dövrdə qeydə alınmış qiymət dəyişikliyi yoxdur.
             </div>
           ) : (
@@ -2749,14 +3463,14 @@ export function DashboardClient({
                       {ev.listings ? (
                         <Link
                           href={`/listings/${ev.listings.bina_id}`}
-                          className={`text-xs font-semibold text-gold-300 hover:underline ${
+                          className={`text-xs font-semibold text-[#F3D999] hover:underline ${
                             isDone ? "line-through" : ""
                           }`}
                         >
                           Elan #{ev.listings.bina_id}
                         </Link>
                       ) : (
-                        <span className={`text-xs text-slate-400 ${isDone ? "line-through" : ""}`}>
+                        <span className={`text-xs text-[#AEB6BE] ${isDone ? "line-through" : ""}`}>
                           Elan
                         </span>
                       )}
@@ -2777,8 +3491,8 @@ export function DashboardClient({
 
                     {ev.listings?.title && (
                       <p
-                        className={`text-xs text-slate-200 line-clamp-1 ${
-                          isDone ? "line-through text-slate-400" : ""
+                        className={`text-xs text-[#E8ECE5] line-clamp-1 ${
+                          isDone ? "line-through text-[#AEB6BE]" : ""
                         }`}
                       >
                         {ev.listings.title}
@@ -2790,17 +3504,17 @@ export function DashboardClient({
                         isDone ? "line-through" : ""
                       }`}
                     >
-                      <span className="text-slate-500 line-through text-xs">
+                      <span className="text-[#8E969E] line-through text-xs">
                         {oldP > 0 ? formatAzn(oldP) : "—"}
                       </span>
-                      <span className="text-slate-500">→</span>
+                      <span className="text-[#8E969E]">→</span>
                       <span className="text-slate-50">
                         {newP > 0 ? formatAzn(newP) : "—"}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-[#8E969E]">
                         {formatBakuDateTime(ev.created_at)}
                       </p>
                       {isDrop && ev.listing_id && (
@@ -2837,9 +3551,9 @@ export function DashboardClient({
                         .slice(0, 3);
                       if (matchingLeads.length === 0) return null;
                       return (
-                        <div className="border-t border-slate-800/70 pt-2 space-y-1.5">
+                        <div className="border-t border-white/10 pt-2 space-y-1.5">
                           <p className="text-[11px] font-semibold text-sky-300">
-                            {matchingLeads.length} uyğun müştəri var — 1 kliklə WhatsApp at:
+                            {matchingLeads.length} uyğun müştəri var — 1 kliklə WhatsApp göndər:
                           </p>
                           <div className="flex flex-wrap gap-1.5">
                             {matchingLeads.map((lead) => {
@@ -2870,18 +3584,13 @@ export function DashboardClient({
           )}
         </section>
       </div>
+        </>
+      )}
 
       <SharePackModal
         target={sharePackTarget}
         onClose={() => setSharePackTarget(null)}
       />
-      </div>
-
-      {/* Right Gutter: Today's & Older Videos (separate cards) */}
-      <aside className="hidden 2xl:block space-y-4">
-        <TodayVideosRailCard pulse={liveStatsPulse} />
-        <OlderVideosRailCard pulse={liveStatsPulse} />
-      </aside>
 
       {/* Interactive Entry Toast Notification */}
       <LiveStatsDeltaToast pulse={liveStatsPulse} />

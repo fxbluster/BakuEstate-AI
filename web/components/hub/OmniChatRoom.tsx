@@ -243,17 +243,17 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
   };
 
   return (
-    <div className="flex h-full flex-col bg-obsidian-950">
+    <div className="flex h-full flex-col bg-transparent">
       {/* Executive Command Radar & Council Status HUD */}
-      <div className="border-b border-slate-800/80 bg-gradient-to-r from-obsidian-950 via-obsidian-900 to-obsidian-950 p-3">
+      <div className="border-b border-white/[0.10] bg-white/[0.03] p-3">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-[11px] font-bold tracking-wider uppercase text-gold-400">
+            <span className="text-[11px] font-bold tracking-wider uppercase text-[#F3D999]">
               İcraçı Şura Mərkəzi (Executive Council)
             </span>
           </div>
-          <span className="rounded bg-gold-500/10 border border-gold-500/20 px-2 py-0.5 text-[9px] font-mono text-gold-300">
+          <span className="rounded bg-[#E5B968]/15 border border-[#E5B968]/25 px-2 py-0.5 text-[9px] font-mono text-[#F3D999]">
             Müdir Dispetçeri
           </span>
         </div>
@@ -271,9 +271,9 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
               <div className="truncate">
                 <div className="flex items-center gap-1">
                   <span className="text-xs">{spec.icon}</span>
-                  <span className="text-[11px] font-bold text-slate-100">{spec.name}</span>
+                  <span className="text-[11px] font-bold text-white">{spec.name}</span>
                 </div>
-                <div className="text-[9px] text-slate-400 truncate">{spec.role}</div>
+                <div className="text-[9px] text-[#AEB6BE] truncate">{spec.role}</div>
               </div>
               <ArrowRight className="h-3 w-3 shrink-0 opacity-60" />
             </button>
@@ -291,7 +291,7 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
 
       {/* Error Banner with FAILED state + retry */}
       {errorMessage && (
-        <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 p-2 text-xs text-rose-300">
+        <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-500/15 p-2 text-xs text-rose-200">
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
             {failedTurn && (
@@ -315,7 +315,7 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
       )}
 
       {/* Contextual Quick-Action Pills */}
-      <div className="border-t border-slate-800/60 bg-obsidian-900/40 px-3 pt-2">
+      <div className="border-t border-white/[0.10] bg-white/[0.025] px-3 pt-2">
         <SpecialistRoomPills
           persona="mudir"
           disabled={isLoading}
@@ -324,22 +324,22 @@ export function OmniChatRoom({ onSwitchPersona }: OmniChatRoomProps) {
       </div>
 
       {/* Input Box Footer */}
-      <div className="p-3 bg-obsidian-900/80 border-t border-slate-800/80">
-        <div className="relative flex items-center rounded-xl border border-gold-500/30 bg-obsidian-950 focus-within:border-gold-400/70 shadow-inner">
+      <div className="p-3 bg-white/[0.03] border-t border-white/[0.10]">
+        <div className="relative flex items-center rounded-xl border border-[#E5B968]/30 bg-[#121519]/75 focus-within:border-[#E5B968]/70 shadow-inner">
           <textarea
             rows={1}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Müdirə tapşırıq verin və ya vəziyyət sorğulayın... (Enter)"
-            className="flex-1 resize-none bg-transparent py-2.5 pl-3 pr-10 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none"
+            className="flex-1 resize-none bg-transparent py-2.5 pl-3 pr-10 text-xs text-slate-100 placeholder:text-[#8E969E] focus:outline-none"
           />
           <button
             type="button"
             aria-label="Mesaj göndər"
             disabled={!inputText.trim() || isLoading}
             onClick={() => handleSendMessage()}
-            className="absolute right-2 flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-r from-gold-500 to-amber-500 hover:from-gold-400 hover:to-amber-400 text-obsidian-950 shadow-sm transition disabled:opacity-40"
+            className="absolute right-2 flex h-7 w-7 items-center justify-center rounded-lg bg-[#E5B968] hover:brightness-110 text-[#13171A] shadow-sm transition disabled:opacity-40"
           >
             {isLoading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

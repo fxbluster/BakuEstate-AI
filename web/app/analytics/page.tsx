@@ -1,5 +1,6 @@
 import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getDemoAnalyticsProps, isLocalDemoMode } from "@/lib/local-demo-data";
 import {
   AnalyticsClient,
   type AnalyticsSummary,
@@ -51,6 +52,9 @@ export default async function AnalyticsPage({
       : params.tab === "roadmap"
         ? "roadmap"
         : "analytics";
+  if (isLocalDemoMode()) {
+    return <AnalyticsClient {...getDemoAnalyticsProps(initialTab)} />;
+  }
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
   const pageSize = Math.min(
     100,

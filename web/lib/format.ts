@@ -77,7 +77,7 @@ export function formatAzn(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return "—";
   }
-  const formatted = new Intl.NumberFormat("az-AZ", {
+  const formatted = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 0,
   }).format(Math.round(Number(value)));
   return `${formatted} ₼`;
@@ -90,7 +90,7 @@ export function formatPrice(
   if (price === null || price === undefined || Number.isNaN(Number(price))) {
     return "—";
   }
-  const formatted = new Intl.NumberFormat("az-AZ", {
+  const formatted = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 0,
   }).format(Math.round(Number(price)));
   const symbol = currency === "AZN" ? "₼" : currency === "USD" ? "$" : "€";
@@ -422,7 +422,7 @@ export function formatCompactNumber(value: number | null | undefined): string {
   if (n >= 1_000) {
     return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
   }
-  return n.toLocaleString("az-AZ");
+  return n.toLocaleString("en-US");
 }
 
 export const PUBLICATION_STATUS_META: Record<

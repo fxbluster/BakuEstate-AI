@@ -444,21 +444,21 @@ export function CopilotDrawer() {
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-sm transition-opacity animate-in fade-in duration-200">
       <div className="fixed inset-y-0 right-0 flex max-w-full pl-0 md:pl-10">
-        <div className="w-screen max-w-xl flex flex-col bg-obsidian-900 border-l border-slate-800/90 shadow-2xl">
+        <div className="w-screen max-w-xl flex flex-col border-l border-white/[0.14] bg-[#0C1014]/95 backdrop-blur-2xl shadow-2xl">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-4 bg-obsidian-950/70">
+          <div className="flex items-center justify-between border-b border-white/[0.12] px-5 py-4 bg-[#191D22]/60">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 text-obsidian-950 shadow-md">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#F3D999] to-[#E5B968] text-[#13171A] shadow-md">
                 <Sparkles className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                  <span>⚡ AI Qərargahı — Copilot</span>
-                  <span className="rounded-full bg-gold-500/20 border border-gold-500/40 px-2 py-0.5 text-[10px] font-semibold text-gold-300">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span>AI Qərargahı — Copilot</span>
+                  <span className="rounded-full bg-[#E5B968]/15 border border-[#E5B968]/35 px-2 py-0.5 text-[10px] font-semibold text-[#F3D999]">
                     24/7 Canlı
                   </span>
                 </h3>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[#AEB6BE]">
                   Sentinel Qalxanı & Görüş Debrief Mərkəzi
                 </p>
               </div>
@@ -466,21 +466,21 @@ export function CopilotDrawer() {
 
             <div className="flex items-center gap-2">
               {selectedLeadId && (
-                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono rounded-lg border border-slate-800 bg-obsidian-850 px-2 py-1 text-slate-300">
-                  <User className="h-3 w-3 text-gold-400" />
+                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono rounded-lg border border-white/[0.12] bg-white/[0.05] px-2 py-1 text-[#E8ECE5]">
+                  <User className="h-3 w-3 text-[#E5B968]" />
                   <span>#{selectedLeadId.slice(0, 6)}</span>
                 </span>
               )}
               {selectedListingId && (
-                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono rounded-lg border border-slate-800 bg-obsidian-850 px-2 py-1 text-slate-300">
-                  <Building2 className="h-3 w-3 text-emerald-400" />
+                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono rounded-lg border border-white/[0.12] bg-white/[0.05] px-2 py-1 text-[#E8ECE5]">
+                  <Building2 className="h-3 w-3 text-[#34D399]" />
                   <span>#{selectedListingId}</span>
                 </span>
               )}
               <button
                 type="button"
                 onClick={closeCopilot}
-                className="rounded-lg p-1.5 text-slate-400 hover:text-slate-100 hover:bg-obsidian-800 transition"
+                className="rounded-lg p-1.5 text-[#AEB6BE] hover:text-white hover:bg-white/[0.08] transition"
                 aria-label="Bağla"
               >
                 <X className="h-5 w-5" />
@@ -489,14 +489,14 @@ export function CopilotDrawer() {
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex border-b border-slate-800/80 bg-obsidian-950/40 p-1.5 gap-1.5">
+          <div className="flex border-b border-white/[0.10] bg-white/[0.025] p-1.5 gap-1.5">
             <button
               type="button"
               onClick={() => setActiveTab("shield")}
               className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-semibold transition ${
                 activeTab === "shield"
-                  ? "bg-gold-500/15 text-gold-300 border border-gold-500/30 shadow-sm"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-obsidian-850"
+                  ? "bg-[#E5B968]/15 text-[#F3D999] border border-[#E5B968]/35 shadow-sm"
+                  : "text-[#AEB6BE] hover:text-white hover:bg-white/[0.06] border border-transparent"
               }`}
             >
               <Shield className="h-4 w-4" />
@@ -508,8 +508,8 @@ export function CopilotDrawer() {
               onClick={() => setActiveTab("debrief")}
               className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-semibold transition ${
                 activeTab === "debrief"
-                  ? "bg-gold-500/15 text-gold-300 border border-gold-500/30 shadow-sm"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-obsidian-850"
+                  ? "bg-[#E5B968]/15 text-[#F3D999] border border-[#E5B968]/35 shadow-sm"
+                  : "text-[#AEB6BE] hover:text-white hover:bg-white/[0.06] border border-transparent"
               }`}
             >
               <Mic className="h-4 w-4" />
@@ -524,11 +524,11 @@ export function CopilotDrawer() {
                 {/* Input Textarea */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                      <FileEdit className="h-3.5 w-3.5 text-gold-400" />
+                    <label className="text-xs font-semibold text-[#F3F5F7] flex items-center gap-1.5">
+                      <FileEdit className="h-3.5 w-3.5 text-[#E5B968]" />
                       <span>Müştəri İsmarışı və ya Danışıq Qeydi:</span>
                     </label>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-[#AEB6BE]">
                       0ms Real-Time Sentinel
                     </span>
                   </div>
@@ -544,7 +544,7 @@ export function CopilotDrawer() {
 
                 {/* Instant Address Leak Detection Banner */}
                 {addressScan.hasLeak && (
-                  <div className="rounded-xl border border-rose-500/50 bg-rose-950/40 p-3.5 space-y-2.5 animate-in slide-in-from-top-1">
+                  <div className="rounded-xl border border-rose-400/35 bg-rose-500/[0.10] p-3.5 space-y-2.5 animate-in slide-in-from-top-1">
                     <div className="flex items-start gap-2.5">
                       <ShieldAlert className="h-5 w-5 text-rose-400 shrink-0 mt-0.5" />
                       <div className="space-y-1">
@@ -553,7 +553,7 @@ export function CopilotDrawer() {
                         </p>
                         <p className="text-[11px] text-rose-300 leading-relaxed">
                           Dəqiq ünvan detalları aşkarlandı:{" "}
-                          <span className="font-mono font-bold bg-rose-900/60 px-1 py-0.5 rounded">
+                          <span className="font-mono font-bold bg-rose-500/20 px-1 py-0.5 rounded">
                             {addressScan.leakedTokens.join(", ")}
                           </span>
                           . Müştəri vasitəçini kənarda qoyub birbaşa ünvana gedə bilər!
@@ -578,15 +578,15 @@ export function CopilotDrawer() {
 
                 {/* Instant Commission Shaving Detection Banner */}
                 {commissionScan.hasShaving && (
-                  <div className="rounded-xl border border-amber-500/50 bg-amber-950/40 p-3.5 flex items-start gap-2.5 animate-in slide-in-from-top-1">
+                  <div className="rounded-xl border border-amber-400/35 bg-amber-400/[0.10] p-3.5 flex items-start gap-2.5 animate-in slide-in-from-top-1">
                     <Zap className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
                     <div>
                       <p className="text-xs font-bold text-amber-200">
                         50–100 AZN Komissiya Endirimi Təzyiqi!
                       </p>
-                      <p className="text-[11px] text-amber-300/90 leading-relaxed">
+                      <p className="text-[11px] text-amber-200/90 leading-relaxed">
                         Müştəri xidmət haqqından imtina və ya kəskin endirim tələb edir:{" "}
-                        <span className="font-mono bg-amber-900/50 px-1 py-0.5 rounded">
+                        <span className="font-mono bg-amber-400/20 px-1 py-0.5 rounded">
                           {commissionScan.detectedTokens.join(", ")}
                         </span>
                         . Standart Sentinel reyestr və hüquqi təhlükəsizlik arqumenti tövsiyə olunur.
@@ -616,7 +616,7 @@ export function CopilotDrawer() {
                 </button>
 
                 {shieldError && (
-                  <div className="rounded-xl border border-rose-500/40 bg-rose-950/40 p-3 text-xs text-rose-300">
+                  <div className="rounded-xl border border-rose-400/35 bg-rose-500/[0.10] p-3 text-xs text-rose-200">
                     {shieldError}
                   </div>
                 )}
@@ -625,8 +625,8 @@ export function CopilotDrawer() {
                 {sentinelResult && (
                   <div className="space-y-3 pt-2">
                     {sentinelResult.commission_defense_rebuttal && (
-                      <div className="rounded-xl border border-amber-500/40 bg-obsidian-950/90 p-4 space-y-2.5 shadow-md">
-                        <div className="flex items-center justify-between text-xs font-bold text-amber-400">
+                      <div className="rounded-xl border border-amber-500/35 bg-[#121519]/60 backdrop-blur-md p-4 space-y-2.5 shadow-md">
+                        <div className="flex items-center justify-between text-xs font-bold text-amber-300">
                           <span className="flex items-center gap-1.5">
                             <Shield className="h-4 w-4 text-amber-400" />
                             <span>Komissiya Müdafiə Arqumenti (Baku Dialekt):</span>
@@ -643,7 +643,7 @@ export function CopilotDrawer() {
                           >
                             {copiedField === "sentinel_rebuttal" ? (
                               <>
-                                <Check className="h-3 w-3 text-emerald-400" />
+                                <Check className="h-3 w-3 text-[#34D399]" />
                                 <span>Kopyalandı!</span>
                               </>
                             ) : (
@@ -654,7 +654,7 @@ export function CopilotDrawer() {
                             )}
                           </button>
                         </div>
-                        <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap font-sans">
+                        <p className="text-xs text-[#F2F4F0] leading-relaxed whitespace-pre-wrap font-sans">
                           {sentinelResult.commission_defense_rebuttal}
                         </p>
                       </div>
@@ -664,23 +664,23 @@ export function CopilotDrawer() {
 
                 {/* Scribe WhatsApp Battlecard */}
                 {scribeResult && (
-                  <div className="rounded-xl border border-gold-500/40 bg-obsidian-950/95 p-4 space-y-3 shadow-lg animate-in slide-in-from-bottom-2">
+                  <div className="rounded-xl border border-[#E5B968]/35 bg-[#121519]/60 backdrop-blur-md p-4 space-y-3 shadow-lg animate-in slide-in-from-bottom-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-950/80 text-emerald-400 border border-emerald-500/30">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/15 text-[#34D399] border border-emerald-500/30">
                           <MessageCircle className="h-3.5 w-3.5" />
                         </span>
-                        <h4 className="text-xs font-bold text-gold-300">
+                        <h4 className="text-xs font-bold text-[#F3D999]">
                           {scribeResult.headline || "Scribe WhatsApp Qaralaması"}
                         </h4>
                       </div>
-                      <span className="font-mono text-[10px] text-slate-400 bg-obsidian-850 px-2 py-0.5 rounded border border-slate-800">
+                      <span className="font-mono text-[10px] text-[#AEB6BE] bg-white/[0.05] px-2 py-0.5 rounded border border-white/[0.12]">
                         {scribeResult.listing_code}
                       </span>
                     </div>
 
-                    <div className="rounded-xl border border-slate-800/80 bg-obsidian-900/90 p-3 space-y-2">
-                      <p className="text-xs text-slate-100 font-sans whitespace-pre-wrap leading-relaxed">
+                    <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3 space-y-2">
+                      <p className="text-xs text-white font-sans whitespace-pre-wrap leading-relaxed">
                         {scribeResult.draft_text}
                       </p>
                     </div>
@@ -725,17 +725,17 @@ export function CopilotDrawer() {
             {activeTab === "debrief" && (
               <div className="space-y-4">
                 {/* Voice / Text Options Description */}
-                <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/60 p-3.5 space-y-1">
-                  <p className="text-xs font-semibold text-slate-200">
+                <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3.5 space-y-1">
+                  <p className="text-xs font-semibold text-white">
                     Baxışdan sonra sürətli səsli və ya mətn debriefi:
                   </p>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                  <p className="text-[11px] text-[#AEB6BE] leading-relaxed">
                     Səs düyməsini sıxıb 45 saniyə ərzində danışın və ya mobil klaviaturanızın səsli diktəsindən istifadə edin.
                   </p>
                 </div>
 
                 {/* Push-to-Talk Audio Box */}
-                <div className="rounded-2xl border border-gold-500/30 bg-gradient-to-b from-obsidian-950 to-obsidian-900 p-5 text-center space-y-4 shadow-lg">
+                <div className="rounded-2xl border border-[#E5B968]/30 bg-white/[0.045] p-5 text-center space-y-4 shadow-lg">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <button
                       type="button"
@@ -744,7 +744,7 @@ export function CopilotDrawer() {
                       className={`relative flex h-20 w-20 items-center justify-center rounded-full transition shadow-xl ${
                         isRecording
                           ? "bg-rose-600 text-white animate-pulse ring-8 ring-rose-500/20"
-                          : "bg-gradient-to-br from-gold-400 to-gold-600 text-obsidian-950 hover:scale-105 active:scale-95"
+                          : "bg-gradient-to-br from-[#F3D999] to-[#E5B968] text-[#13171A] hover:scale-105 active:scale-95"
                       }`}
                       aria-label={isRecording ? "Səsi Dayandır" : "Səs Yazmağa Başla"}
                     >
@@ -756,10 +756,10 @@ export function CopilotDrawer() {
                     </button>
 
                     <div className="space-y-1">
-                      <p className="text-xs font-bold text-slate-100">
+                      <p className="text-xs font-bold text-white">
                         {isRecording ? "🔴 Səs Yazılır (Danışın)..." : "Mikrofonu Sıxın və Danışın"}
                       </p>
-                      <p className="font-mono text-xs text-gold-400">
+                      <p className="font-mono text-xs text-[#F3D999]">
                         {isRecording
                           ? `00:${recordSeconds < 10 ? "0" : ""}${recordSeconds} / 00:45`
                           : "Maksimum 45 saniyə"}
@@ -768,7 +768,7 @@ export function CopilotDrawer() {
                   </div>
 
                   {isRecording && (
-                    <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                    <div className="w-full bg-white/[0.10] rounded-full h-1.5 overflow-hidden">
                       <div
                         className="bg-rose-500 h-1.5 transition-all duration-300"
                         style={{ width: `${(recordSeconds / 45) * 100}%` }}
@@ -780,8 +780,8 @@ export function CopilotDrawer() {
                 {/* Alternative: Mobile Keyboard Voice Dictation Textarea */}
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                      <FileEdit className="h-3.5 w-3.5 text-gold-400" />
+                    <label className="text-xs font-semibold text-[#AEB6BE] flex items-center gap-1.5">
+                      <FileEdit className="h-3.5 w-3.5 text-[#E5B968]" />
                       <span>Və ya Mətni Yazın / Mobil Diktə Edin:</span>
                     </label>
                   </div>
@@ -805,7 +805,7 @@ export function CopilotDrawer() {
                 </div>
 
                 {debriefLoading && (
-                  <div className="flex items-center justify-center gap-2 py-4 text-xs text-gold-400 animate-pulse">
+                  <div className="flex items-center justify-center gap-2 py-4 text-xs text-[#F3D999] animate-pulse">
                     <Sparkles className="h-4 w-4 animate-spin" />
                     <span>Janitor Səsi Dinləyir və Struktur Çıxarış Hazırlayır...</span>
                   </div>
@@ -813,17 +813,17 @@ export function CopilotDrawer() {
 
                 {/* Editable Extracted Preview Before Commit */}
                 {debriefResult && (
-                  <div className="rounded-xl border border-gold-500/40 bg-obsidian-950 p-4 space-y-3.5 shadow-xl animate-in slide-in-from-bottom-2">
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                      <span className="text-xs font-bold text-gold-300 flex items-center gap-1.5">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <div className="rounded-xl border border-[#E5B968]/35 bg-[#121519]/60 backdrop-blur-md p-4 space-y-3.5 shadow-xl animate-in slide-in-from-bottom-2">
+                    <div className="flex items-center justify-between border-b border-white/[0.10] pb-2">
+                      <span className="text-xs font-bold text-[#F3D999] flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4 text-[#34D399]" />
                         <span>Çıxarılan Nəticə (Təsdiqdən Əvvəl Redaktə Edin):</span>
                       </span>
                     </div>
 
                     {/* Verbatim Transcript */}
                     <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-slate-300">
+                      <label className="text-[11px] font-semibold text-[#AEB6BE]">
                         Azərbaycan Dilində Transkripsiya:
                       </label>
                       <textarea
@@ -837,7 +837,7 @@ export function CopilotDrawer() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {/* Deal Stage */}
                       <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-slate-300">
+                        <label className="text-[11px] font-semibold text-[#AEB6BE]">
                           Mərhələ (Stage):
                         </label>
                         <select
@@ -855,7 +855,7 @@ export function CopilotDrawer() {
 
                       {/* Offer AZN */}
                       <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-slate-300">
+                        <label className="text-[11px] font-semibold text-[#AEB6BE]">
                           Təklif Edilən Qiymət (AZN):
                         </label>
                         <input
@@ -870,7 +870,7 @@ export function CopilotDrawer() {
 
                     {/* Objections */}
                     <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-slate-300">
+                      <label className="text-[11px] font-semibold text-[#AEB6BE]">
                         Qeydə Alınan İtirazlar / Şərtlər:
                       </label>
                       <input
@@ -884,7 +884,7 @@ export function CopilotDrawer() {
 
                     {/* Next Action */}
                     <div className="space-y-1">
-                      <label className="text-[11px] font-semibold text-slate-300">
+                      <label className="text-[11px] font-semibold text-[#AEB6BE]">
                         Növbəti Əməliyyat Addımı:
                       </label>
                       <input
@@ -919,7 +919,7 @@ export function CopilotDrawer() {
                 )}
 
                 {saveSuccess && (
-                  <div className="rounded-xl border border-emerald-500/50 bg-emerald-950/60 p-3.5 flex items-center gap-2 text-xs text-emerald-200 animate-in fade-in">
+                  <div className="rounded-xl border border-emerald-400/35 bg-emerald-400/[0.12] p-3.5 flex items-center gap-2 text-xs text-emerald-200 animate-in fade-in">
                     <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
                     <span>Görüş qeydi və CRM yeniləməsi uğurla yadda saxlanıldı!</span>
                   </div>

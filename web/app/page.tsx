@@ -1,5 +1,6 @@
 import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getDemoDashboardProps, isLocalDemoMode } from "@/lib/local-demo-data";
 import { loadAgencyGrowthRoadmap } from "@/lib/growth-roadmap-server";
 import {
   DashboardClient,
@@ -16,6 +17,10 @@ import type {
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
+  if (isLocalDemoMode()) {
+    return <DashboardClient {...getDemoDashboardProps()} />;
+  }
+
   if (!isSupabaseConfigured()) {
     return (
       <DashboardClient
@@ -45,6 +50,15 @@ export default async function DashboardPage() {
     59
   );
   const endOfTodayIso = new Date(endOfTodayBakuUtc - bakuOffsetMs).toISOString();
+  const sevenDaysAgoUtc = Date.UTC(
+    nowBaku.getUTCFullYear(),
+    nowBaku.getUTCMonth(),
+    nowBaku.getUTCDate() - 6,
+    0,
+    0,
+    0
+  );
+  const sevenDaysAgoIso = new Date(sevenDaysAgoUtc - bakuOffsetMs).toISOString();
 
   let initialAutoRenderEnabled = false;
   let handledEventIdSet = new Set<string>();
@@ -76,6 +90,8 @@ export default async function DashboardPage() {
     openLeadsListRes,
     initialRoadmap,
     lastLivenessRes,
+    showcaseListingsRes,
+    recentPubs7dRes,
   ] = await Promise.all([
     supabase
       .from("follow_up_tasks")
@@ -146,6 +162,20 @@ export default async function DashboardPage() {
       .order("finished_at", { ascending: false, nullsFirst: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("listings")
+      .select(
+        "id, bina_id, title, price_azn_normalized, location, rooms, area, floor, floors, has_bill_of_sale, pipeline_status, editorial_status, photo_urls"
+      )
+      .eq("source_availability", "ACTIVE")
+      .not("bina_id", "like", "INFO-%")
+      .order("last_seen_at", { ascending: false })
+      .limit(6),
+    supabase
+      .from("publications")
+      .select("published_at, channel, views_count")
+      .eq("status", "PUBLISHED")
+      .gte("published_at", sevenDaysAgoIso),
   ]);
 
   const dupCandidates = (dupListingsRes.data as Listing[] | null) ?? [];
@@ -210,14 +240,121 @@ export default async function DashboardPage() {
     });
   }
 
+  const priceAlertsList = (priceEventsRes.data as ListingEvent[] | null) ?? [];
+  const dropByListingId = new Map<string, number>();
+  for (const ev of priceAlertsList) {
+    if (!ev.listing_id || ev.price_delta_pct === null) continue;
+    const oldP = Number(
+      ev.old_value_json?.price_azn ??
+        ev.old_value_json?.price_azn_normalized ??
+        ev.old_value_json?.price ??
+        0
+    );
+    const newP = Number(
+      ev.new_value_json?.price_azn ??
+        ev.new_value_json?.price_azn_normalized ??
+        ev.new_value_json?.price ??
+        0
+    );
+    if (oldP > newP && newP > 0 && !dropByListingId.has(ev.listing_id)) {
+      dropByListingId.set(ev.listing_id, oldP - newP);
+    }
+  }
+
+  const rawShowcase = (showcaseListingsRes.data as Array<{
+    id: string;
+    bina_id: string;
+    title: string | null;
+    price_azn_normalized: number;
+    location: string | null;
+    rooms: number | null;
+    area: number | null;
+    floor: number | null;
+    floors: number | null;
+    has_bill_of_sale: boolean;
+    pipeline_status: string;
+    editorial_status: string;
+    photo_urls?: unknown;
+  }> | null) ?? [];
+
+  const publishedSetLocal = new Set(publishedListingIds);
+  const initialShowcaseListings = rawShowcase.slice(0, 3).map((item) => {
+    const photos = Array.isArray(item.photo_urls) ? item.photo_urls : [];
+    const firstPhoto = typeof photos[0] === "string" ? photos[0] : null;
+    return {
+      id: item.id,
+      bina_id: item.bina_id,
+      title: item.title,
+      price_azn_normalized: Number(item.price_azn_normalized || 0),
+      location: item.location,
+      rooms: item.rooms,
+      area: item.area,
+      floor: item.floor,
+      floors: item.floors,
+      has_bill_of_sale: Boolean(item.has_bill_of_sale),
+      drop_azn: dropByListingId.get(item.id) ?? null,
+      thumbnail_url: firstPhoto,
+      status_label: publishedSetLocal.has(item.id)
+        ? "Paylaşılıb"
+        : item.pipeline_status === "DRAFT_READY" || item.pipeline_status === "DISPATCHED"
+          ? "Video hazır"
+          : item.pipeline_status === "RENDERING" || item.pipeline_status === "QUEUED"
+            ? "Hazırlanır"
+            : "Aktiv",
+    };
+  });
+
+  const azWeekdays = ["B", "B.e", "Ç.a", "Ç", "C.a", "C", "Ş"];
+  const dailyMap = new Map<
+    string,
+    { dateBaku: string; dayLabel: string; igViews: number; ttViews: number }
+  >();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(
+      Date.UTC(
+        nowBaku.getUTCFullYear(),
+        nowBaku.getUTCMonth(),
+        nowBaku.getUTCDate() - i
+      )
+    );
+    const key = d.toISOString().slice(0, 10);
+    dailyMap.set(key, {
+      dateBaku: key,
+      dayLabel: azWeekdays[d.getUTCDay()] ?? key.slice(8),
+      igViews: 0,
+      ttViews: 0,
+    });
+  }
+  for (const pub of (recentPubs7dRes.data as Array<{
+    published_at: string | null;
+    channel: string | null;
+    views_count: number | null;
+  }> | null) ?? []) {
+    if (!pub.published_at) continue;
+    const t = Date.parse(pub.published_at);
+    if (!Number.isFinite(t)) continue;
+    const dBaku = new Date(t + bakuOffsetMs).toISOString().slice(0, 10);
+    const bucket = dailyMap.get(dBaku);
+    if (!bucket) continue;
+    const v = Math.max(0, Number(pub.views_count || 0));
+    if (String(pub.channel || "").toUpperCase().includes("TIKTOK")) {
+      bucket.ttViews += v;
+    } else {
+      bucket.igViews += v;
+    }
+  }
+  const initialSocialSeries = Array.from(dailyMap.values());
+
   return (
     <DashboardClient
       initialTasks={(tasksRes.data as FollowUpTask[] | null) ?? []}
-      initialPriceAlerts={(priceEventsRes.data as ListingEvent[] | null) ?? []}
+      initialPriceAlerts={priceAlertsList}
       initialRemovedAlerts={(removedEventsRes.data as ListingEvent[] | null) ?? []}
       initialHandledEventIds={Array.from(handledEventIdSet)}
       publishedListingIds={publishedListingIds}
       publishedLinksByListing={publishedLinksByListing}
+      initialShowcaseListings={initialShowcaseListings}
+      initialSocialSeries={initialSocialSeries}
       initialRoadmap={initialRoadmap}
       initialAutoRenderEnabled={initialAutoRenderEnabled}
       initialLastLivenessAt={

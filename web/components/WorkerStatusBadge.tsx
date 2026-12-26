@@ -124,13 +124,16 @@ export function WorkerStatusProvider({
       ]);
       const rawWorkers = (statusRes.data as WorkerStatusRow[] | null) ?? [];
       const runningJobs = (jobsRes.data as RunningJobRow[] | null) ?? [];
+      if (statusRes.error || (rawWorkers.length === 0 && initialWorkers && initialWorkers.length > 0)) {
+        return;
+      }
       setWorkers(mergeRunningJobsIntoWorkers(rawWorkers, runningJobs));
     } catch {
       // ignore transient status errors
     } finally {
       setLoaded(true);
     }
-  }, []);
+  }, [initialWorkers]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -310,11 +313,14 @@ export function WorkerStatusBadge({
     setMounted(true);
   }, []);
 
-  const workers = sharedCtx?.loaded
-    ? sharedCtx.workers
-    : initialWorkers
-      ? localWorkers
-      : localWorkers;
+  const workers =
+    sharedCtx?.loaded && sharedCtx.workers.length > 0
+      ? sharedCtx.workers
+      : initialWorkers && initialWorkers.length > 0
+        ? initialWorkers
+        : sharedCtx?.loaded
+          ? sharedCtx.workers
+          : localWorkers;
   const loaded = sharedCtx ? sharedCtx.loaded || localLoaded : localLoaded;
 
   const isWorkerOnline = (w: WorkerStatusRow) =>
@@ -341,12 +347,12 @@ export function WorkerStatusBadge({
     return (
       <Link
         href="/jobs?tab=worker"
-        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition hover:brightness-110 ${
+        className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[12px] font-semibold transition hover:brightness-110 whitespace-nowrap ${
           isBusy
-            ? "border-violet-500/40 bg-violet-500/15 text-violet-200"
+            ? "border-violet-400/35 bg-violet-400/[0.12] text-violet-200"
             : isOnline
-              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-              : "border-slate-700/80 bg-obsidian-850 text-slate-400 hover:text-slate-200"
+              ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
+              : "border-white/[0.12] bg-white/[0.05] text-[#AEB6BE] hover:text-white"
         }`}
         title={
           primary
@@ -354,27 +360,20 @@ export function WorkerStatusBadge({
             : "Bulud Worker (Railway) monitorunu aç"
         }
       >
-        <span className="relative flex h-2 w-2">
-          {isOnline && (
-            <span
-              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
-                isBusy ? "bg-violet-400" : "bg-emerald-400"
-              }`}
-            />
-          )}
+        <span className="relative flex h-1.5 w-1.5">
           <span
-            className={`relative inline-flex h-2 w-2 rounded-full ${
+            className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
               isBusy
                 ? "bg-violet-400"
                 : isOnline
                   ? "bg-emerald-400"
-                  : "bg-slate-500"
+                  : "bg-[#8E969E]"
             }`}
           />
         </span>
         <span>
           {!loaded
-            ? "Worker..."
+            ? "Yoxlanılır..."
             : isBusy
               ? "Worker İşləyir"
               : isOnline
@@ -391,46 +390,55 @@ export function WorkerStatusBadge({
       : null;
 
   return (
-    <div className="exec-card flex flex-wrap items-center justify-between gap-4 p-4">
+    <div className="exec-card exec-card-interactive flex flex-wrap items-center justify-between gap-4 p-5">
       <div className="flex items-center gap-3 min-w-0">
         <div
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
             isBusy
-              ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
+              ? "border-violet-400/35 bg-violet-400/[0.12] text-violet-200"
               : isOnline
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                : "border-slate-700 bg-obsidian-850 text-slate-400"
+                ? "border-emerald-400/30 bg-emerald-400/[0.12] text-emerald-300"
+                : "border-white/[0.12] bg-white/[0.05] text-[#AEB6BE]"
           }`}
         >
           <Cpu className="h-5 w-5" />
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-slate-100">
+            <span className="text-[15px] font-bold text-white">
               Bulud Worker (Railway)
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                 isBusy
                   ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
                   : isOnline
-                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    ? "border-emerald-400/35 bg-emerald-400/[0.12] text-emerald-300"
                     : "border-rose-500/30 bg-rose-500/10 text-rose-300"
               }`}
             >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isBusy
-                    ? "bg-violet-400 animate-pulse"
-                    : isOnline
-                      ? "bg-emerald-400 animate-pulse"
-                      : "bg-rose-400"
-                }`}
-              />
-              {isBusy ? "İŞLƏYİR" : isOnline ? "ONLAYN" : "OFLAYN"}
+              <span className="relative flex h-1.5 w-1.5 shrink-0">
+                {(isBusy || isOnline) && (
+                  <span
+                    className={`status-dot-halo absolute inline-flex h-full w-full rounded-full ${
+                      isBusy ? "bg-violet-400" : "bg-emerald-400"
+                    }`}
+                  />
+                )}
+                <span
+                  className={`relative inline-flex h-1.5 w-1.5 rounded-full ${
+                    isBusy
+                      ? "bg-violet-400"
+                      : isOnline
+                        ? "bg-emerald-400"
+                        : "bg-rose-400"
+                  }`}
+                />
+              </span>
+              {isBusy ? "İşləyir" : isOnline ? "Onlayn" : "Oflayn"}
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-slate-400 truncate">
+          <p className="mt-0.5 text-xs text-[#AEB6BE] truncate">
             {primary
               ? `${primary.worker_id}${mounted ? ` • Son siqnal: ${formatRelativeAz(primary.last_seen_at)}` : ""}${isOnline && phaseText ? ` • ${phaseText}` : ""}`
               : "Hələ heç bir bulud worker siqnalı qeydə alınmayıb (Railway xidmətini yoxlayın)"}
@@ -442,10 +450,10 @@ export function WorkerStatusBadge({
         {controls}
         {primary?.current_job_type && isOnline && (
           <div className="hidden sm:block text-right">
-            <p className="text-[11px] uppercase tracking-wider text-slate-500">
+            <p className="text-[11px] text-[#9CA29C]">
               Aktiv İş
             </p>
-            <p className="text-xs font-medium text-gold-300">
+            <p className="text-xs font-medium text-[#F3D999]">
               {JOB_TYPE_LABELS[primary.current_job_type] ??
                 primary.current_job_type}
             </p>
@@ -456,7 +464,7 @@ export function WorkerStatusBadge({
           <button
             type="button"
             onClick={onOpenMonitor}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/35 bg-gold-500/10 px-3 py-1.5 text-xs font-semibold text-gold-300 hover:bg-gold-500/20 transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/10 px-3 py-1.5 text-xs font-semibold text-[#F3D999] hover:bg-[#E5B968]/20 active:scale-[0.97] transition-[border-color,background-color,transform] duration-150 ease-out"
           >
             <span>Worker Monitoru</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -464,7 +472,7 @@ export function WorkerStatusBadge({
         ) : showMonitorLink ? (
           <Link
             href="/jobs?tab=worker"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gold-500/35 bg-gold-500/10 px-3 py-1.5 text-xs font-semibold text-gold-300 hover:bg-gold-500/20 transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/10 px-3 py-1.5 text-xs font-semibold text-[#F3D999] hover:bg-[#E5B968]/20 active:scale-[0.97] transition-[border-color,background-color,transform] duration-150 ease-out"
           >
             <span>Worker Monitoru</span>
             <ArrowRight className="h-3.5 w-3.5" />

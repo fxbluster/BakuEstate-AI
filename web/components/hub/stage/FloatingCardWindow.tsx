@@ -105,12 +105,12 @@ export function FloatingCardWindow({
       <div
         id={`floating-card-${id}`}
         onPointerDown={() => onFocus?.()}
-        className={`fixed inset-x-2.5 bottom-0 max-h-[85vh] rounded-t-2xl z-50 bg-obsidian-950/95 border border-amber-500/30 flex flex-col shadow-2xl overflow-hidden backdrop-blur-xl pointer-events-auto ${className}`}
+        className={`fixed inset-x-2.5 bottom-0 max-h-[85vh] rounded-t-2xl z-50 bg-[#16191D]/[0.92] border border-[#E5B968]/35 flex flex-col shadow-2xl overflow-hidden backdrop-blur-2xl pointer-events-auto ${className}`}
       >
-        <div className="flex items-center justify-between px-3.5 py-2.5 bg-obsidian-900/90 border-b border-slate-800/80 shrink-0">
+        <div className="flex items-center justify-between px-3.5 py-2.5 bg-white/[0.04] border-b border-white/[0.10] shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             {icon && <div className="shrink-0">{icon}</div>}
-            <span className="text-xs font-semibold text-slate-200 truncate">{title}</span>
+            <span className="text-xs font-semibold text-white truncate">{title}</span>
             {badge && <div className="shrink-0">{badge}</div>}
           </div>
           {onClose && (
@@ -118,7 +118,7 @@ export function FloatingCardWindow({
               type="button"
               onClick={onClose}
               title="Bağla"
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 transition-colors"
+              className="p-1 rounded-lg text-[#AEB6BE] hover:text-white hover:bg-white/[0.08] transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -142,26 +142,26 @@ export function FloatingCardWindow({
         height: `${size.height}px`,
         zIndex: zIndex ?? (isFocused ? 60 : 40),
       }}
-      className={`fixed top-0 left-0 flex flex-col bg-obsidian-950/95 backdrop-blur-xl rounded-2xl border shadow-2xl overflow-hidden transition-[box-shadow,border-color] duration-200 pointer-events-auto ${
+      className={`fixed top-0 left-0 flex flex-col bg-[#16191D]/[0.92] backdrop-blur-2xl rounded-2xl border shadow-2xl overflow-hidden transition-[box-shadow,border-color] duration-200 pointer-events-auto ${
         isFocused
-          ? "border-amber-500/40 ring-1 ring-amber-500/30 shadow-[0_16px_48px_rgba(0,0,0,0.85)]"
-          : "border-slate-800/80 shadow-xl hover:border-slate-700/90"
+          ? "border-[#E5B968]/40 ring-1 ring-[#E5B968]/25 shadow-[0_16px_48px_rgba(0,0,0,0.72)]"
+          : "border-white/[0.16] shadow-xl hover:border-white/25"
       } ${className}`}
     >
       {/* Chrome Header Bar */}
       <div
         onPointerDown={handleDragPointerDown}
         onDoubleClick={toggleMaximize}
-        className={`flex items-center justify-between px-3.5 py-2.5 bg-obsidian-900/90 border-b border-slate-800/80 shrink-0 select-none ${
+        className={`flex items-center justify-between px-3.5 py-2.5 bg-white/[0.04] border-b border-white/[0.10] shrink-0 select-none ${
           isMaximized ? "cursor-default" : "cursor-grab active:cursor-grabbing"
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="text-slate-500 hover:text-slate-400 transition-colors">
+          <div className="text-[#8E969E] hover:text-[#AEB6BE] transition-colors">
             <GripHorizontal className="w-4 h-4" />
           </div>
           {icon && <div className="shrink-0">{icon}</div>}
-          <span className="text-xs font-semibold text-slate-200 truncate">{title}</span>
+          <span className="text-xs font-semibold text-white truncate">{title}</span>
           {badge && <div className="shrink-0">{badge}</div>}
         </div>
 
@@ -170,7 +170,7 @@ export function FloatingCardWindow({
             type="button"
             onClick={toggleMaximize}
             title={isMaximized ? "Kiçilt" : "Böyüt"}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 transition-colors"
+            className="p-1 rounded-lg text-[#AEB6BE] hover:text-white hover:bg-white/[0.08] transition-colors"
           >
             {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
@@ -179,7 +179,7 @@ export function FloatingCardWindow({
               type="button"
               onClick={onClose}
               title="Bağla"
-              className="p-1 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+              className="p-1 rounded-lg text-[#AEB6BE] hover:text-rose-400 hover:bg-rose-500/15 transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -204,7 +204,7 @@ export function FloatingCardWindow({
             className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize flex items-end justify-end p-0.5 z-20 group"
             title="Ölçünü dəyiş"
           >
-            <div className="w-2 h-2 border-r-2 border-b-2 border-slate-600 group-hover:border-amber-400 transition-colors" />
+            <div className="w-2 h-2 border-r-2 border-b-2 border-white/25 group-hover:border-[#E5B968] transition-colors" />
           </div>
           <div
             onPointerDown={(e) => handleResizePointerDown(e, "e")}

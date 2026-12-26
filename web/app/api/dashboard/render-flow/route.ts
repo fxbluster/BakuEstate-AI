@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
+import { isLocalDemoMode } from "@/lib/local-demo-data";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,25 @@ const NICHE_TO_HANDLE: Record<string, string> = {
 const ALL_NICHES = ["AFFORDABLE", "GENERAL", "LUXURY"] as const;
 
 export async function GET(request: Request) {
+  if (isLocalDemoMode()) {
+    return NextResponse.json({
+      ok: true,
+      flow: {
+        stage: "READY",
+        active_niche: "GENERAL",
+        active_handle: "@bakuestate.official",
+        listing: {
+          bina_id: "BN-4821",
+          title: "Ağ Şəhər, Fəvvarələr küç.",
+          price_azn: 640000,
+          rooms: 4,
+          area_sqm: 185,
+        },
+        worker_online: true,
+        active_job_id: null,
+      },
+    });
+  }
   const auth = await requireOperator(request);
   if (!auth.ok) {
     return auth.response;

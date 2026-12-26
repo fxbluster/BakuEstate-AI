@@ -47,7 +47,7 @@ export function resolveTargetAccount(
         badgeStyle: "bg-amber-500/15 text-amber-300 border-amber-500/40",
         textColor: "text-amber-300",
         borderColor: "border-amber-500/40",
-        bgGradient: "from-amber-950/40 via-obsidian-900 to-amber-900/15",
+        bgGradient: "from-[#E5B968]/15 via-[#191D22]/65 to-[#E5B968]/5",
         dotColor: "bg-amber-400",
       };
     case "AFFORDABLE":
@@ -58,7 +58,7 @@ export function resolveTargetAccount(
         badgeStyle: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40",
         textColor: "text-emerald-300",
         borderColor: "border-emerald-500/40",
-        bgGradient: "from-emerald-950/40 via-obsidian-900 to-emerald-900/15",
+        bgGradient: "from-emerald-400/15 via-[#191D22]/65 to-emerald-400/5",
         dotColor: "bg-emerald-400",
       };
     case "TIKTOK":
@@ -69,7 +69,7 @@ export function resolveTargetAccount(
         badgeStyle: "bg-rose-500/15 text-rose-300 border-rose-500/40",
         textColor: "text-rose-300",
         borderColor: "border-rose-500/40",
-        bgGradient: "from-rose-950/40 via-obsidian-900 to-rose-900/15",
+        bgGradient: "from-rose-400/15 via-[#191D22]/65 to-rose-400/5",
         dotColor: "bg-rose-400",
       };
     case "GENERAL":
@@ -81,7 +81,7 @@ export function resolveTargetAccount(
         badgeStyle: "bg-sky-500/15 text-sky-300 border-sky-500/40",
         textColor: "text-sky-300",
         borderColor: "border-sky-500/40",
-        bgGradient: "from-sky-950/40 via-obsidian-900 to-sky-900/15",
+        bgGradient: "from-[#8CC4FF]/15 via-[#191D22]/65 to-[#8CC4FF]/5",
         dotColor: "bg-sky-400",
       };
   }
@@ -455,18 +455,18 @@ export function PreflightModal({
     resultData?.telegram_url || "https://web.telegram.org";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-950/85 p-4 backdrop-blur-md">
-      <div className="exec-card relative w-full max-w-lg p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150 border-slate-800/90 bg-obsidian-900/95 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+      <div className="relative w-full max-w-lg rounded-2xl border border-white/[0.16] bg-[#16191D]/[0.92] p-6 space-y-5 backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)] animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-800/80 pb-4">
+        <div className="flex items-start justify-between border-b border-white/[0.10] pb-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#E5B968]">
               Pre-Flight Yoxlanılma & Telegram Göndərişi
             </p>
-            <h3 className="mt-1 text-lg font-bold text-slate-100 flex items-center gap-2 flex-wrap">
+            <h3 className="mt-1 text-lg font-bold text-white flex items-center gap-2 flex-wrap">
               <span>Elan #{listing.bina_id}</span>
               {listing.latestRender && (
-                <span className="rounded-md bg-obsidian-950 px-2 py-0.5 text-xs font-mono text-slate-400 border border-slate-800">
+                <span className="rounded-md border border-white/[0.12] bg-white/[0.06] px-2 py-0.5 text-xs font-mono text-[#AEB6BE]">
                   v{listing.latestRender.version_num}
                 </span>
               )}
@@ -478,7 +478,7 @@ export function PreflightModal({
                 </span>
               )}
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">
+            <p className="text-xs text-[#AEB6BE] mt-0.5 line-clamp-1">
               {listing.title || listing.address || "Bakı"} •{" "}
               {formatAzn(listing.price_azn_normalized)}
             </p>
@@ -486,7 +486,7 @@ export function PreflightModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-obsidian-850 hover:text-slate-200 transition"
+            className="rounded-lg border border-white/[0.10] bg-white/[0.05] p-1.5 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
           >
             <X className="h-5 w-5" />
           </button>
@@ -496,16 +496,16 @@ export function PreflightModal({
         {statusState === "CHECKING" && (
           <div className="py-8 flex flex-col items-center justify-center text-center space-y-4">
             <div className="relative flex items-center justify-center">
-              <div className="absolute h-16 w-16 rounded-full bg-gold-500/20 animate-ping" />
-              <div className="h-14 w-14 rounded-full bg-obsidian-950 border border-gold-500/40 flex items-center justify-center shadow-lg">
-                <Loader2 className="h-7 w-7 text-gold-400 animate-spin" />
+              <div className="absolute h-16 w-16 rounded-full bg-[#E5B968]/20 animate-ping" />
+              <div className="h-14 w-14 rounded-full bg-white/[0.06] border border-[#E5B968]/40 flex items-center justify-center shadow-lg">
+                <Loader2 className="h-7 w-7 text-[#E5B968] animate-spin" />
               </div>
             </div>
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-slate-100">
+              <h4 className="text-sm font-semibold text-white">
                 bina.az-da elanın statusu və qiyməti canlı yoxlanılır...
               </h4>
-              <p className="text-xs text-slate-400 max-w-sm">
+              <p className="text-xs text-[#AEB6BE] max-w-sm">
                 Portalın liveness statusu (aktivlik) və cari AZN qiyməti
                 videodakı məlumatla birbaşa müqayisə edilir.
               </p>
@@ -570,13 +570,13 @@ export function PreflightModal({
                     {targetAccount.handle}
                   </span>
                 </div>
-                <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
+                <div className="flex items-center justify-between pt-1 border-t border-white/[0.10]">
                   <span
                     className={`text-sm font-extrabold ${targetAccount.textColor}`}
                   >
                     {targetAccount.label}
                   </span>
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-[#9CA29C]">
                     {listing.publication?.channel_niche
                       ? "Baza yönləndirilməsi"
                       : "Dinamik təyin olunub"}
@@ -598,7 +598,7 @@ export function PreflightModal({
                   href={telegramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-sm transition hover:brightness-110 active:scale-[0.99]"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-bold text-[#13171A] shadow-sm transition hover:brightness-110 active:scale-[0.99]"
                 >
                   <span>🚀 Telegram-da Aç</span>
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -608,7 +608,7 @@ export function PreflightModal({
                   type="button"
                   disabled={isDispatchingTelegram}
                   onClick={() => handleDispatchToTelegram(true)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-bold text-slate-950 shadow-sm transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-bold text-[#13171A] shadow-sm transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
                 >
                   {isDispatchingTelegram ? (
                     <>
@@ -645,7 +645,7 @@ export function PreflightModal({
                       {formatAzn(oldPriceVal)}
                     </span>{" "}
                     -&gt; İndiki:{" "}
-                    <span className="font-bold underline text-gold-300">
+                    <span className="font-bold underline text-[#F3D999]">
                       {formatAzn(newPriceVal)}
                     </span>{" "}
                     ({deltaPctVal > 0 ? `+${deltaPctVal}` : deltaPctVal}%).
@@ -678,7 +678,7 @@ export function PreflightModal({
                   type="button"
                   disabled={isRerendering}
                   onClick={handleRerenderPriceDrop}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-gold-400 px-4 py-2 text-xs font-bold text-obsidian-950 shadow-sm transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-[#E5B968] px-4 py-2 text-xs font-bold text-[#13171A] shadow-sm transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
                 >
                   <Film className="h-3.5 w-3.5" />
                   <span>
@@ -780,7 +780,7 @@ export function PreflightModal({
                   type="button"
                   disabled={isDispatchingTelegram}
                   onClick={() => handleDispatchToTelegram(true)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-obsidian-950 px-3.5 py-2 text-xs font-bold shadow-md hover:brightness-110 active:scale-[0.99] transition disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-[#E5B968] hover:brightness-110 text-[#13171A] px-3.5 py-2 text-xs font-bold shadow-md active:scale-[0.99] transition disabled:opacity-50"
                 >
                   {isDispatchingTelegram ? (
                     <>

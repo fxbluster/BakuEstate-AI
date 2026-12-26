@@ -27,57 +27,57 @@ const AGENT_THEMES: Record<
   }
 > = {
   mudir: {
-    border: "border-gold-500/30",
-    bg: "bg-obsidian-950/90",
-    avatarBg: "bg-gradient-to-br from-gold-400 to-amber-600 text-obsidian-950",
-    badgeText: "text-gold-300",
-    badgeBg: "bg-gold-500/15",
-    badgeBorder: "border-gold-500/30",
+    border: "border-[#E5B968]/30",
+    bg: "bg-white/[0.045]",
+    avatarBg: "bg-gradient-to-br from-[#F3D999] to-[#E5B968] text-[#13171A]",
+    badgeText: "text-[#F3D999]",
+    badgeBg: "bg-[#E5B968]/15",
+    badgeBorder: "border-[#E5B968]/30",
     icon: "👔",
   },
   analitika: {
-    border: "border-purple-500/30",
-    bg: "bg-obsidian-950/90",
-    avatarBg: "bg-gradient-to-br from-purple-400 to-indigo-600 text-obsidian-950",
+    border: "border-purple-400/30",
+    bg: "bg-white/[0.045]",
+    avatarBg: "bg-gradient-to-br from-purple-300 to-indigo-500 text-[#13171A]",
     badgeText: "text-purple-300",
     badgeBg: "bg-purple-500/15",
-    badgeBorder: "border-purple-500/30",
+    badgeBorder: "border-purple-400/30",
     icon: "📊",
   },
   musteri_psixologiyasi: {
-    border: "border-emerald-500/30",
-    bg: "bg-obsidian-950/90",
-    avatarBg: "bg-gradient-to-br from-emerald-400 to-teal-600 text-obsidian-950",
+    border: "border-emerald-400/30",
+    bg: "bg-white/[0.045]",
+    avatarBg: "bg-gradient-to-br from-emerald-300 to-teal-500 text-[#13171A]",
     badgeText: "text-emerald-300",
     badgeBg: "bg-emerald-500/15",
-    badgeBorder: "border-emerald-500/30",
+    badgeBorder: "border-emerald-400/30",
     icon: "🛡️",
   },
   farabi: {
-    border: "border-emerald-500/30",
-    bg: "bg-obsidian-950/90",
-    avatarBg: "bg-gradient-to-br from-emerald-400 to-teal-600 text-obsidian-950",
+    border: "border-emerald-400/30",
+    bg: "bg-white/[0.045]",
+    avatarBg: "bg-gradient-to-br from-emerald-300 to-teal-500 text-[#13171A]",
     badgeText: "text-emerald-300",
     badgeBg: "bg-emerald-500/15",
-    badgeBorder: "border-emerald-500/30",
+    badgeBorder: "border-emerald-400/30",
     icon: "🛡️",
   },
   usta: {
-    border: "border-cyan-500/30",
-    bg: "bg-obsidian-950/90",
-    avatarBg: "bg-gradient-to-br from-cyan-400 to-blue-600 text-obsidian-950",
-    badgeText: "text-cyan-300",
-    badgeBg: "bg-cyan-500/15",
-    badgeBorder: "border-cyan-500/30",
+    border: "border-[#8CC4FF]/30",
+    bg: "bg-white/[0.045]",
+    avatarBg: "bg-gradient-to-br from-[#8CC4FF] to-blue-500 text-[#13171A]",
+    badgeText: "text-[#8CC4FF]",
+    badgeBg: "bg-[#8CC4FF]/15",
+    badgeBorder: "border-[#8CC4FF]/30",
     icon: "📐",
   },
   teymur: {
-    border: "border-purple-500/30",
-    bg: "bg-obsidian-950/90",
-    avatarBg: "bg-gradient-to-br from-purple-400 to-violet-600 text-obsidian-950",
+    border: "border-purple-400/30",
+    bg: "bg-white/[0.045]",
+    avatarBg: "bg-gradient-to-br from-purple-300 to-violet-500 text-[#13171A]",
     badgeText: "text-purple-300",
     badgeBg: "bg-purple-500/15",
-    badgeBorder: "border-purple-500/30",
+    badgeBorder: "border-purple-400/30",
     icon: "📱",
   },
 };
@@ -121,7 +121,7 @@ function formatInlineWithLinks(
             onClick={() => onOpenStage?.(cardType, targetId, label)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-xs font-semibold shadow-sm transition my-0.5 cursor-pointer hover:scale-[1.02] active:scale-[0.98] ${
               isVideo
-                ? "border-gold-500/40 bg-gold-500/15 text-gold-300 hover:bg-gold-500/25 hover:border-gold-400"
+                ? "border-[#E5B968]/40 bg-[#E5B968]/15 text-[#F3D999] hover:bg-[#E5B968]/25 hover:border-[#E5B968]/60"
                 : isAnalytics
                   ? "border-purple-500/40 bg-purple-500/15 text-purple-300 hover:bg-purple-500/25 hover:border-purple-400"
                   : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 hover:border-emerald-400"
@@ -141,7 +141,7 @@ function formatInlineWithLinks(
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-gold-400 hover:underline inline-flex items-center gap-0.5"
+          className="text-[#F3D999] hover:underline inline-flex items-center gap-0.5"
         >
           <span>{label}</span>
           <ExternalLink className="h-3 w-3 inline opacity-70" />
@@ -201,7 +201,7 @@ function MarkdownContent({
       const rawText = trimmed.replace(/^[-*]\s+/, "");
       elements.push(
         <div key={`bullet-${lineIdx}`} className="flex items-start gap-2 my-0.5 pl-1">
-          <span className="text-gold-400 font-bold select-none">•</span>
+          <span className="text-[#E5B968] font-bold select-none">•</span>
           <span className="flex-1">{formatInlineWithLinks(rawText, onOpenStage)}</span>
         </div>
       );
@@ -213,7 +213,7 @@ function MarkdownContent({
     if (numMatch) {
       elements.push(
         <div key={`num-${lineIdx}`} className="flex items-start gap-2 my-0.5 pl-1">
-          <span className="font-mono text-gold-400 font-semibold select-none">
+          <span className="font-mono text-[#E5B968] font-semibold select-none">
             {numMatch[1]}.
           </span>
           <span className="flex-1">{formatInlineWithLinks(numMatch[2], onOpenStage)}</span>
@@ -227,7 +227,7 @@ function MarkdownContent({
       elements.push(
         <blockquote
           key={`quote-${lineIdx}`}
-          className="my-1.5 border-l-2 border-gold-400/60 bg-gold-500/5 px-2.5 py-1 text-xs italic text-slate-300 rounded-r"
+          className="my-1.5 border-l-2 border-[#E5B968]/60 bg-[#E5B968]/[0.06] px-2.5 py-1 text-xs italic text-[#D2D7DC] rounded-r"
         >
           {formatInlineWithLinks(trimmed.replace(/^>\s*/, ""), onOpenStage)}
         </blockquote>
@@ -316,16 +316,16 @@ export function ChatMessageItem({
   if (isUser) {
     return (
       <div className="flex justify-end gap-2.5 my-2.5 px-2">
-        <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-gradient-to-br from-gold-500/20 via-gold-600/10 to-obsidian-900 border border-gold-500/30 p-3 shadow-sm">
-          <div className="flex items-center justify-between gap-3 mb-1 text-[10px] text-gold-300 font-semibold">
+        <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#E5B968]/15 border border-[#E5B968]/30 p-3 shadow-sm">
+          <div className="flex items-center justify-between gap-3 mb-1 text-[10px] text-[#F3D999] font-semibold">
             <span>Siz (Operator)</span>
             {timeFormatted && <span className="opacity-70 font-mono">{timeFormatted}</span>}
           </div>
-          <p className="text-xs text-slate-100 whitespace-pre-wrap leading-relaxed">
+          <p className="text-xs text-white whitespace-pre-wrap leading-relaxed">
             {message.content}
           </p>
         </div>
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gold-500/20 text-gold-300 border border-gold-500/30 mt-0.5">
+        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#E5B968]/20 text-[#F3D999] border border-[#E5B968]/30 mt-0.5">
           <User className="h-4 w-4" />
         </div>
       </div>
@@ -370,34 +370,34 @@ export function ChatMessageItem({
       {/* Message Container */}
       <div className={`flex-1 max-w-[88%] rounded-2xl rounded-tl-sm border p-3.5 shadow-sm ${theme.border} ${theme.bg}`}>
         {/* Header: Title, Role, Timestamp */}
-        <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-1.5 mb-2">
+        <div className="flex items-center justify-between gap-2 border-b border-white/[0.10] pb-1.5 mb-2">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-xs font-bold text-slate-100">{agentTitle}</span>
+            <span className="text-xs font-bold text-white">{agentTitle}</span>
             <span
-              className={`rounded-full border px-2 py-0.2 text-[9px] font-semibold tracking-wider uppercase ${theme.badgeBg} ${theme.badgeText} ${theme.badgeBorder}`}
+              className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold tracking-wider uppercase ${theme.badgeBg} ${theme.badgeText} ${theme.badgeBorder}`}
             >
               {roleSubtitle || "Executive"}
             </span>
           </div>
           {timeFormatted && (
-            <span className="text-[10px] text-slate-400 font-mono">{timeFormatted}</span>
+            <span className="text-[10px] text-[#9CA29C] font-mono">{timeFormatted}</span>
           )}
         </div>
 
         {/* Delegation Banner if present */}
         {delegation && (
-          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-gold-500/40 bg-gold-500/10 p-2 text-xs">
-            <div className="flex items-center gap-1.5 text-gold-300">
-              <CornerDownRight className="h-3.5 w-3.5 text-gold-400" />
+          <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/10 p-2 text-xs">
+            <div className="flex items-center gap-1.5 text-[#F3D999]">
+              <CornerDownRight className="h-3.5 w-3.5 text-[#E5B968]" />
               <span>
-                Yönləndirmə: <strong className="text-gold-200">@{delegation.target_agent}</strong>
+                Yönləndirmə: <strong className="text-white">@{delegation.target_agent}</strong>
               </span>
             </div>
             {onSelectAgent && (
               <button
                 type="button"
                 onClick={() => onSelectAgent(delegation.target_agent)}
-                className="inline-flex items-center gap-1 rounded bg-gold-500/20 hover:bg-gold-500/30 px-2 py-0.5 text-[10px] font-bold text-gold-300 transition"
+                className="inline-flex items-center gap-1 rounded bg-[#E5B968]/20 hover:bg-[#E5B968]/30 px-2 py-0.5 text-[10px] font-bold text-[#F3D999] transition"
               >
                 <span>Otağa Keç</span>
                 <ArrowRight className="h-3 w-3" />
@@ -433,13 +433,13 @@ export function ChatMessageItem({
               }
               const title = String(payload.title || payload.label || "🎬 Səhnədə Aç");
               return (
-                <div className="mt-3 pt-2.5 border-t border-slate-800/80">
+                <div className="mt-3 pt-2.5 border-t border-white/[0.10]">
                   <button
                     type="button"
                     onClick={() => handleOpenStage(rawType, targetId, title)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-gold-500/40 bg-gradient-to-r from-gold-500/20 via-gold-600/10 to-obsidian-900 px-3.5 py-2 text-xs font-bold text-gold-300 shadow-md hover:border-gold-400 hover:bg-gold-500/30 transition cursor-pointer active:scale-95"
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#E5B968]/35 bg-[#E5B968]/15 px-3.5 py-2 text-xs font-bold text-[#F3D999] shadow-md hover:border-[#E5B968]/60 hover:bg-[#E5B968]/25 transition cursor-pointer active:scale-95"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-gold-400" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#E5B968]" />
                     <span>{title}</span>
                     <ArrowRight className="h-3.5 w-3.5 opacity-70" />
                   </button>
@@ -454,9 +454,9 @@ export function ChatMessageItem({
           )
         )}
         {/* ERRATA Feedback Controls */}
-        <div className="mt-2 pt-1.5 border-t border-slate-800/50 flex items-center justify-end gap-1.5">
+        <div className="mt-2 pt-1.5 border-t border-white/[0.08] flex items-center justify-end gap-1.5">
           {feedbackState ? (
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[10px] font-mono text-[#9CA29C]">
               {feedbackState === "up"
                 ? "✓ Faydalı kimi qeyd edildi"
                 : "✓ ERRATA yaddaşına yazıldı"}
@@ -467,7 +467,7 @@ export function ChatMessageItem({
                 type="button"
                 aria-label="Cavab faydalıdır"
                 onClick={() => handleErrataFeedback("up", agentId, agentTitle)}
-                className="rounded p-1 text-slate-500 hover:bg-emerald-500/10 hover:text-emerald-300 transition"
+                className="rounded p-1 text-[#8E969E] hover:bg-emerald-500/10 hover:text-emerald-300 transition"
                 title="Cavab dəqiq və faydalıdır"
               >
                 <ThumbsUp className="h-3 w-3" />
@@ -476,7 +476,7 @@ export function ChatMessageItem({
                 type="button"
                 aria-label="Cavabı ERRATA kimi işarələ"
                 onClick={() => handleErrataFeedback("down", agentId, agentTitle)}
-                className="rounded p-1 text-slate-500 hover:bg-rose-500/10 hover:text-rose-300 transition"
+                className="rounded p-1 text-[#8E969E] hover:bg-rose-500/10 hover:text-rose-300 transition"
                 title="Səhv / qeyri-dəqiq cavab (ERRATA yaddaşına yaz)"
               >
                 <ThumbsDown className="h-3 w-3" />

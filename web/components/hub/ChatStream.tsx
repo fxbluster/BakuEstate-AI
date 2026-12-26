@@ -46,18 +46,18 @@ export function ChatStream({
       {/* Empty State Welcome */}
       {messages.length === 0 && (
         <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-500/20 via-obsidian-900 to-obsidian-950 border border-gold-500/30 text-2xl shadow-lg mb-3">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.06] border border-[#E5B968]/30 text-2xl shadow-lg mb-3">
             <span>{personaConfig.avatarIcon}</span>
           </div>
 
-          <h3 className="text-sm font-bold text-slate-100">
+          <h3 className="text-sm font-bold text-white">
             {personaConfig.title} ilə Canlı Məsləhətləşmə
           </h3>
-          <p className="mt-1 text-xs text-gold-400 font-medium">
+          <p className="mt-1 text-xs text-[#F3D999] font-medium">
             {personaConfig.roleSubtitle}
           </p>
 
-          <p className="mt-2 max-w-sm text-xs text-slate-400 leading-relaxed">
+          <p className="mt-2 max-w-sm text-xs text-[#AEB6BE] leading-relaxed">
             {currentAgentId === "mudir"
               ? "Bütün agentliyin əməliyyatlarını, prioritetlərini və sahə ekspertlərini vahid komanda mərkəzindən koordinasiya edin."
               : currentAgentId === "analitika" || (currentAgentId as string) === "teymur"
@@ -69,8 +69,8 @@ export function ChatStream({
                     : "Sualınızı yazın və ya aşağıdakı hazır şablonlardan istifadə edin."}
           </p>
 
-          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-obsidian-900/90 px-3 py-1 text-[11px] text-slate-400">
-            <Sparkles className="h-3 w-3 text-gold-400" />
+          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.045] px-3 py-1 text-[11px] text-[#AEB6BE]">
+            <Sparkles className="h-3 w-3 text-[#E5B968]" />
             <span>Sualınızı yazın və ya aşağıdakı hazır şablonlardan istifadə edin</span>
           </div>
         </div>
@@ -89,17 +89,17 @@ export function ChatStream({
       {/* Simulated Typing Indicator */}
       {isLoading && (
         <div className="flex items-start gap-2.5 my-2.5 px-2 animate-fadeIn">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-obsidian-900 border border-gold-500/30 shadow-md text-sm">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] border border-[#E5B968]/30 shadow-md text-sm">
             <span>{personaConfig.avatarIcon}</span>
           </div>
-          <div className="rounded-2xl rounded-tl-sm border border-gold-500/20 bg-obsidian-950/80 px-4 py-3 shadow-sm">
+          <div className="rounded-2xl rounded-tl-sm border border-[#E5B968]/20 bg-white/[0.045] px-4 py-3 shadow-sm">
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-gold-400 animate-bounce [animation-delay:-0.3s]" />
-                <span className="h-1.5 w-1.5 rounded-full bg-gold-400 animate-bounce [animation-delay:-0.15s]" />
-                <span className="h-1.5 w-1.5 rounded-full bg-gold-400 animate-bounce" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E5B968] animate-bounce [animation-delay:-0.3s]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E5B968] animate-bounce [animation-delay:-0.15s]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E5B968] animate-bounce" />
               </div>
-              <span className="text-[11px] text-slate-400 italic">
+              <span className="text-[11px] text-[#AEB6BE] italic">
                 {TYPING_LABELS[currentAgentId] || "AI cavabı hazırlayır..."}
               </span>
             </div>

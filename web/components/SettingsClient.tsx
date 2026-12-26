@@ -263,18 +263,18 @@ export function SettingsClient({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 studio-stagger">
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-400">
+          <span className="inline-flex items-center rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#F3D999]">
             Admin Nəzarət Paneli
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
+          </span>
+          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-white sm:text-[26px]">
             Agentlik Ayarları &amp; Komanda
           </h1>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/15 px-3 py-1 text-xs font-semibold text-gold-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5B968]/35 bg-[#E5B968]/15 px-3 py-1 text-xs font-semibold text-[#F3D999]">
           <Shield className="h-3.5 w-3.5" />
           <span>ADMIN İcazəsi</span>
         </span>
@@ -304,9 +304,9 @@ export function SettingsClient({
 
       {/* Agency Settings Form */}
       <form onSubmit={handleSaveSettings} className="exec-card p-6 space-y-6">
-        <div className="flex items-center gap-2 border-b border-slate-800/80 pb-3">
-          <Settings className="h-5 w-5 text-gold-400" />
-          <h2 className="text-base font-semibold text-slate-100">
+        <div className="flex items-center gap-2 border-b border-white/[0.10] pb-3">
+          <Settings className="h-5 w-5 text-[#E5B968]" />
+          <h2 className="text-base font-semibold text-white">
             Ümumi Parametrlər, Niş Qaydaları &amp; AI Büdcəsi
           </h2>
         </div>
@@ -315,9 +315,9 @@ export function SettingsClient({
           <div className="space-y-1.5">
             <label
               htmlFor="settings-public-phone"
-              className="flex items-center gap-1.5 text-xs font-medium text-slate-300"
+              className="flex items-center gap-1.5 text-xs font-medium text-[#C7CDD4]"
             >
-              <Phone className="h-3.5 w-3.5 text-gold-400" />
+              <Phone className="h-3.5 w-3.5 text-[#E5B968]" />
               <span>İctimai Telefon</span>
             </label>
             <input
@@ -334,7 +334,7 @@ export function SettingsClient({
           <div className="space-y-1.5">
             <label
               htmlFor="settings-telegram-chat"
-              className="text-xs font-medium text-slate-300"
+              className="text-xs font-medium text-[#C7CDD4]"
             >
               Telegram Chat ID
             </label>
@@ -351,7 +351,7 @@ export function SettingsClient({
           <div className="space-y-1.5">
             <label
               htmlFor="settings-social-mode"
-              className="text-xs font-medium text-slate-300"
+              className="text-xs font-medium text-[#C7CDD4]"
             >
               Sosial API Rejimi
             </label>
@@ -376,8 +376,8 @@ export function SettingsClient({
         </div>
 
         {/* Niche Rules */}
-        <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/60 p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-gold-300">
+        <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#F3D999]">
             <Sliders className="h-4 w-4" />
             <span>Kanonik Niş Hədləri (Dəyişdikdə Elanlar Yenidən Hesablanır)</span>
           </div>
@@ -437,106 +437,106 @@ export function SettingsClient({
           </div>
         </div>
 
-        {/* Optional Social Channel Handles & URLs */}
-        <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/60 p-4 space-y-3">
+        {/* Optional Social Channel Handles & URLs (3-Row Studio Table) */}
+        <div className="space-y-3 border-t border-white/[0.10] pt-4">
           <div>
-            <p className="text-xs font-semibold text-gold-300">
+            <p className="text-xs font-semibold text-[#F3D999]">
               Sosial Kanal Adları &amp; Linkləri (İstəyə bağlı)
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
-              Hesabları açanda adını və ya linkini bura yazın — boş qoysanız standart etiketlər qalacaq və analitika normal işləyəcək.
+            <p className="mt-0.5 text-[11px] text-[#AEB6BE]">
+              Hesabları açanda adını və ya linkini bura yazın — boş qoysanız standart etiketlər qalacaq.
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            {CHANNEL_SLOTS.map((slot) => (
-              <div
-                key={slot.niche}
-                className="rounded-lg border border-slate-800/80 bg-obsidian-900/60 p-3 space-y-2"
-              >
-                <p className="text-xs font-semibold text-slate-200">
-                  {slot.label}{" "}
-                  <span className="text-[11px] font-normal text-slate-500">
-                    ({slot.niche})
-                  </span>
-                </p>
-                <div className="space-y-1">
-                  <label
-                    htmlFor={`channel-handle-${slot.niche}`}
-                    className="text-[11px] text-slate-400"
-                  >
-                    {slot.label} Hesab Adı
-                  </label>
-                  <input
-                    id={`channel-handle-${slot.niche}`}
-                    type="text"
-                    value={channelProfiles[slot.niche].handle}
-                    onChange={(e) =>
-                      setChannelProfiles((prev) => ({
-                        ...prev,
-                        [slot.niche]: {
-                          ...prev[slot.niche],
-                          handle: e.target.value,
-                        },
-                      }))
-                    }
-                    placeholder={slot.defaultHandle}
-                    className="exec-input text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label
-                    htmlFor={`channel-url-${slot.niche}`}
-                    className="text-[11px] text-slate-400"
-                  >
-                    {slot.label} Instagram Profil Linki
-                  </label>
-                  <input
-                    id={`channel-url-${slot.niche}`}
-                    type="url"
-                    value={channelProfiles[slot.niche].url}
-                    onChange={(e) =>
-                      setChannelProfiles((prev) => ({
-                        ...prev,
-                        [slot.niche]: {
-                          ...prev[slot.niche],
-                          url: e.target.value,
-                        },
-                      }))
-                    }
-                    placeholder="https://instagram.com/..."
-                    className="exec-input text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label
-                    htmlFor={`channel-tiktok-url-${slot.niche}`}
-                    className="text-[11px] text-slate-400"
-                  >
-                    {slot.label} TikTok Profil Linki
-                  </label>
-                  <input
-                    id={`channel-tiktok-url-${slot.niche}`}
-                    type="url"
-                    value={channelProfiles[slot.niche].tiktok_url}
-                    onChange={(e) =>
-                      setChannelProfiles((prev) => ({
-                        ...prev,
-                        [slot.niche]: {
-                          ...prev[slot.niche],
-                          tiktok_url: e.target.value,
-                        },
-                      }))
-                    }
-                    placeholder="https://tiktok.com/@..."
-                    className="exec-input text-xs"
-                  />
-                </div>
-              </div>
-            ))}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.10] text-[10.5px] uppercase tracking-wider text-[#9CA29C]">
+                  <th className="py-2 pr-3">Niş / Kanal</th>
+                  <th className="py-2 pr-3">Hesab Adı</th>
+                  <th className="py-2 pr-3">Instagram Linki</th>
+                  <th className="py-2">TikTok Linki</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {CHANNEL_SLOTS.map((slot) => (
+                  <tr key={slot.niche} className="align-middle">
+                    <td className="py-2.5 pr-3 whitespace-nowrap">
+                      <span className="font-semibold text-[#F2F4F0]">{slot.label}</span>
+                      <span className="ml-1.5 font-mono text-[10px] text-[#8E969E]">
+                        ({slot.niche})
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-3 min-w-[160px]">
+                      <label htmlFor={`channel-handle-${slot.niche}`} className="sr-only">
+                        {slot.label} Hesab Adı
+                      </label>
+                      <input
+                        id={`channel-handle-${slot.niche}`}
+                        type="text"
+                        value={channelProfiles[slot.niche].handle}
+                        onChange={(e) =>
+                          setChannelProfiles((prev) => ({
+                            ...prev,
+                            [slot.niche]: {
+                              ...prev[slot.niche],
+                              handle: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder={slot.defaultHandle}
+                        className="exec-input text-xs"
+                      />
+                    </td>
+                    <td className="py-2.5 pr-3 min-w-[200px]">
+                      <label htmlFor={`channel-url-${slot.niche}`} className="sr-only">
+                        {slot.label} Instagram Profil Linki
+                      </label>
+                      <input
+                        id={`channel-url-${slot.niche}`}
+                        type="url"
+                        value={channelProfiles[slot.niche].url}
+                        onChange={(e) =>
+                          setChannelProfiles((prev) => ({
+                            ...prev,
+                            [slot.niche]: {
+                              ...prev[slot.niche],
+                              url: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="https://instagram.com/..."
+                        className="exec-input text-xs"
+                      />
+                    </td>
+                    <td className="py-2.5 min-w-[200px]">
+                      <label htmlFor={`channel-tiktok-url-${slot.niche}`} className="sr-only">
+                        {slot.label} TikTok Profil Linki
+                      </label>
+                      <input
+                        id={`channel-tiktok-url-${slot.niche}`}
+                        type="url"
+                        value={channelProfiles[slot.niche].tiktok_url}
+                        onChange={(e) =>
+                          setChannelProfiles((prev) => ({
+                            ...prev,
+                            [slot.niche]: {
+                              ...prev[slot.niche],
+                              tiktok_url: e.target.value,
+                            },
+                          }))
+                        }
+                        placeholder="https://tiktok.com/@..."
+                        className="exec-input text-xs"
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           <div className="pt-2 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-[#AEB6BE]">
               TikTok API Bağla (Sandbox OAuth):
             </span>
             {[
@@ -547,7 +547,7 @@ export function SettingsClient({
               <a
                 key={item.niche}
                 href={`/api/auth/tiktok/start?niche=${item.niche}`}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#8CC4FF]/35 bg-[#8CC4FF]/10 px-3 py-1.5 text-[11px] font-semibold text-[#8CC4FF] hover:bg-[#8CC4FF]/20 transition"
               >
                 <span>TikTok Bağla ({item.label})</span>
               </a>
@@ -556,10 +556,10 @@ export function SettingsClient({
         </div>
 
         {/* Auto Video Rendering Control */}
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-800/80 bg-obsidian-950/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-white/[0.10] bg-white/[0.045] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-100">
+              <span className="text-xs font-semibold text-white">
                 Avtomatik Video Yığımı (Auto-Render)
               </span>
               <span
@@ -572,7 +572,7 @@ export function SettingsClient({
                 {autoRenderEnabled ? "AÇIQDIR" : "DAYANDIRILIB"}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-[#AEB6BE]">
               Bağlı olduqda worker yeni elanlar və qiymət endirimləri üçün avtomatik video yığmır. Əl ilə &quot;Video Yığ&quot; / &quot;Yenidən Render&quot; düymələri həmişə işləyir.
             </p>
           </div>
@@ -585,12 +585,12 @@ export function SettingsClient({
             className={`inline-flex shrink-0 items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
               autoRenderEnabled
                 ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
-                : "border-slate-700 bg-obsidian-900 text-slate-300 hover:border-gold-500/40 hover:text-gold-300"
+                : "border-white/[0.14] bg-white/[0.06] text-slate-200 hover:border-[#E5B968]/50 hover:text-[#F3D999]"
             }`}
           >
             <span
               className={`h-2.5 w-2.5 rounded-full ${
-                autoRenderEnabled ? "bg-emerald-400" : "bg-slate-500"
+                autoRenderEnabled ? "bg-emerald-400" : "bg-[#8E969E]"
               }`}
             />
             <span>{autoRenderEnabled ? "Avtomatiki Bağla" : "Avtomatiki Aç"}</span>
@@ -602,7 +602,7 @@ export function SettingsClient({
           <div className="space-y-1.5">
             <label
               htmlFor="settings-watermark-text"
-              className="text-xs font-medium text-slate-300"
+              className="text-xs font-medium text-[#C7CDD4]"
             >
               Su Nişanı Mətni
             </label>
@@ -619,7 +619,7 @@ export function SettingsClient({
           <div className="space-y-1.5">
             <label
               htmlFor="settings-watermark-pos"
-              className="text-xs font-medium text-slate-300"
+              className="text-xs font-medium text-[#C7CDD4]"
             >
               Su Nişanı Mövqeyi
             </label>
@@ -639,9 +639,9 @@ export function SettingsClient({
           <div className="space-y-1.5">
             <label
               htmlFor="settings-ai-budget"
-              className="flex items-center gap-1.5 text-xs font-medium text-slate-300"
+              className="flex items-center gap-1.5 text-xs font-medium text-[#C7CDD4]"
             >
-              <Cpu className="h-3.5 w-3.5 text-gold-400" />
+              <Cpu className="h-3.5 w-3.5 text-[#E5B968]" />
               <span>Aylıq AI Büdcə (USD)</span>
             </label>
             <input
@@ -658,7 +658,7 @@ export function SettingsClient({
           <div className="space-y-1.5">
             <label
               htmlFor="settings-ai-rpm"
-              className="text-xs font-medium text-slate-300"
+              className="text-xs font-medium text-[#C7CDD4]"
             >
               AI Rate Limit (RPM)
             </label>
@@ -674,7 +674,7 @@ export function SettingsClient({
           </div>
         </div>
 
-        <div className="flex justify-end border-t border-slate-800/80 pt-4">
+        <div className="flex justify-end border-t border-white/[0.10] pt-4">
           <button
             type="submit"
             disabled={savingSettings}
@@ -690,14 +690,14 @@ export function SettingsClient({
 
       {/* Team Members & Commission Split Management */}
       <section className="exec-card p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+        <div className="flex items-center justify-between border-b border-white/[0.10] pb-3">
           <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-gold-400" />
+            <Users className="h-5 w-5 text-[#E5B968]" />
             <div>
-              <h2 className="text-base font-semibold text-slate-100">
+              <h2 className="text-base font-semibold text-white">
                 Komanda Üzvləri &amp; Komissiya Bölgüsü ({members.length})
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#AEB6BE]">
                 Rol (ADMIN / BROKER / SMM), aktivlik statusu və broker komissiya
                 faizini (<code className="font-mono">commission_split_pct</code>)
                 idarə edin.
@@ -707,7 +707,7 @@ export function SettingsClient({
         </div>
 
         {members.length === 0 ? (
-          <p className="text-xs text-slate-400 py-4 text-center">
+          <p className="text-xs text-[#AEB6BE] py-4 text-center">
             Agentlik üzvü tapılmadı.
           </p>
         ) : (
@@ -719,15 +719,15 @@ export function SettingsClient({
               return (
                 <div
                   key={m.user_id}
-                  className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-obsidian-950/70 p-4 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-3 rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] p-4 transition lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-slate-100">
+                      <span className="text-sm font-bold text-white">
                         {m.display_name}
                       </span>
                       {isSelf && (
-                        <span className="rounded-full border border-gold-500/40 bg-gold-500/15 px-2 py-0.5 text-[10px] font-semibold text-gold-300">
+                        <span className="rounded-full border border-[#E5B968]/35 bg-[#E5B968]/15 px-2 py-0.5 text-[10px] font-semibold text-[#F3D999]">
                           Siz
                         </span>
                       )}
@@ -737,7 +737,7 @@ export function SettingsClient({
                         </span>
                       )}
                     </div>
-                    <p className="font-mono text-[11px] text-slate-500 truncate">
+                    <p className="font-mono text-[11px] text-[#8E969E] truncate">
                       {m.whatsapp_phone || m.user_id}
                     </p>
                   </div>
@@ -773,10 +773,10 @@ export function SettingsClient({
                         }
                         className="exec-input w-20 py-1.5 text-xs text-center font-mono"
                       />
-                      <span className="text-xs text-slate-400">%</span>
+                      <span className="text-xs text-[#AEB6BE]">%</span>
                     </div>
 
-                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-obsidian-900 px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] px-2.5 py-1.5 text-xs text-slate-200 cursor-pointer hover:bg-white/[0.10] transition">
                       <input
                         aria-label={`Status — ${m.display_name}`}
                         type="checkbox"
@@ -787,7 +787,7 @@ export function SettingsClient({
                             is_active: e.target.checked,
                           })
                         }
-                        className="accent-gold-400"
+                        className="accent-[#E5B968]"
                       />
                       <span>{m.is_active ? "Aktiv" : "Deaktiv"}</span>
                     </label>
@@ -798,7 +798,7 @@ export function SettingsClient({
                       onClick={() => handleSaveMember(m)}
                       className="exec-btn-secondary py-1.5 text-xs"
                     >
-                      <Save className="h-3.5 w-3.5 text-gold-400" />
+                      <Save className="h-3.5 w-3.5 text-[#E5B968]" />
                       <span>{saving ? "Saxlanır..." : "Üzvü Saxla"}</span>
                     </button>
                   </div>

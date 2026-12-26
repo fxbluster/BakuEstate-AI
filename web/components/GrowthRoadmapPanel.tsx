@@ -68,21 +68,21 @@ const NICHE_THEME: Record<
   { badge: string; border: string; dot: string; label: string }
 > = {
   AFFORDABLE: {
-    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    border: "border-emerald-500/30",
-    dot: "bg-emerald-400",
+    badge: "bg-emerald-400/15 text-emerald-300 border-emerald-400/30",
+    border: "border-emerald-400/30",
+    dot: "bg-[#34D399]",
     label: "Sərfəli",
   },
   GENERAL: {
-    badge: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-    border: "border-sky-500/30",
-    dot: "bg-sky-400",
+    badge: "bg-[#8CC4FF]/15 text-[#8CC4FF] border-[#8CC4FF]/30",
+    border: "border-[#8CC4FF]/30",
+    dot: "bg-[#8CC4FF]",
     label: "Əsas",
   },
   LUXURY: {
-    badge: "bg-gold-500/15 text-gold-300 border-gold-500/30",
-    border: "border-gold-500/30",
-    dot: "bg-gold-400",
+    badge: "bg-[#E5B968]/15 text-[#F3D999] border-[#E5B968]/35",
+    border: "border-[#E5B968]/35",
+    dot: "bg-[#E5B968]",
     label: "Premium",
   },
 };
@@ -117,7 +117,7 @@ function GoalRing({ label, actualText, actual, target, strokeClass }: GoalRingPr
   const dashOffset = circumference * (1 - pct / 100);
 
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-800/80 bg-obsidian-950/80 p-3">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.045] p-3">
       <div className="relative h-16 w-16 flex items-center justify-center">
         <svg className="h-16 w-16 -rotate-90" viewBox="0 0 68 68" aria-label={label}>
           <circle
@@ -125,9 +125,8 @@ function GoalRing({ label, actualText, actual, target, strokeClass }: GoalRingPr
             cy="34"
             r={radius}
             fill="none"
-            stroke="currentColor"
+            stroke="rgba(255,255,255,0.08)"
             strokeWidth="6"
-            className="text-slate-800"
           />
           <circle
             data-ring-progress="true"
@@ -143,11 +142,11 @@ function GoalRing({ label, actualText, actual, target, strokeClass }: GoalRingPr
             className={strokeClass}
           />
         </svg>
-        <span className="absolute text-[11px] font-mono font-bold text-slate-100">
+        <span className="absolute text-[11px] font-mono font-bold text-white">
           {actualText}
         </span>
       </div>
-      <span className="mt-1.5 text-[11px] font-medium text-slate-300 text-center">{label}</span>
+      <span className="mt-1.5 text-[11px] font-medium text-[#AEB6BE] text-center">{label}</span>
     </div>
   );
 }
@@ -274,24 +273,24 @@ export function GrowthRoadmapPanel({
       {/* Qat 1: v4 Clean Hybrid — Sol (7/12) "Bugünkü 3 Video" + Sağ (5/12) Hədəflər & Məsləhət */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Sol (7/12): Bugünkü 3 Video Xronoloji Cədvəli */}
-        <div className="lg:col-span-7 rounded-2xl border border-gold-500/30 bg-gradient-to-br from-obsidian-900 via-obsidian-900 to-gold-500/10 p-5 flex flex-col justify-between gap-4 shadow-lg">
+        <div className="lg:col-span-7 exec-card p-5 flex flex-col justify-between gap-4">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold-500/40 bg-gold-500/15 px-3 py-1 text-xs font-semibold text-gold-200">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5B968]/35 bg-[#E5B968]/15 px-3 py-1 text-xs font-semibold text-[#F3D999]">
                   <Sparkles className="h-3.5 w-3.5" />
                   <span>
                     {todaySlots.length > 0 ? "Bugünkü 3 Video" : "Bugünkü Missiya Tamamlandı"}
                   </span>
                 </span>
                 {roadmap.day_type && (
-                  <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-200">
+                  <span className="rounded-full border border-[#8CC4FF]/30 bg-[#8CC4FF]/[0.12] px-2.5 py-1 text-[11px] font-semibold text-[#8CC4FF]">
                     {DAY_TYPE_LABELS[roadmap.day_type]}
                   </span>
                 )}
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-200">
-                <Flame className="h-3.5 w-3.5 text-amber-400" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-3 py-1 text-xs font-medium text-[#F3D999]">
+                <Flame className="h-3.5 w-3.5 text-[#E5B968]" />
                 <span>
                   {streakDays > 0
                     ? `${streakDays} gün seriya`
@@ -315,10 +314,10 @@ export function GrowthRoadmapPanel({
                       key={`${slot.date_baku}-${slot.niche}-${idx}`}
                       className={`rounded-xl border p-3.5 transition ${
                         isCurrent
-                          ? "border-gold-400/60 bg-obsidian-950/90 shadow-md shadow-gold-500/5"
+                          ? "border-[#E5B968]/50 bg-[#E5B968]/[0.07] shadow-[0_1px_0_0_rgba(255,255,255,0.12)_inset]"
                           : slot.is_past_window
-                            ? "border-slate-800/70 bg-obsidian-950/50 opacity-80"
-                            : "border-slate-800 bg-obsidian-950/75"
+                            ? "border-white/[0.08] bg-white/[0.025] opacity-75"
+                            : "border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08]"
                       }`}
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -329,42 +328,42 @@ export function GrowthRoadmapPanel({
                             >
                               {slot.account_handle}
                             </span>
-                            <span className="text-xs font-semibold text-slate-200">
+                            <span className="text-xs font-semibold text-[#F2F4F0]">
                               {slot.window_label || `${slot.time_baku} Bakı`}
                             </span>
                             {slot.platforms_remaining.length === 0 ? (
-                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                              <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold text-[#34D399]">
                                 Paylaşıldı ✓
                               </span>
                             ) : slot.platforms_completed.length > 0 ? (
-                              <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-300">
+                              <span className="rounded-full bg-[#8CC4FF]/20 px-2 py-0.5 text-[10px] font-bold text-[#8CC4FF]">
                                 1/2 Paylaşılıb
                               </span>
                             ) : isCurrent ? (
-                              <span className="rounded-full bg-gold-500/20 px-2 py-0.5 text-[10px] font-bold text-gold-300">
+                              <span className="rounded-full bg-[#E5B968]/20 px-2 py-0.5 text-[10px] font-bold text-[#F3D999]">
                                 Növbəti
                               </span>
                             ) : slot.is_past_window ? (
-                              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">
+                              <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] text-[#9CA29C]">
                                 Pəncərə keçib
                               </span>
                             ) : null}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-300">
-                            <span className="rounded bg-obsidian-900 px-2 py-0.5 border border-slate-800">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#AEB6BE]">
+                            <span className="rounded-md bg-[#121519]/60 px-2 py-0.5 border border-white/[0.10]">
                               TikTok {ttTime}
                             </span>
-                            <span className="rounded bg-obsidian-900 px-2 py-0.5 border border-slate-800">
+                            <span className="rounded-md bg-[#121519]/60 px-2 py-0.5 border border-white/[0.10]">
                               IG Reels {igTime}
                             </span>
                             {draft ? (
-                              <span className="text-emerald-300 truncate max-w-[260px]">
+                              <span className="text-[#34D399] truncate max-w-[260px]">
                                 #{draft.bina_id} • {draft.title}
                                 {draft.price_azn ? ` (${draft.price_azn.toLocaleString()} AZN)` : ""}
                               </span>
                             ) : (
-                              <span className="text-amber-300">Hazır video yoxdur</span>
+                              <span className="text-[#F3D999]">Hazır video yoxdur</span>
                             )}
                           </div>
                         </div>
@@ -373,7 +372,7 @@ export function GrowthRoadmapPanel({
                           {draft ? (
                             <Link
                               href={`/listings/${draft.bina_id}`}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30 transition"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-400/15 border border-emerald-400/35 px-3 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-400/25 transition"
                             >
                               <span>Videoya Bax</span>
                               <ArrowRight className="h-3.5 w-3.5" />
@@ -381,7 +380,7 @@ export function GrowthRoadmapPanel({
                           ) : (
                             <Link
                               href={`/listings?niche=${slot.niche}`}
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-gold-500 px-3 py-2 text-xs font-bold text-obsidian-950 hover:bg-gold-400 transition"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5B968] px-3 py-2 text-xs font-bold text-[#13171A] hover:brightness-110 transition"
                             >
                               <span>Elan Seç</span>
                               <ArrowRight className="h-3.5 w-3.5" />
@@ -395,24 +394,24 @@ export function GrowthRoadmapPanel({
               </div>
             ) : (
               <div className="space-y-1.5 py-4">
-                <div className="flex items-center gap-2 text-lg font-bold text-emerald-300">
+                <div className="flex items-center gap-2 text-lg font-bold text-[#34D399]">
                   <CheckCircle2 className="h-5 w-5" />
                   <span>Bu günün {roadmap.daily_listing_cap} videosu tamamlandı!</span>
                 </div>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-[#AEB6BE]">
                   Günlük limit ({roadmap.daily_listing_cap} elan) doldurulub. Sabahkı pik saata qədər yeni elan videolarını hazırlaya bilərsən.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
-            <span className="text-xs text-slate-400">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/[0.08]">
+            <span className="text-xs text-[#9CA29C]">
               Gün {roadmap.days_since_start} • Günlük limit: {roadmap.published_today_listings}/{roadmap.daily_listing_cap} elan
             </span>
             <Link
               href="/listings"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-gold-300 hover:text-gold-200 transition"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#F3D999] hover:text-white transition"
             >
               <span>Bütün Elanlar</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -421,35 +420,35 @@ export function GrowthRoadmapPanel({
         </div>
 
         {/* Sağ (5/12): 3 SVG Hədəf Üzüyü + Faza 1–4 + Maks 2 Məsləhət + Günün Məlumat Videosu */}
-        <div className="lg:col-span-5 exec-card p-5 bg-obsidian-900/90 border-slate-800/80 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-5 exec-card p-5 flex flex-col justify-between gap-4">
           <div className="grid grid-cols-3 gap-2.5">
             <GoalRing
               label="Həftəlik Video"
               actualText={`${roadmap.milestones.videos_this_week}/${roadmap.milestones.weekly_video_target}`}
               actual={roadmap.milestones.videos_this_week}
               target={roadmap.milestones.weekly_video_target}
-              strokeClass="text-emerald-400"
+              strokeClass="text-[#34D399]"
             />
             <GoalRing
               label="30G Baxış"
               actualText={`${formatCompactNumber(roadmap.milestones.views_30d)}/${formatCompactNumber(roadmap.milestones.monthly_view_target)}`}
               actual={roadmap.milestones.views_30d}
               target={roadmap.milestones.monthly_view_target}
-              strokeClass="text-sky-400"
+              strokeClass="text-[#8CC4FF]"
             />
             <GoalRing
               label="30G Müştəri"
               actualText={`${roadmap.milestones.leads_30d}/${roadmap.milestones.monthly_lead_target}`}
               actual={roadmap.milestones.leads_30d}
               target={roadmap.milestones.monthly_lead_target}
-              strokeClass="text-gold-400"
+              strokeClass="text-[#E5B968]"
             />
           </div>
 
-          <div className="space-y-2 rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3">
+          <div className="space-y-2 rounded-xl border border-white/[0.10] bg-white/[0.045] p-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-100">{phaseMeta.title}</span>
-              <span className="font-mono text-[11px] text-gold-300">
+              <span className="font-semibold text-white">{phaseMeta.title}</span>
+              <span className="font-mono text-[11px] text-[#F3D999]">
                 {phaseMeta.step}/4
               </span>
             </div>
@@ -460,28 +459,28 @@ export function GrowthRoadmapPanel({
                   <div
                     key={ph}
                     className={`h-1.5 rounded-full ${
-                      active ? "bg-gold-400" : "bg-slate-800"
+                      active ? "bg-[#E5B968]" : "bg-white/[0.08]"
                     }`}
                   />
                 );
               })}
             </div>
-            <p className="text-[11px] text-slate-400 leading-relaxed">{phaseMeta.desc}</p>
+            <p className="text-[11px] text-[#9CA29C] leading-relaxed">{phaseMeta.desc}</p>
           </div>
 
           {roadmap.is_weekly_review_day !== false ? (
             topInsights.length > 0 && (
               <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-gold-300">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#F3D999]">
                   Həftəlik Hesabat &amp; Format Qərarı (Bazar)
                 </div>
                 {topInsights.map((d) => {
                   const cardCls =
                     d.severity === "action"
-                      ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
+                      ? "border-rose-400/35 bg-rose-500/10 text-rose-100"
                       : d.severity === "warn"
-                        ? "border-amber-500/40 bg-amber-500/10 text-amber-100"
-                        : "border-sky-500/40 bg-sky-500/10 text-sky-100";
+                        ? "border-[#E5B968]/35 bg-[#E5B968]/[0.08] text-[#F3D999]"
+                        : "border-[#8CC4FF]/30 bg-[#8CC4FF]/10 text-[#8CC4FF]";
                   return (
                     <div key={d.id} className={`rounded-xl border px-3 py-2 space-y-0.5 ${cardCls}`}>
                       <div className="text-xs font-bold">{d.title}</div>
@@ -492,45 +491,45 @@ export function GrowthRoadmapPanel({
               </div>
             )
           ) : (
-            <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 px-3 py-2.5 text-[11px] text-slate-300">
-              <span className="font-semibold text-gold-300">Həftəlik Hesabat:</span>{" "}
+            <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] px-3 py-2.5 text-[11px] text-[#AEB6BE]">
+              <span className="font-semibold text-[#F3D999]">Həftəlik Hesabat:</span>{" "}
               Bütün statistikalar həftə boyu toplanır — format və hook qərarı həftədə 1 dəfə <strong>Bazar günü</strong> çıxarılır.
             </div>
           )}
 
           {roadmap.is_info_day_today && roadmap.content_tip && (
-            <div className="rounded-xl border border-gold-500/30 bg-gold-500/5 p-3 space-y-1 text-xs">
+            <div className="rounded-2xl border border-[#E5B968]/30 bg-[#E5B968]/[0.08] backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.14)_inset] p-3 space-y-1 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-gold-200">
+                <span className="text-[11px] font-bold text-[#F3D999]">
                   Günün Məlumat Videosu: {roadmap.content_tip.title}
                 </span>
-                <span className="text-[10px] font-mono text-slate-400">
+                <span className="text-[10px] font-mono text-[#9CA29C]">
                   {roadmap.content_tip.target_account}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300">{roadmap.content_tip.hook_idea}</p>
+              <p className="text-[11px] text-[#E8ECE5]">{roadmap.content_tip.hook_idea}</p>
             </div>
           )}
         </div>
       </div>
 
       {/* Qat 2: 6 Kanal İzləyici & Demoqrafiya Paneli */}
-      <div className="exec-card p-5 space-y-4 bg-obsidian-900/90 border-slate-800/80">
+      <div className="exec-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-emerald-400" />
-            <h3 className="text-sm font-bold text-slate-100">6 Kanal İzləyici &amp; Performans</h3>
+            <TrendingUp className="h-4 w-4 text-[#34D399]" />
+            <h3 className="text-sm font-bold text-white">6 Kanal İzləyici &amp; Performans</h3>
           </div>
           {roadmap.ab_summary &&
             (roadmap.ab_summary.winning_hook || roadmap.ab_summary.winning_duration) && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
                 {roadmap.ab_summary.winning_hook && (
-                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-300">
+                  <span className="rounded-full border border-emerald-400/30 bg-emerald-400/[0.12] px-2.5 py-0.5 text-[#34D399]">
                     Qalib Hook: {roadmap.ab_summary.winning_hook}
                   </span>
                 )}
                 {roadmap.ab_summary.winning_duration && (
-                  <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-sky-300">
+                  <span className="rounded-full border border-[#8CC4FF]/30 bg-[#8CC4FF]/[0.12] px-2.5 py-0.5 text-[#8CC4FF]">
                     Qalib Müddət: {roadmap.ab_summary.winning_duration}
                   </span>
                 )}
@@ -547,18 +546,18 @@ export function GrowthRoadmapPanel({
           );
           const hasAny = niches.length > 0;
           return (
-            <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3.5 space-y-2.5 text-xs">
+            <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3.5 space-y-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-slate-200">
+                <span className="font-bold text-[#F2F4F0]">
                   6 Kanal İzləyici &amp; Demoqrafiya Paneli
                 </span>
-                <span className="text-[11px] font-mono text-slate-400">
+                <span className="text-[11px] font-mono text-[#9CA29C]">
                   IG Yaş/Cins/Şəhər 100+ izləyicidə açılır
                 </span>
               </div>
 
               {!hasAny ? (
-                <p className="text-slate-400">
+                <p className="text-[#9CA29C]">
                   Yuxarıdakı <strong>IG Yenilə</strong> və <strong>TikTok Yenilə</strong> düymələrinə basdıqda bütün 6 kanalın izləyici sayı, bio link klikləri və (100 izləyicidən sonra) yaş, cinsiyyət, Bakı/şəhər bölgüsü burada görünəcək.
                 </p>
               ) : (
@@ -573,35 +572,35 @@ export function GrowthRoadmapPanel({
                     return (
                       <div
                         key={niche}
-                        className="rounded-lg border border-slate-800 bg-obsidian-900/70 p-2.5 space-y-1.5"
+                        className="rounded-xl border border-white/[0.10] bg-[#121519]/55 hover:bg-white/[0.06] transition p-2.5 space-y-1.5"
                       >
                         <div className="flex items-center justify-between font-mono">
-                          <span className="font-semibold text-slate-100 truncate">
+                          <span className="font-semibold text-white truncate">
                             {title}
                           </span>
-                          <span className="text-[10px] text-slate-400">{niche}</span>
+                          <span className="text-[10px] text-[#8E969E]">{niche}</span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 pt-0.5 text-[11px] font-mono">
-                          <div className="rounded bg-obsidian-950/80 px-2 py-1 border border-slate-800/70">
-                            <div className="text-slate-400 text-[10px]">Instagram</div>
-                            <div className="font-bold text-gold-300">
+                          <div className="rounded-lg bg-white/[0.045] px-2 py-1 border border-white/[0.08]">
+                            <div className="text-[#8E969E] text-[10px]">Instagram</div>
+                            <div className="font-bold text-[#F3D999]">
                               {ig ? `${ig.followers_count} izləyici` : "—"}
                             </div>
                             {ig && (
-                              <div className="text-[10px] text-slate-400">
+                              <div className="text-[10px] text-[#9CA29C]">
                                 Link klik: {ig.profile_links_taps_7d}
                               </div>
                             )}
                           </div>
 
-                          <div className="rounded bg-obsidian-950/80 px-2 py-1 border border-slate-800/70">
-                            <div className="text-slate-400 text-[10px]">TikTok</div>
-                            <div className="font-bold text-cyan-300">
+                          <div className="rounded-lg bg-white/[0.045] px-2 py-1 border border-white/[0.08]">
+                            <div className="text-[#8E969E] text-[10px]">TikTok</div>
+                            <div className="font-bold text-[#8CC4FF]">
                               {tt ? `${tt.follower_count} izləyici` : "—"}
                             </div>
                             {tt && (
-                              <div className="text-[10px] text-slate-400">
+                              <div className="text-[10px] text-[#9CA29C]">
                                 Like: {tt.likes_count} • Vid: {tt.video_count}
                               </div>
                             )}
@@ -610,7 +609,7 @@ export function GrowthRoadmapPanel({
 
                         {ig &&
                           (ig.demographics_unlocked ? (
-                            <div className="space-y-0.5 pt-1 text-[11px] text-slate-300">
+                            <div className="space-y-0.5 pt-1 text-[11px] text-[#AEB6BE]">
                               {ig.top_cities.length > 0 && (
                                 <div>
                                   Şəhər:{" "}
@@ -631,7 +630,7 @@ export function GrowthRoadmapPanel({
                               )}
                             </div>
                           ) : (
-                            <div className="pt-0.5 text-[11px] text-amber-300/90">
+                            <div className="pt-0.5 text-[11px] text-[#F3D999]/90">
                               Yaş/Cins/Şəhər 100 izləyicidən sonra açılır ({ig.followers_count}/100)
                             </div>
                           ))}
@@ -646,13 +645,13 @@ export function GrowthRoadmapPanel({
       </div>
 
       {/* Qat 3: 7 Günlük Plan (date_baku üzrə qruplaşdırılmış interaktiv timeline) */}
-      <div className="exec-card p-5 space-y-4 bg-obsidian-900/90 border-slate-800/80">
+      <div className="exec-card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-gold-400" />
-            <h3 className="text-sm font-bold text-slate-100">7 Günlük Plan</h3>
+            <Calendar className="h-4 w-4 text-[#E5B968]" />
+            <h3 className="text-sm font-bold text-white">7 Günlük Plan</h3>
           </div>
-          <span className="text-[11px] font-mono text-slate-400">
+          <span className="text-[11px] font-mono text-[#9CA29C]">
             Bakı UTC+4 • Günə klikləyib detalına bax
           </span>
         </div>
@@ -675,12 +674,12 @@ export function GrowthRoadmapPanel({
                 }
                 className={`min-w-[120px] md:min-w-0 snap-start text-left rounded-xl border p-3 transition flex flex-col justify-between gap-2 ${
                   isSelected
-                    ? "border-gold-400 bg-gold-500/10"
-                    : "border-slate-800 bg-obsidian-950/75 hover:border-slate-700"
+                    ? "border-[#E5B968]/60 bg-[#E5B968]/[0.12]"
+                    : "border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] hover:border-white/20"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-bold text-slate-100">
+                  <span className="text-xs font-bold text-white">
                     {bucket.label}
                   </span>
                   <div className="flex items-center gap-1">
@@ -696,26 +695,26 @@ export function GrowthRoadmapPanel({
                 </div>
 
                 {bucket.isCompletedToday ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-400/[0.12] px-2 py-0.5 text-[10px] font-semibold text-[#34D399]">
                     Tamamlanıb
                   </span>
                 ) : bucket.slots.length > 0 ? (
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-mono text-xs font-semibold text-gold-300">
+                      <span className="font-mono text-xs font-semibold text-[#F3D999]">
                         {bucket.slots[0].time_baku}
                       </span>
                       {bucket.slots.some((s) => s.is_info_day) ? (
-                        <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[9px] font-bold text-sky-300">
+                        <span className="rounded bg-[#8CC4FF]/20 px-1.5 py-0.5 text-[9px] font-bold text-[#8CC4FF]">
                           Məlumat
                         </span>
                       ) : bucket.slots[0].day_type === "SUNDAY" ? (
-                        <span className="rounded bg-gold-500/20 px-1.5 py-0.5 text-[9px] font-bold text-gold-300">
+                        <span className="rounded bg-[#E5B968]/20 px-1.5 py-0.5 text-[9px] font-bold text-[#F3D999]">
                           Hesabat
                         </span>
                       ) : null}
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-[#9CA29C]">
                       {(() => {
                         const infoCount = bucket.slots.filter((s) => s.is_info_day).length;
                         const listingCount = bucket.slots.length - infoCount;
@@ -729,7 +728,7 @@ export function GrowthRoadmapPanel({
                     </div>
                   </div>
                 ) : (
-                  <span className="text-[10px] text-slate-500">Slot yoxdur</span>
+                  <span className="text-[10px] text-[#8E969E]">Slot yoxdur</span>
                 )}
               </button>
             );
@@ -737,22 +736,22 @@ export function GrowthRoadmapPanel({
         </div>
 
         {selectedBucket && (
-          <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3.5 space-y-2">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-200">
+              <span className="font-semibold text-white">
                 {selectedBucket.label} ({selectedBucket.date_baku})
               </span>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-[#9CA29C]">
                 {selectedBucket.slots.length} planlaşdırılmış slot
               </span>
             </div>
 
             {selectedBucket.isCompletedToday ? (
-              <p className="text-xs text-emerald-300">
+              <p className="text-xs text-[#34D399]">
                 Bu gün üçün bütün paylaşımlar tamamlanıb.
               </p>
             ) : selectedBucket.slots.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#9CA29C]">
                 Bu gün üçün planlaşdırılmış slot yoxdur.
               </p>
             ) : (
@@ -764,10 +763,10 @@ export function GrowthRoadmapPanel({
                   return (
                     <div
                       key={`${slot.date_baku}-${slot.niche}-${idx}`}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-obsidian-900/70 px-3 py-2 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.10] bg-[#121519]/55 px-3 py-2 text-xs"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-slate-300">
+                        <span className="font-mono font-bold text-[#AEB6BE]">
                           {idx + 1}.
                         </span>
                         <span
@@ -775,25 +774,25 @@ export function GrowthRoadmapPanel({
                         >
                           {slot.account_handle}
                         </span>
-                        <span className="font-mono text-[11px] text-gold-300">
+                        <span className="font-mono text-[11px] text-[#F3D999]">
                           TikTok: {ttTime} • IG Reels: {igTime}
                         </span>
                       </div>
                       {slot.is_info_day ? (
-                        <span className="text-[11px] font-semibold text-sky-300">
+                        <span className="text-[11px] font-semibold text-[#8CC4FF]">
                           Məlumat Günü • {slot.info_topic}
                         </span>
                       ) : slot.suggested_draft ? (
                         <Link
                           href={`/listings/${slot.suggested_draft.bina_id}`}
-                          className="text-[11px] font-semibold text-emerald-300 hover:underline"
+                          className="text-[11px] font-semibold text-[#34D399] hover:underline"
                         >
                           #{slot.suggested_draft.bina_id} Videoya Bax →
                         </Link>
                       ) : (
                         <Link
                           href={`/listings?niche=${slot.niche}`}
-                          className="text-[11px] font-semibold text-gold-300 hover:underline"
+                          className="text-[11px] font-semibold text-[#F3D999] hover:underline"
                         >
                           Elan Seç →
                         </Link>
@@ -808,71 +807,71 @@ export function GrowthRoadmapPanel({
       </div>
 
       {/* Qat 4: Açılıb-Bağlanan "Texniki Detallar & Ayarlar" */}
-      <div className="exec-card bg-obsidian-900/90 border-slate-800/80 overflow-hidden">
+      <div className="exec-card overflow-hidden">
         <button
           type="button"
           onClick={() => setIsDetailsOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-obsidian-950/50 transition"
+          className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-white/[0.045] transition"
         >
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-slate-300" />
-            <span className="text-sm font-bold text-slate-100">
+            <SlidersHorizontal className="h-4 w-4 text-[#AEB6BE]" />
+            <span className="text-sm font-bold text-white">
               Texniki Detallar &amp; Ayarlar
             </span>
           </div>
           {isDetailsOpen ? (
-            <ChevronUp className="h-4 w-4 text-slate-400" />
+            <ChevronUp className="h-4 w-4 text-[#9CA29C]" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-slate-400" />
+            <ChevronDown className="h-4 w-4 text-[#9CA29C]" />
           )}
         </button>
 
         {isDetailsOpen && (
-          <div className="border-t border-slate-800/80 p-5 space-y-6">
+          <div className="border-t border-white/[0.10] p-5 space-y-6">
             {roadmap.engagement_health && (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
+                <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">IG Reels Maraq (Hədəf 1.1–2.4%)</span>
-                    <span className="font-mono font-bold text-slate-100">
+                    <span className="text-[#AEB6BE]">IG Reels Maraq (Hədəf 1.1–2.4%)</span>
+                    <span className="font-mono font-bold text-white">
                       {roadmap.engagement_health.ig_er_pct}%
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                     <div
-                      className="h-full bg-pink-400"
+                      className="h-full rounded-full bg-[#E5B968]"
                       style={{
                         width: `${Math.min(100, (roadmap.engagement_health.ig_er_pct / 4) * 100)}%`,
                       }}
                     />
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
+                <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">TikTok Maraq (Hədəf 2.5–4.5%)</span>
-                    <span className="font-mono font-bold text-slate-100">
+                    <span className="text-[#AEB6BE]">TikTok Maraq (Hədəf 2.5–4.5%)</span>
+                    <span className="font-mono font-bold text-white">
                       {roadmap.engagement_health.tiktok_er_pct}%
                     </span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                     <div
-                      className="h-full bg-cyan-400"
+                      className="h-full rounded-full bg-[#34D399]"
                       style={{
                         width: `${Math.min(100, (roadmap.engagement_health.tiktok_er_pct / 5) * 100)}%`,
                       }}
                     />
                   </div>
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-1.5">
+                <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3 space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">Paylaşma Gücü</span>
-                    <span className="font-mono font-bold text-gold-300">
+                    <span className="text-[#AEB6BE]">Paylaşma Gücü</span>
+                    <span className="font-mono font-bold text-[#F3D999]">
                       {roadmap.engagement_health.share_rate_pct}%
                     </span>
                   </div>
                   {typeof roadmap.engagement_health.avg_watch_sec === "number" &&
                     roadmap.engagement_health.avg_watch_sec > 0 && (
-                      <div className="text-[11px] font-mono text-slate-300">
+                      <div className="text-[11px] font-mono text-[#AEB6BE]">
                         Orta İzləmə: {roadmap.engagement_health.avg_watch_sec}s
                       </div>
                     )}
@@ -882,27 +881,27 @@ export function GrowthRoadmapPanel({
             {/* 6-Channel Cadence Matrix & Top Bayesian Baku Hours */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#AEB6BE]">
                   6 Kanal Balansı (3 Hesab × 2 Platforma)
                 </h4>
                 <div className="space-y-2">
                   {roadmap.channel_cadence.map((c) => (
                     <div
                       key={`${c.niche}-${c.channel}`}
-                      className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-obsidian-950/70 px-3 py-2 text-xs"
+                      className="flex items-center justify-between rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] transition px-3 py-2 text-xs"
                     >
                       <div>
-                        <span className="font-mono font-semibold text-slate-100">
+                        <span className="font-mono font-semibold text-white">
                           {c.account_handle}
                         </span>{" "}
-                        <span className="rounded bg-obsidian-900 px-1.5 py-0.5 text-[10px] text-slate-300 border border-slate-800">
+                        <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] text-[#AEB6BE] border border-white/[0.10]">
                           {c.channel === "INSTAGRAM_REELS" ? "IG Reels" : "TikTok"}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 font-mono text-[11px] text-slate-300">
+                      <div className="flex items-center gap-3 font-mono text-[11px] text-[#AEB6BE]">
                         <span>Bu həftə: {c.posts_this_week}</span>
                         <span>Ort: {formatCompactNumber(c.avg_views)}</span>
-                        <span className="text-gold-300">
+                        <span className="text-[#F3D999]">
                           {String(c.best_baku_hour).padStart(2, "0")}:00
                         </span>
                       </div>
@@ -914,12 +913,12 @@ export function GrowthRoadmapPanel({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Clock className="h-3.5 w-3.5 text-gold-400" />
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    <Clock className="h-3.5 w-3.5 text-[#E5B968]" />
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#AEB6BE]">
                       Ən Güclü Bakı Saatları (Bayesian [0–100])
                     </h4>
                   </div>
-                  <span className="text-[11px] font-mono text-slate-400">
+                  <span className="text-[11px] font-mono text-[#9CA29C]">
                     {roadmap.milestones.total_published_all_time >= 10
                       ? "Real + Prior"
                       : "Cold-start prior"}
@@ -929,17 +928,17 @@ export function GrowthRoadmapPanel({
                   {topHours.map((h) => (
                     <div key={h.hour_baku} className="space-y-1">
                       <div className="flex justify-between text-xs font-mono">
-                        <span className="text-slate-200">
+                        <span className="text-[#F2F4F0]">
                           {String(h.hour_baku).padStart(2, "0")}:00
                         </span>
-                        <span className="text-slate-400">
+                        <span className="text-[#9CA29C]">
                           Prior: {h.prior_score} • Post: {h.sample_count} •{" "}
-                          <strong className="text-gold-300">{h.bayesian_score}</strong>
+                          <strong className="text-[#F3D999]">{h.bayesian_score}</strong>
                         </span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                      <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-sky-500 to-gold-400"
+                          className="h-full rounded-full bg-gradient-to-r from-[#8CC4FF] to-[#E5B968]"
                           style={{ width: `${Math.min(100, h.bayesian_score)}%` }}
                         />
                       </div>
@@ -955,8 +954,8 @@ export function GrowthRoadmapPanel({
                 roadmap.ab_summary.duration_breakdown.length > 0) && (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {roadmap.ab_summary.hook_breakdown.length > 0 && (
-                    <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3 space-y-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3 space-y-2">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA29C]">
                         Hook Performansı
                       </div>
                       <div className="space-y-1.5">
@@ -965,10 +964,10 @@ export function GrowthRoadmapPanel({
                             key={h.key}
                             className="flex items-center justify-between text-xs font-mono"
                           >
-                            <span className="text-slate-200">
+                            <span className="text-[#F2F4F0]">
                               {h.key} ({h.count})
                             </span>
-                            <span className="text-slate-300">
+                            <span className="text-[#AEB6BE]">
                               {formatCompactNumber(h.avg_views)} baxış • ER {h.er_pct}%
                             </span>
                           </div>
@@ -977,8 +976,8 @@ export function GrowthRoadmapPanel({
                     </div>
                   )}
                   {roadmap.ab_summary.duration_breakdown.length > 0 && (
-                    <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 p-3 space-y-2">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3 space-y-2">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA29C]">
                         Xronometraj Performansı
                       </div>
                       <div className="space-y-1.5">
@@ -987,10 +986,10 @@ export function GrowthRoadmapPanel({
                             key={d.key}
                             className="flex items-center justify-between text-xs font-mono"
                           >
-                            <span className="text-slate-200">
+                            <span className="text-[#F2F4F0]">
                               {d.key} ({d.count})
                             </span>
-                            <span className="text-slate-300">
+                            <span className="text-[#AEB6BE]">
                               {formatCompactNumber(d.avg_views)} baxış • ER {d.er_pct}%
                             </span>
                           </div>
@@ -1005,27 +1004,27 @@ export function GrowthRoadmapPanel({
             {canEdit && (
               <form
                 onSubmit={handleSaveConfig}
-                className="rounded-xl border border-slate-800 bg-obsidian-950/70 p-4 space-y-4"
+                className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-4 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-white">
                     Hədəf və Xatırlatma Ayarları
                   </h4>
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-[#AEB6BE] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={remindersEnabled}
                       onChange={(e) => setRemindersEnabled(e.target.checked)}
-                      className="rounded border-slate-700 bg-obsidian-950"
+                      className="rounded border-white/20 bg-[#121519]/75 accent-[#E5B968]"
                     />
-                    <Bell className="h-3.5 w-3.5 text-gold-400" />
+                    <Bell className="h-3.5 w-3.5 text-[#E5B968]" />
                     <span>09:30 Bakı Telegram Xülasəsi</span>
                   </label>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                   <label className="space-y-1 text-xs">
-                    <span className="text-slate-400">Günlük video limiti</span>
+                    <span className="text-[#AEB6BE]">Günlük video limiti</span>
                     <input
                       type="number"
                       min={1}
@@ -1033,15 +1032,15 @@ export function GrowthRoadmapPanel({
                       value={capOverride}
                       onChange={(e) => setCapOverride(e.target.value)}
                       placeholder={`Avto (${roadmap.daily_listing_cap})`}
-                      className="w-full rounded-xl border border-slate-800 bg-obsidian-900 px-3 py-2 text-slate-100"
+                      className="exec-input py-2 text-xs"
                     />
                   </label>
                   <label className="space-y-1 text-xs">
-                    <span className="text-slate-400">Məlumat tezliyi</span>
+                    <span className="text-[#AEB6BE]">Məlumat tezliyi</span>
                     <select
                       value={infoCadenceDays}
                       onChange={(e) => setInfoCadenceDays(e.target.value)}
-                      className="w-full rounded-xl border border-slate-800 bg-obsidian-900 px-3 py-2 text-slate-100"
+                      className="exec-select w-full py-2 text-xs"
                     >
                       <option value="2">2 gündən bir</option>
                       <option value="3">3 gündən bir</option>
@@ -1050,39 +1049,39 @@ export function GrowthRoadmapPanel({
                     </select>
                   </label>
                   <label className="space-y-1 text-xs">
-                    <span className="text-slate-400">Həftəlik video hədəfi</span>
+                    <span className="text-[#AEB6BE]">Həftəlik video hədəfi</span>
                     <input
                       type="number"
                       min={1}
                       value={weeklyTarget}
                       onChange={(e) => setWeeklyTarget(e.target.value)}
-                      className="w-full rounded-xl border border-slate-800 bg-obsidian-900 px-3 py-2 text-slate-100"
+                      className="exec-input py-2 text-xs"
                     />
                   </label>
                   <label className="space-y-1 text-xs">
-                    <span className="text-slate-400">30 günlük baxış hədəfi</span>
+                    <span className="text-[#AEB6BE]">30 günlük baxış hədəfi</span>
                     <input
                       type="number"
                       min={100}
                       value={viewTarget}
                       onChange={(e) => setViewTarget(e.target.value)}
-                      className="w-full rounded-xl border border-slate-800 bg-obsidian-900 px-3 py-2 text-slate-100"
+                      className="exec-input py-2 text-xs"
                     />
                   </label>
                   <label className="space-y-1 text-xs">
-                    <span className="text-slate-400">30 günlük lead hədəfi</span>
+                    <span className="text-[#AEB6BE]">30 günlük lead hədəfi</span>
                     <input
                       type="number"
                       min={1}
                       value={leadTarget}
                       onChange={(e) => setLeadTarget(e.target.value)}
-                      className="w-full rounded-xl border border-slate-800 bg-obsidian-900 px-3 py-2 text-slate-100"
+                      className="exec-input py-2 text-xs"
                     />
                   </label>
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-emerald-300">{saveMessage || ""}</span>
+                  <span className="text-xs text-[#34D399]">{saveMessage || ""}</span>
                   <button
                     type="submit"
                     disabled={saving}

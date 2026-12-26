@@ -1,8 +1,20 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
+import { isLocalDemoMode } from "@/lib/local-demo-data";
 
 export async function GET(request: Request) {
+  if (isLocalDemoMode()) {
+    return NextResponse.json({
+      success: true,
+      scrape_status: "SUCCEEDED",
+      scrape_error: null,
+      all_done: true,
+      active_renders_count: 0,
+      succeeded_renders_count: 3,
+      failed_renders: [],
+    });
+  }
   const auth = await requireOperator(request);
   if (!auth.ok) {
     return auth.response;
@@ -70,6 +82,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (isLocalDemoMode()) {
+    return NextResponse.json({ success: true, demo: true });
+  }
   const auth = await requireOperator(request);
   if (!auth.ok) {
     return auth.response;

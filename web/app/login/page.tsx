@@ -220,14 +220,14 @@ function LoginForm() {
     <div className="min-h-screen flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-3">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-400 to-gold-600 text-obsidian-950 shadow-lg shadow-gold-500/20">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#E5B968]/45 bg-[#E5B968]/15 text-[#F3D999] backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.18)_inset,0_16px_40px_-16px_rgba(229,185,104,0.35)]">
             <Sparkles className="h-7 w-7" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-50">
+            <h1 className="text-2xl font-bold tracking-tight text-white">
               BakuEstate-AI CRM
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-[#AEB6BE]">
               24/7 Operator İdarəetmə Paneli • Yalnız Səlahiyyətli Giriş
             </p>
           </div>
@@ -268,12 +268,12 @@ function LoginForm() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="new-password"
-                  className="block text-xs font-medium uppercase tracking-wider text-slate-400"
+                  className="block text-xs font-medium uppercase tracking-wider text-[#AEB6BE]"
                 >
                   Yeni Şifrə (min. 8 simvol)
                 </label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E969E]" />
                   <input
                     id="new-password"
                     type="password"
@@ -302,7 +302,7 @@ function LoginForm() {
                   setRecoveryMode(false);
                   setError(null);
                 }}
-                className="w-full text-center text-xs text-slate-400 hover:text-slate-200 transition-colors"
+                className="w-full text-center text-xs text-[#AEB6BE] hover:text-[#E8ECE5] transition-colors"
               >
                 Giriş formasına qayıt
               </button>
@@ -312,12 +312,12 @@ function LoginForm() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="email"
-                  className="block text-xs font-medium uppercase tracking-wider text-slate-400"
+                  className="block text-xs font-medium uppercase tracking-wider text-[#AEB6BE]"
                 >
                   Operator Email
                 </label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E969E]" />
                   <input
                     id="email"
                     type="email"
@@ -335,7 +335,7 @@ function LoginForm() {
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="password"
-                    className="block text-xs font-medium uppercase tracking-wider text-slate-400"
+                    className="block text-xs font-medium uppercase tracking-wider text-[#AEB6BE]"
                   >
                     Şifrə
                   </label>
@@ -343,13 +343,13 @@ function LoginForm() {
                     type="button"
                     onClick={handleForgotPassword}
                     disabled={loading}
-                    className="text-xs text-gold-400 hover:text-gold-300 transition-colors"
+                    className="text-xs text-[#E5B968] hover:text-[#F3D999] transition-colors"
                   >
                     Şifrəni unutdum?
                   </button>
                 </div>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E969E]" />
                   <input
                     id="password"
                     type="password"
@@ -373,8 +373,8 @@ function LoginForm() {
             </form>
           )}
 
-          <div className="flex items-center justify-center gap-2 border-t border-slate-800/80 pt-4 text-xs text-slate-500">
-            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+          <div className="flex items-center justify-center gap-2 border-t border-white/10 pt-4 text-xs text-[#9CA29C]">
+            <ShieldCheck className="h-4 w-4 text-emerald-300" />
             <span>Supabase Auth + Row-Level Security (RLS) ilə qorunur</span>
           </div>
         </div>
@@ -387,7 +387,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center text-sm text-slate-400">
+        <div className="min-h-screen flex items-center justify-center text-sm text-[#AEB6BE]">
           Yüklənir...
         </div>
       }

@@ -1,5 +1,6 @@
 import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getDemoListingsPageProps, isLocalDemoMode } from "@/lib/local-demo-data";
 import { escapePostgrestSearch } from "@/lib/format";
 import {
   ListingsClient,
@@ -63,6 +64,15 @@ export default async function ListingsPage({
     tab,
     sort,
   };
+
+  if (isLocalDemoMode()) {
+    return (
+      <ListingsClient
+        {...getDemoListingsPageProps()}
+        initialFilters={initialFilters}
+      />
+    );
+  }
 
   if (!isSupabaseConfigured()) {
     return (

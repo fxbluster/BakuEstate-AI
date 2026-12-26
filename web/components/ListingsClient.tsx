@@ -11,6 +11,8 @@ import {
   Copy,
   ExternalLink,
   Film,
+  Filter,
+  Play,
   Plus,
   Search,
   Send,
@@ -837,20 +839,20 @@ export function ListingsClient({
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-400">
+          <span className="inline-flex items-center rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#F3D999]">
             Vahid Postgres Reyestri
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
+          </span>
+          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-white sm:text-[26px]">
             Elanlar Reyestri
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#AEB6BE]">
             Göstərilir:{" "}
-            <span className="font-semibold text-slate-100">
+            <span className="font-mono font-semibold text-white">
               {filtered.length}
             </span>{" "}
-            / {totalCount} elan
+            / <span className="font-mono">{totalCount}</span> elan
           </p>
           {memberRole !== "SMM" && (
             <button
@@ -859,7 +861,7 @@ export function ListingsClient({
               className="exec-btn-primary text-xs"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>+ Eksklüziv Elan Əlavə Et</span>
+              <span>Eksklüziv Elan Əlavə Et</span>
             </button>
           )}
         </div>
@@ -868,8 +870,8 @@ export function ListingsClient({
       {/* Daily Publishing Cue */}
       <DailySlotCue refreshKey={roadmapRefreshKey} />
 
-      {/* Segmented Top Tabs */}
-      <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl border border-slate-800/80 bg-obsidian-900/80 backdrop-blur-md">
+      {/* Architectural Bottom-Underline Tabs */}
+      <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-white/[0.14] bg-[#191D22]/60 px-2 backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.12)_inset]">
         <button
           type="button"
           onClick={() => {
@@ -877,17 +879,20 @@ export function ListingsClient({
             setNicheFilter("ALL");
             if (isServerPaginated) navigateWithParams({ tab: null, niche: "ALL" }, true);
           }}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`relative inline-flex items-center gap-2 px-3.5 py-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
             activeTab === "ALL"
-              ? "bg-gold-500/20 text-gold-300 border border-gold-500/40 shadow-sm"
-              : "text-slate-400 hover:text-slate-200 hover:bg-obsidian-850 border border-transparent"
+              ? "text-white"
+              : "text-[#AEB6BE] hover:text-white"
           }`}
         >
-          <Building2 className="h-3.5 w-3.5" />
+          <Building2 className={`h-3.5 w-3.5 ${activeTab === "ALL" ? "text-[#E5B968]" : ""}`} />
           <span>Hamısı</span>
-          <span className="rounded-md bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] text-slate-400">
+          <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10.5px] text-[#C2C7C1]">
             {counts.all}
           </span>
+          {activeTab === "ALL" && (
+            <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#E5B968]" />
+          )}
         </button>
 
         <button
@@ -898,17 +903,20 @@ export function ListingsClient({
             if (isServerPaginated)
               navigateWithParams({ tab: "NO_VIDEO", niche: "ALL" }, true);
           }}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`relative inline-flex items-center gap-2 px-3.5 py-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
             activeTab === "NO_VIDEO"
-              ? "bg-slate-500/20 text-slate-200 border border-slate-500/40 shadow-sm"
-              : "text-slate-400 hover:text-slate-200 hover:bg-obsidian-850 border border-transparent"
+              ? "text-white"
+              : "text-[#AEB6BE] hover:text-white"
           }`}
         >
-          <Film className="h-3.5 w-3.5" />
+          <Film className={`h-3.5 w-3.5 ${activeTab === "NO_VIDEO" ? "text-[#E5B968]" : ""}`} />
           <span>Videosuz</span>
-          <span className="rounded-md bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">
+          <span className="rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10.5px] text-[#C2C7C1]">
             {counts.noVideo}
           </span>
+          {activeTab === "NO_VIDEO" && (
+            <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#E5B968]" />
+          )}
         </button>
 
         <button
@@ -918,17 +926,20 @@ export function ListingsClient({
             setNicheFilter("ALL");
             if (isServerPaginated) navigateWithParams({ tab: "DRAFTS", niche: "ALL" }, true);
           }}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`relative inline-flex items-center gap-2 px-3.5 py-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
             activeTab === "DRAFTS"
-              ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm"
-              : "text-slate-400 hover:text-slate-200 hover:bg-obsidian-850 border border-transparent"
+              ? "text-white"
+              : "text-[#AEB6BE] hover:text-white"
           }`}
         >
-          <Film className="h-3.5 w-3.5" />
+          <Film className={`h-3.5 w-3.5 ${activeTab === "DRAFTS" ? "text-[#E5B968]" : ""}`} />
           <span>Hazır</span>
-          <span className="rounded-md bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] font-mono text-amber-300">
+          <span className="rounded-md bg-[#E5B968]/15 px-1.5 py-0.5 font-mono text-[10.5px] text-[#F3D999]">
             {counts.drafts}
           </span>
+          {activeTab === "DRAFTS" && (
+            <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#E5B968]" />
+          )}
         </button>
 
         <button
@@ -939,17 +950,20 @@ export function ListingsClient({
             if (isServerPaginated)
               navigateWithParams({ tab: "PUBLISHED", niche: "ALL" }, true);
           }}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`relative inline-flex items-center gap-2 px-3.5 py-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
             activeTab === "PUBLISHED"
-              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm"
-              : "text-slate-400 hover:text-slate-200 hover:bg-obsidian-850 border border-transparent"
+              ? "text-white"
+              : "text-[#AEB6BE] hover:text-white"
           }`}
         >
-          <Send className="h-3.5 w-3.5" />
+          <Send className={`h-3.5 w-3.5 ${activeTab === "PUBLISHED" ? "text-emerald-300" : ""}`} />
           <span>Paylaşıldı</span>
-          <span className="rounded-md bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+          <span className="rounded-md bg-emerald-400/[0.12] px-1.5 py-0.5 font-mono text-[10.5px] text-emerald-300">
             {counts.published}
           </span>
+          {activeTab === "PUBLISHED" && (
+            <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#E5B968]" />
+          )}
         </button>
 
         <button
@@ -960,27 +974,30 @@ export function ListingsClient({
             if (isServerPaginated)
               navigateWithParams({ tab: "INFO_VIDEOS", niche: "ALL" }, true);
           }}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+          className={`relative inline-flex items-center gap-2 px-3.5 py-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
             activeTab === "INFO_VIDEOS"
-              ? "bg-sky-500/20 text-sky-300 border border-sky-500/40 shadow-sm"
-              : "text-slate-400 hover:text-slate-200 hover:bg-obsidian-850 border border-transparent"
+              ? "text-white"
+              : "text-[#AEB6BE] hover:text-white"
           }`}
         >
-          <Film className="h-3.5 w-3.5" />
+          <Film className={`h-3.5 w-3.5 ${activeTab === "INFO_VIDEOS" ? "text-[#8CC4FF]" : ""}`} />
           <span>Məlumat Videoları</span>
-          <span className="rounded-md bg-obsidian-950/80 px-1.5 py-0.5 text-[10px] font-mono text-sky-300">
+          <span className="rounded-md bg-sky-400/[0.12] px-1.5 py-0.5 font-mono text-[10.5px] text-[#8CC4FF]">
             {counts.infoVideos ?? 0}
           </span>
+          {activeTab === "INFO_VIDEOS" && (
+            <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[#E5B968]" />
+          )}
         </button>
       </div>
 
       {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm backdrop-blur-md ${
             feedback.type === "ok"
-              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-              : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+              : "border-rose-400/30 bg-rose-500/10 text-rose-200"
           }`}
         >
           <span>{feedback.text}</span>
@@ -996,6 +1013,44 @@ export function ListingsClient({
 
       {/* Search & Filter Panel */}
       <div className="exec-card p-4 space-y-3">
+        {/* Quick Studio Niche Filter Pills */}
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "ALL", label: `Hamısı (${nicheCounts.all})` },
+              { id: "GENERAL", label: `Rəsmi (${nicheCounts.general})` },
+              { id: "LUXURY", label: `Premium (${nicheCounts.luxury})` },
+              { id: "AFFORDABLE", label: `Sərfəli (${nicheCounts.affordable})` },
+            ] as const
+          ).map((pill, idx) => {
+            const isSelected = nicheFilter === pill.id;
+            return (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => {
+                  const val = pill.id as ChannelNiche | "ALL";
+                  setNicheFilter(val);
+                  if (isServerPaginated) {
+                    navigateWithParams(
+                      { niche: val === "ALL" ? null : val },
+                      true
+                    );
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition ${
+                  isSelected
+                    ? "border-[#E5B968]/45 bg-[#E5B968]/15 text-[#F3D999]"
+                    : "border-white/12 bg-white/[0.05] text-[#AEB6BE] hover:bg-white/[0.09] hover:text-white"
+                }`}
+              >
+                {idx === 0 && <Filter className="h-3 w-3" />}
+                <span>{pill.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1006,13 +1061,13 @@ export function ListingsClient({
           className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E969E]" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Axtar: bina_id, ünvan, rayon, başlıq..."
-              className="exec-input pl-10"
+              className="exec-input pl-10 placeholder:text-[#8E969E]"
             />
           </div>
 
@@ -1023,7 +1078,7 @@ export function ListingsClient({
           )}
 
           <div className="flex items-center gap-2 shrink-0">
-            <ArrowUpDown className="h-4 w-4 text-gold-400 shrink-0" />
+            <ArrowUpDown className="h-4 w-4 text-[#E5B968] shrink-0" />
             <select
               aria-label="Sıralama rejimi"
               value={sortMode}
@@ -1049,14 +1104,14 @@ export function ListingsClient({
               aria-expanded={filtersOpen}
               className={`exec-btn-secondary text-xs py-2 shrink-0 ${
                 activeFilterCount > 0
-                  ? "border-gold-500/50 text-gold-300"
+                  ? "border-[#E5B968]/50 text-[#F3D999]"
                   : ""
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>Ətraflı filtrlər</span>
               {activeFilterCount > 0 && (
-                <span className="rounded-full bg-gold-500/20 border border-gold-500/40 px-1.5 py-0.5 text-[10px] font-bold text-gold-300">
+                <span className="rounded-full bg-[#E5B968]/20 border border-[#E5B968]/40 px-1.5 py-0.5 text-[10px] font-bold text-[#F3D999]">
                   {activeFilterCount}
                 </span>
               )}
@@ -1070,7 +1125,7 @@ export function ListingsClient({
         </form>
 
         {filtersOpen && (
-          <div className="space-y-3 pt-3 border-t border-slate-800/80">
+          <div className="space-y-3 pt-3 border-t border-white/[0.10]">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
               <select
                 aria-label="Niş / Kanal"
@@ -1243,22 +1298,22 @@ export function ListingsClient({
 
       {/* Listings Grid */}
       {isPending && (
-        <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800/80">
-          <div className="h-full w-1/2 animate-pulse rounded-full bg-gold-400" />
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-[#E5B968]" />
         </div>
       )}
       {filtered.length === 0 ? (
         <div className={`exec-card flex flex-col items-center justify-center py-14 text-center px-6 transition-opacity ${isPending ? "opacity-60" : ""}`}>
-          <Building2 className="h-10 w-10 text-slate-600" />
-          <p className="mt-3 text-sm font-medium text-slate-200">
+          <Building2 className="h-10 w-10 text-[#8E969E]" />
+          <p className="mt-3 text-sm font-medium text-white">
             Filtrə uyğun elan tapılmadı
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-[#AEB6BE]">
             Axtarış mətnini və ya filtrləri dəyişdirərək yenidən yoxlayın.
           </p>
         </div>
       ) : (
-        <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 transition-opacity ${isPending ? "opacity-60 pointer-events-none" : ""}`}>
+        <div className={`grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 studio-stagger transition-opacity ${isPending ? "opacity-60 pointer-events-none" : ""}`}>
           {filtered.map((item) => {
             const detailSlug = item.bina_id || item.id;
             const displayTag = item.bina_id ? `#${item.bina_id}` : "OFF-MARKET";
@@ -1284,40 +1339,40 @@ export function ListingsClient({
             return (
               <div
                 key={item.id}
-                className="exec-card group overflow-hidden flex flex-col transition hover:border-gold-500/45"
+                className="exec-card group overflow-hidden flex flex-col"
               >
                 <Link
                   href={`/listings/${detailSlug}`}
-                  className="block relative h-44 w-full bg-obsidian-950 overflow-hidden"
+                  className="block relative h-44 w-full bg-[#14171B] overflow-hidden"
                 >
                   {thumb ? (
                     <img
                       src={thumb}
                       alt={item.title || `Elan ${displayTag}`}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                       loading="lazy"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-600">
+                    <div className="flex h-full w-full items-center justify-center text-white/25">
                       <Building2 className="h-10 w-10" />
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-obsidian-950 via-obsidian-950/20 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
 
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none z-10">
+                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none z-10">
                     <div className="flex items-center gap-1.5 min-w-0 pointer-events-auto">
-                      <span className="rounded-lg bg-obsidian-950/85 px-2 py-0.5 font-mono text-xs font-semibold text-gold-300 border border-gold-500/30">
+                      <span className="rounded-md bg-black/65 px-2 py-0.5 font-mono text-[11px] font-bold text-white border border-white/[0.14] backdrop-blur-md">
                         {displayTag}
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-md truncate ${
                           nicheInfo.niche === "LUXURY"
-                            ? "border-amber-400/50 bg-amber-950/85 text-amber-200"
+                            ? "border-[#E5B968]/45 bg-black/60 text-[#F3D999]"
                             : nicheInfo.niche === "AFFORDABLE"
-                              ? "border-emerald-400/50 bg-emerald-950/85 text-emerald-200"
+                              ? "border-emerald-400/40 bg-black/60 text-emerald-200"
                               : nicheInfo.niche === "TIKTOK"
-                                ? "border-rose-400/50 bg-rose-950/85 text-rose-200"
-                                : "border-sky-400/50 bg-sky-950/85 text-sky-200"
+                                ? "border-rose-400/40 bg-black/60 text-rose-200"
+                                : "border-sky-400/40 bg-black/60 text-[#8CC4FF]"
                         }`}
                       >
                         <span>
@@ -1337,7 +1392,7 @@ export function ListingsClient({
                       {item.latestRender?.has_ai_intro && (
                         <span
                           title="Başlanğıcında 5 saniyəlik AI video intro var"
-                          className="inline-flex items-center gap-1 rounded-full border border-violet-400/50 bg-violet-950/85 px-2 py-0.5 text-[10px] font-semibold text-violet-200 backdrop-blur-md"
+                          className="inline-flex items-center gap-1 rounded-full border border-violet-400/45 bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-violet-200 backdrop-blur-md"
                         >
                           <Sparkles className="h-3 w-3 text-violet-300" />
                           <span>AI 5s</span>
@@ -1351,40 +1406,40 @@ export function ListingsClient({
                     </div>
                   </div>
 
-                  <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
+                  <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2">
                     <div>
                       {String(item.bina_id || "").startsWith("INFO-") ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 border border-sky-400/40 px-2.5 py-1 text-xs font-bold text-sky-200 backdrop-blur-md">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-sky-400/20 border border-sky-400/40 px-2.5 py-1 text-xs font-bold text-[#8CC4FF] backdrop-blur-md">
                           Məlumat Videosu
                         </span>
                       ) : (
                         <>
-                          <p className="text-xl font-bold text-slate-50 drop-shadow">
+                          <p className="font-mono text-xl font-bold text-[#F3D999] drop-shadow">
                             {formatAzn(item.price_azn_normalized)}
                           </p>
                           {item.currency !== "AZN" && item.price !== null && (
-                            <p className="text-[11px] text-slate-300">
+                            <p className="font-mono text-[11px] text-white/75">
                               Orijinal: {formatPrice(item.price, item.currency)}
                             </p>
                           )}
                         </>
                       )}
                     </div>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-obsidian-950/80 text-gold-300 border border-slate-700 transition group-hover:border-gold-400">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-[#F3D999] border border-white/[0.18] backdrop-blur-md transition group-hover:border-[#E5B968]/70 group-hover:bg-black/75">
                       <ArrowUpRight className="h-4 w-4" />
                     </span>
                   </div>
                 </Link>
 
-                <div className="flex flex-1 flex-col justify-between p-4 space-y-3">
+                <div className="flex flex-1 flex-col justify-between border-t border-white/[0.08] bg-white/[0.025] p-4 space-y-3">
                   <Link
                     href={`/listings/${detailSlug}`}
                     className="space-y-1.5 block"
                   >
-                    <h3 className="text-sm font-semibold text-slate-100 line-clamp-2 group-hover:text-gold-300 transition">
+                    <h3 className="text-sm font-semibold text-white line-clamp-2 group-hover:text-[#F3D999] transition">
                       {item.title || item.address || `Elan ${displayTag}`}
                     </h3>
-                    <p className="text-xs text-slate-400 line-clamp-1">
+                    <p className="text-xs text-[#AEB6BE] line-clamp-1">
                       {String(item.bina_id || "").startsWith("INFO-")
                         ? `Məlumat Günü · ${nicheInfo.handle}`
                         : `${item.location || item.district_normalized || "Bakı"} • ${item.rooms ?? "?"} otaq • ${item.area ?? "?"} m²${
@@ -1403,15 +1458,30 @@ export function ListingsClient({
                     )}
                   </Link>
 
-                  <div className="space-y-2 border-t border-slate-800/80 pt-3">
+                  <div className="space-y-2 border-t border-white/[0.10] pt-3">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/listings/${detailSlug}`}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#E5B968]/15 border border-[#E5B968]/35 py-2 text-[12px] font-semibold text-[#F3D999] transition hover:bg-[#E5B968]/25"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        <span>Video Studiyası</span>
+                      </Link>
+                      <Link
+                        href={`/listings/${detailSlug}`}
+                        className="rounded-lg border border-white/12 bg-white/[0.05] px-3 py-2 text-[12px] font-medium text-[#C2C7C1] transition hover:bg-white/[0.09] hover:text-white"
+                      >
+                        Detallar
+                      </Link>
+                    </div>
 
                     {isDraftReady && (
                       <div className="space-y-2 mt-2">
                         {waUrl && (
-                          <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-1.5 text-xs">
-                            <span className="text-slate-400 flex items-center gap-1.5 truncate">
+                          <div className="flex items-center justify-between rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-xs">
+                            <span className="text-[#C2C7C1] flex items-center gap-1.5 truncate">
                               <span>Mülkiyyətçi:</span>
-                              <span className="font-mono text-slate-200">
+                              <span className="font-mono text-white">
                                 {item.contact_name || ownerPhone}
                               </span>
                             </span>
@@ -1420,9 +1490,9 @@ export function ListingsClient({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 px-2 py-0.5 font-semibold text-emerald-300 hover:bg-emerald-500/25 transition flex-shrink-0"
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-400/15 border border-emerald-400/35 px-2 py-0.5 font-semibold text-emerald-300 hover:bg-emerald-400/25 transition flex-shrink-0"
                             >
-                              <MessageCircle className="h-3.5 w-3.5 text-emerald-400" />
+                              <MessageCircle className="h-3.5 w-3.5 text-emerald-300" />
                               <span>WhatsApp</span>
                             </a>
                           </div>
@@ -1458,7 +1528,7 @@ export function ListingsClient({
                                 });
                               }
                             }}
-                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-obsidian-950/90 px-2 py-2 text-xs font-semibold text-slate-200 transition hover:border-gold-500/50 hover:text-gold-300"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-white/[0.14] bg-white/[0.06] px-2 py-2 text-xs font-semibold text-[#F2F4F0] transition hover:border-[#E5B968]/50 hover:bg-white/[0.10] hover:text-[#F3D999]"
                           >
                             <Copy className="h-3.5 w-3.5" />
                             <span>Mətni Kopyala</span>
@@ -1470,7 +1540,7 @@ export function ListingsClient({
                               e.preventDefault();
                               setSelectedListingForPreflight(item);
                             }}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-2 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-[0.99]"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/20 px-2 py-2 text-xs font-semibold text-[#8CC4FF] shadow-sm transition hover:bg-sky-500/30 hover:text-white active:scale-[0.99]"
                           >
                             <Search className="h-3.5 w-3.5" />
                             <span>Yoxla və Göndər</span>
@@ -1482,7 +1552,7 @@ export function ListingsClient({
                               e.preventDefault();
                               openPublishModal(item);
                             }}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-2 py-2 text-xs font-semibold text-slate-950 shadow-sm transition hover:brightness-110 active:scale-[0.99]"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#34D399] px-2 py-2 text-xs font-semibold text-[#13171A] shadow-sm transition hover:brightness-110 active:scale-[0.99]"
                           >
                             <Send className="h-3.5 w-3.5" />
                             <span>Paylaşıldı</span>
@@ -1501,14 +1571,14 @@ export function ListingsClient({
                       const ttPub = pubList.find((p) => String(p.channel).toUpperCase() === "TIKTOK");
                       const igPub = pubList.find((p) => String(p.channel).toUpperCase() === "INSTAGRAM_REELS");
                       return (
-                        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/40 px-3 py-2 text-xs">
+                        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-xs">
                           <span className="inline-flex items-center gap-1.5 text-emerald-300 font-medium min-w-0">
                             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
-                            <span>{formatCompactNumber(totalViews)} baxış</span>
-                            <span className="text-slate-500">•</span>
-                            <span>{formatCompactNumber(totalLikes)} like</span>
+                            <span className="font-mono">{formatCompactNumber(totalViews)} baxış</span>
+                            <span className="text-white/30">•</span>
+                            <span className="font-mono">{formatCompactNumber(totalLikes)} like</span>
                             {ttPub && igPub && (
-                              <span className="hidden sm:inline text-[10px] text-slate-400 font-mono truncate">
+                              <span className="hidden sm:inline text-[10px] text-[#AEB6BE] font-mono truncate">
                                 (TT {formatCompactNumber(ttPub.views_count)} / IG {formatCompactNumber(igPub.views_count)})
                               </span>
                             )}
@@ -1519,7 +1589,7 @@ export function ListingsClient({
                                 href={ttPub.post_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-0.5 font-semibold text-sky-300 hover:text-sky-200"
+                                className="inline-flex items-center gap-0.5 font-semibold text-[#8CC4FF] hover:text-white"
                               >
                                 <span>TT</span>
                                 <ExternalLink className="h-3 w-3" />
@@ -1530,7 +1600,7 @@ export function ListingsClient({
                                 href={igPub.post_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-0.5 font-semibold text-pink-300 hover:text-pink-200"
+                                className="inline-flex items-center gap-0.5 font-semibold text-pink-300 hover:text-white"
                               >
                                 <span>IG</span>
                                 <ExternalLink className="h-3 w-3" />
@@ -1541,7 +1611,7 @@ export function ListingsClient({
                                 href={pub.post_url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-semibold text-gold-400 hover:text-gold-300"
+                                className="inline-flex items-center gap-1 font-semibold text-[#F3D999] hover:text-white"
                               >
                                 <span>Link</span>
                                 <ExternalLink className="h-3 w-3" />
@@ -1552,7 +1622,7 @@ export function ListingsClient({
                       );
                     })()}
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                    <div className="flex items-center justify-between text-[11px] text-[#8E969E] pt-1">
                       <span>Son görünmə: {formatBakuDate(item.last_seen_at)}</span>
                       {ownerPhone &&
                         (waUrl ? (
@@ -1561,14 +1631,14 @@ export function ListingsClient({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-emerald-300 transition hover:bg-emerald-500/20"
+                            className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 font-mono text-emerald-300 transition hover:bg-emerald-400/20"
                             title="1-kliklə WhatsApp-da aç"
                           >
-                            <MessageCircle className="h-3 w-3 text-emerald-400" />
+                            <MessageCircle className="h-3 w-3 text-emerald-300" />
                             <span>{ownerPhone}</span>
                           </a>
                         ) : (
-                          <span className="font-mono text-slate-400">
+                          <span className="font-mono text-[#AEB6BE]">
                             {ownerPhone}
                           </span>
                         ))}
@@ -1584,8 +1654,8 @@ export function ListingsClient({
       {/* Server-Side Pagination Controls */}
       {isServerPaginated && (
         <div className="exec-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
-          <span className="text-slate-400">
-            <strong className="text-slate-100">
+          <span className="text-[#AEB6BE]">
+            <strong className="font-mono text-white">
               {`Səhifə ${currentPage} / ${totalPages}`}
             </strong>{" "}
             • Cəmi {`${totalCount} elan`}
@@ -1615,29 +1685,29 @@ export function ListingsClient({
 
       {/* OFF_MARKET Manual Listing Modal */}
       {manualModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-950/80 p-4 backdrop-blur-md">
-          <div className="exec-card w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex items-start justify-between border-b border-slate-800/80 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md">
+          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/[0.16] bg-[#0C1014]/95 p-6 space-y-4 backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.75)]">
+            <div className="flex items-start justify-between border-b border-white/[0.10] pb-3.5">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-gold-400">
+                <span className="inline-flex items-center rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#F3D999]">
                   Manual Portfel Girişi
-                </p>
-                <h3 className="mt-1 text-lg font-bold text-slate-100">
+                </span>
+                <h3 className="mt-1.5 text-lg font-bold text-white">
                   Yeni Eksklüziv (OFF-MARKET) Elan
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setManualModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-obsidian-850 hover:text-slate-200"
+                className="rounded-lg border border-white/[0.10] bg-white/[0.05] p-1.5 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateManualListing} className="space-y-3.5">
+        <form onSubmit={handleCreateManualListing} className="space-y-3.5">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#AEB6BE]">
                   Elan Başlığı *
                 </label>
                 <input
@@ -1652,7 +1722,7 @@ export function ListingsClient({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Qiymət (AZN) *
                   </label>
                   <input
@@ -1666,7 +1736,7 @@ export function ListingsClient({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Sahə (m²) *
                   </label>
                   <input
@@ -1680,7 +1750,7 @@ export function ListingsClient({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Otaq Sayı *
                   </label>
                   <input
@@ -1697,7 +1767,7 @@ export function ListingsClient({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Rayon *
                   </label>
                   <input
@@ -1710,7 +1780,7 @@ export function ListingsClient({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Ünvan *
                   </label>
                   <input
@@ -1726,7 +1796,7 @@ export function ListingsClient({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Mərtəbə
                   </label>
                   <input
@@ -1739,7 +1809,7 @@ export function ListingsClient({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Mərtəbə Sayı
                   </label>
                   <input
@@ -1752,12 +1822,12 @@ export function ListingsClient({
                   />
                 </div>
                 <div className="flex items-end pb-2">
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-[#E8ECE5] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={manualHasKupca}
                       onChange={(e) => setManualHasKupca(e.target.checked)}
-                      className="accent-gold-400"
+                      className="accent-[#E5B968]"
                     />
                     <span>Kupçalıdır (Çıxarış var)</span>
                   </label>
@@ -1766,7 +1836,7 @@ export function ListingsClient({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Mülkiyyətçi Adı
                   </label>
                   <input
@@ -1778,7 +1848,7 @@ export function ListingsClient({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-slate-300">
+                  <label className="text-xs font-medium text-[#AEB6BE]">
                     Mülkiyyətçi Telefonu
                   </label>
                   <input
@@ -1792,11 +1862,11 @@ export function ListingsClient({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#F2F4F0]">
                   Fotolar (4–10 ədəd, JPEG/PNG/WebP, maks 10 MB)
                 </label>
-                <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 bg-obsidian-950/60 px-4 py-3 text-xs text-slate-300 cursor-pointer hover:border-gold-500/50">
-                  <Upload className="h-4 w-4 text-gold-400" />
+                <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.16] bg-white/[0.045] px-4 py-3 text-xs text-[#C2C7C1] cursor-pointer transition hover:border-[#E5B968]/50 hover:bg-white/[0.08]">
+                  <Upload className="h-4 w-4 text-[#E5B968]" />
                   <span>
                     {manualFiles.length > 0
                       ? `${manualFiles.length} foto seçilib`
@@ -1813,7 +1883,7 @@ export function ListingsClient({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#F2F4F0]">
                   Ətraflı Təsvir
                 </label>
                 <textarea
@@ -1825,7 +1895,7 @@ export function ListingsClient({
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800/80">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/[0.10]">
                 <button
                   type="button"
                   disabled={manualSubmitting}
@@ -1852,21 +1922,21 @@ export function ListingsClient({
 
       {/* Live Post URL Publish Modal Dialog */}
       {selectedListingForPublish && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-950/80 p-4 backdrop-blur-md">
-          <div className="exec-card w-full max-w-lg p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-start justify-between border-b border-slate-800/80 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl border border-white/[0.16] bg-[#16191D]/[0.92] p-6 space-y-5 backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)] animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between border-b border-white/[0.10] pb-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
                   Sosial Şəbəkə Yayımlanması
-                </p>
-                <h3 className="mt-1 text-lg font-bold text-slate-100">
-                  🚀 Elan{" "}
+                </span>
+                <h3 className="mt-1.5 text-lg font-bold text-white">
+                  Elan{" "}
                   {selectedListingForPublish.bina_id
                     ? `#${selectedListingForPublish.bina_id}`
                     : "OFF-MARKET"}{" "}
                   Paylaşıldı
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">
+                <p className="text-xs text-[#AEB6BE] mt-0.5 line-clamp-1">
                   {selectedListingForPublish.title ||
                     selectedListingForPublish.address ||
                     "Bakı"}
@@ -1875,15 +1945,15 @@ export function ListingsClient({
               <button
                 type="button"
                 onClick={() => setSelectedListingForPublish(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-obsidian-850 hover:text-slate-200"
+                className="rounded-lg border border-white/[0.10] bg-white/[0.05] p-1.5 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleConfirmPublish} className="space-y-4">
+        <form onSubmit={handleConfirmPublish} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-xs font-medium text-[#AEB6BE] mb-1.5">
                   Sosial Şəbəkə Kanalı
                 </label>
                 <select
@@ -1900,7 +1970,7 @@ export function ListingsClient({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-xs font-medium text-[#AEB6BE] mb-1.5">
                   Instagram Reels Linki
                 </label>
                 <input
@@ -1921,7 +1991,7 @@ export function ListingsClient({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-xs font-medium text-[#AEB6BE] mb-1.5">
                   TikTok Video Linki (İxtiyari — ikisini birlikdə saxlaya bilərsiniz)
                 </label>
                 <input
@@ -1931,13 +2001,13 @@ export function ListingsClient({
                   placeholder="https://www.tiktok.com/@.../video/..."
                   className="exec-input text-xs"
                 />
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-[#9CA29C]">
                   Hər iki platforma linkini birlikdə və ya tək-tək daxil edə bilərsiniz.
                 </p>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                <label className="block text-xs font-medium text-[#AEB6BE] mb-1.5">
                   Qeyd (İxtiyari)
                 </label>
                 <textarea
@@ -1949,7 +2019,7 @@ export function ListingsClient({
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800/80">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-white/[0.10]">
                 <button
                   type="button"
                   disabled={submittingPublish}
@@ -1960,7 +2030,7 @@ export function ListingsClient({
                 </button>
                 <button
                   type="submit"
-                  disabled={submittingPublish || !publishUrl.trim()}
+                  disabled={submittingPublish || (!publishUrl.trim() && !publishTiktokUrl.trim())}
                   className="exec-btn-primary text-xs"
                 >
                   <Send className="h-3.5 w-3.5" />

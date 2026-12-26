@@ -1,13 +1,13 @@
 import type { BadgeTone } from "@/lib/format";
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: "border-slate-700/80 bg-slate-800/70 text-slate-300",
-  gold: "border-gold-500/40 bg-gold-500/15 text-gold-300",
-  emerald: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
-  sky: "border-sky-500/35 bg-sky-500/15 text-sky-300",
-  amber: "border-amber-500/35 bg-amber-500/15 text-amber-300",
-  rose: "border-rose-500/35 bg-rose-500/15 text-rose-300",
-  violet: "border-violet-500/35 bg-violet-500/15 text-violet-300",
+  neutral: "border-white/[0.12] bg-white/[0.06] text-[#C2C7C1]",
+  gold: "border-[#E5B968]/35 bg-[#E5B968]/15 text-[#F3D999]",
+  emerald: "border-emerald-400/30 bg-emerald-400/[0.12] text-emerald-300",
+  sky: "border-sky-400/30 bg-sky-400/[0.12] text-[#8CC4FF]",
+  amber: "border-amber-400/30 bg-amber-400/[0.12] text-amber-200",
+  rose: "border-rose-400/30 bg-rose-400/[0.12] text-rose-200",
+  violet: "border-violet-400/30 bg-violet-400/[0.12] text-violet-200",
 };
 
 interface StatusBadgeProps {

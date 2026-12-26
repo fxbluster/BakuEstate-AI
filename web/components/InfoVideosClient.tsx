@@ -59,27 +59,27 @@ export interface InfoEngineHealth {
 }
 
 const STAGE_STYLES: Record<string, string> = {
-  QUEUED: "border-slate-700 bg-slate-800/70 text-slate-300",
-  REF_EXTRACT: "border-sky-500/40 bg-sky-500/15 text-sky-200",
-  TTS: "border-indigo-500/40 bg-indigo-500/15 text-indigo-200",
-  RENDER: "border-gold-500/40 bg-gold-500/15 text-gold-200",
-  QA: "border-violet-500/40 bg-violet-500/15 text-violet-200",
-  UPLOAD: "border-cyan-500/40 bg-cyan-500/15 text-cyan-200",
-  COMPLETED: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
-  FAILED: "border-rose-500/40 bg-rose-500/15 text-rose-200",
+  QUEUED: "border-white/[0.12] bg-white/[0.06] text-[#C2C7C1]",
+  REF_EXTRACT: "border-sky-400/35 bg-sky-400/[0.12] text-[#8CC4FF]",
+  TTS: "border-indigo-400/35 bg-indigo-400/12 text-indigo-200",
+  RENDER: "border-[#E5B968]/40 bg-[#E5B968]/15 text-[#F3D999]",
+  QA: "border-violet-400/35 bg-violet-400/[0.12] text-violet-200",
+  UPLOAD: "border-cyan-400/35 bg-cyan-400/12 text-cyan-200",
+  COMPLETED: "border-emerald-400/35 bg-emerald-400/[0.12] text-emerald-300",
+  FAILED: "border-rose-400/35 bg-rose-500/[0.12] text-rose-200",
 };
 
 const QA_STYLES: Record<string, string> = {
-  PASS: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
-  WARN: "border-amber-500/40 bg-amber-500/15 text-amber-200",
-  FAIL: "border-rose-500/40 bg-rose-500/15 text-rose-200",
-  FALLBACK: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+  PASS: "border-emerald-400/35 bg-emerald-400/15 text-emerald-200",
+  WARN: "border-amber-400/35 bg-amber-400/15 text-amber-200",
+  FAIL: "border-rose-400/35 bg-rose-500/15 text-rose-200",
+  FALLBACK: "border-sky-400/35 bg-sky-400/15 text-[#8CC4FF]",
 };
 
 const PLATFORM_STYLES: Record<string, string> = {
-  SHARED: "border-slate-700 bg-slate-800/70 text-slate-200",
-  INSTAGRAM_REELS: "border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-200",
-  TIKTOK: "border-cyan-500/40 bg-cyan-500/15 text-cyan-200",
+  SHARED: "border-white/[0.14] bg-black/55 text-[#F2F4F0]",
+  INSTAGRAM_REELS: "border-fuchsia-400/35 bg-fuchsia-500/20 text-fuchsia-200",
+  TIKTOK: "border-cyan-400/35 bg-cyan-500/20 text-cyan-200",
 };
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -93,7 +93,7 @@ function formatDateAz(iso?: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("az-AZ", {
+  return d.toLocaleDateString("en-US", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -233,18 +233,18 @@ export function InfoVideosClient({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Page Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-gold-400">
-            <Clapperboard className="h-3.5 w-3.5" />
-            <span>Self-Improving Info Video Engine · v2.0</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-100">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#F3D999]">
+            <Clapperboard className="h-3 w-3" />
+            <span>Məlumat Videosu Mühərriki · v2.0</span>
+          </span>
+          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-white sm:text-[26px]">
             Məlumat Videoları
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-[#AEB6BE]">
             İstifadəçi tərəfindən idarə olunan Info Day videoları, pipeline mərhələləri, QA nəticələri və platforma variantları.
           </p>
         </div>
@@ -254,7 +254,7 @@ export function InfoVideosClient({
             type="button"
             disabled={triggerBusy !== null}
             onClick={() => void handleTrigger(todayBaku)}
-            className="exec-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold disabled:opacity-60"
+            className="exec-btn-primary text-xs font-semibold disabled:opacity-60"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${triggerBusy === todayBaku ? "animate-spin" : ""}`}
@@ -267,7 +267,7 @@ export function InfoVideosClient({
               type="button"
               disabled={rollbackBusy}
               onClick={() => void handleRollbackBaseline()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-400/[0.12] px-3.5 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 transition disabled:opacity-60"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               {rollbackBusy ? "Qaytarılır..." : "Rollback / Baseline"}
@@ -276,9 +276,9 @@ export function InfoVideosClient({
 
           <Link
             href="/analytics?tab=evolution"
-            className="exec-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
+            className="exec-btn-secondary text-xs font-semibold"
           >
-            <Sparkles className="h-3.5 w-3.5 text-gold-400" />
+            <Sparkles className="h-3.5 w-3.5 text-[#E5B968]" />
             Təkamül Paneli
           </Link>
         </div>
@@ -287,10 +287,10 @@ export function InfoVideosClient({
       {/* Feedback Banner */}
       {feedback && (
         <div
-          className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+          className={`rounded-xl border px-4 py-2.5 text-xs font-medium backdrop-blur-md ${
             feedback.type === "ok"
-              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
-              : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+              : "border-rose-400/30 bg-rose-500/10 text-rose-200"
           }`}
         >
           {feedback.text}
@@ -301,8 +301,8 @@ export function InfoVideosClient({
       {infoEngineHealth &&
         infoEngineHealth.status &&
         infoEngineHealth.status !== "OK" && (
-          <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <div className="flex items-start gap-3 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-xs text-amber-200 backdrop-blur-md">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
             <div>
               <p className="font-semibold">
                 Optimizer xəbərdarlığı: {infoEngineHealth.error_code ?? infoEngineHealth.status}
@@ -314,121 +314,106 @@ export function InfoVideosClient({
           </div>
         )}
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="exec-card p-4">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            <span>Aktiv Versiya</span>
-            <Sparkles className="h-3.5 w-3.5 text-gold-400" />
+      {/* Single-Row Engine Telemetry Bar */}
+      <section className="exec-card px-4 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px]">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-3.5 w-3.5 text-[#E5B968]" />
+            <span className="text-[#AEB6BE]">Versiya:</span>
+            <span className="font-mono font-bold text-[#F3D999]">{activeVersionId}</span>
+            <span className="text-[11px] text-[#9CA29C]">
+              ({creativePlaybook?.matured_videos_at_refresh ?? 0} yetişmiş)
+            </span>
           </div>
-          <p className="mt-2 truncate text-lg font-bold text-gold-300">
-            {activeVersionId}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            {creativePlaybook?.matured_videos_at_refresh ?? 0} yetişmiş video əsasında
-          </p>
+
+          <span className="hidden sm:block h-4 w-px bg-white/[0.10]" aria-hidden="true" />
+
+          <div className="flex items-center gap-2">
+            <span className="text-[#AEB6BE]">Videolar:</span>
+            <span className="font-mono font-bold text-white">{videos.length}</span>
+            <span className="text-[11px] text-[#8CC4FF]">({draftReadyCount} hazır)</span>
+          </div>
+
+          <span className="hidden sm:block h-4 w-px bg-white/[0.10]" aria-hidden="true" />
+
+          <div className="flex items-center gap-2">
+            <span className="text-[#AEB6BE]">Son Job:</span>
+            <span className="font-mono font-semibold text-emerald-300">
+              {latestJob?.stage ?? latestJob?.status ?? "—"}
+            </span>
+          </div>
         </div>
 
-        <div className="exec-card p-4">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            <span>Məlumat Videoları</span>
-            <Layers className="h-3.5 w-3.5 text-sky-400" />
-          </div>
-          <p className="mt-2 text-lg font-bold text-slate-100">{videos.length}</p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            {draftReadyCount} hazır / render tamamlanıb
-          </p>
+        <div className="flex items-center gap-2 text-[12px]">
+          <Dna className="h-3.5 w-3.5 text-fuchsia-300" />
+          <span className="text-[#AEB6BE]">Genlər:</span>
+          <span className="font-mono font-bold text-white">{genomeCount}</span>
+          {quarantineCount > 0 ? (
+            <span className="rounded-full border border-rose-400/35 bg-rose-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-rose-300">
+              {quarantineCount} karantin
+            </span>
+          ) : (
+            <span className="text-[11px] text-emerald-300">· karantin təmizdir</span>
+          )}
         </div>
-
-        <div className="exec-card p-4">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            <span>Son Job Mərhələsi</span>
-            <Clock className="h-3.5 w-3.5 text-emerald-400" />
-          </div>
-          <p className="mt-2 text-lg font-bold text-slate-100">
-            {latestJob?.stage ?? latestJob?.status ?? "—"}
-          </p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            {latestJob
-              ? `${latestJob.target_date_baku} · v${latestJob.contract_version ?? "1.0"}`
-              : "Hələ batch yaradılmayıb"}
-          </p>
-        </div>
-
-        <div className="exec-card p-4">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-slate-500">
-            <span>Video Genləri & Karantin</span>
-            <Dna className="h-3.5 w-3.5 text-fuchsia-400" />
-          </div>
-          <p className="mt-2 text-lg font-bold text-slate-100">{genomeCount}</p>
-          <p className="mt-1 text-[11px] text-slate-400">
-            {quarantineCount > 0 ? (
-              <span className="text-rose-300">{quarantineCount} karantində</span>
-            ) : (
-              "Karantində element yoxdur"
-            )}
-          </p>
-        </div>
-      </div>
+      </section>
 
       {/* Jobs Queue */}
       <section className="exec-card p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-slate-100">
+            <h2 className="text-sm font-semibold text-white">
               Pipeline Job Növbəsi
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#AEB6BE]">
               Son Info Day batch-ləri və cari icra mərhələləri
             </p>
           </div>
-          <span className="text-xs text-slate-500">{jobs.length} job</span>
+          <span className="font-mono text-xs text-[#9CA29C]">{jobs.length} job</span>
         </div>
 
         {jobs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-6 text-center text-xs text-[#AEB6BE]">
             Hələ heç bir `info_video_jobs` qeydi yoxdur. Yuxarıdakı düymə ilə yeni v2.0 batch başlada bilərsiniz.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-white/[0.10] text-[11px] uppercase tracking-wider text-[#9CA29C]">
                   <th className="py-2 pr-3">Tarix</th>
-                  <th className="py-2 pr-3">Kontrakt</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Mərhələ</th>
+                  <th className="py-2 pr-3">Status &amp; Mərhələ</th>
                   <th className="py-2 pr-3">Variantlar</th>
                   <th className="py-2 pr-3">Xəta Kodu</th>
                   <th className="py-2 pr-3">Yenilənmə</th>
                   <th className="py-2 text-right">Əməliyyat</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70">
+              <tbody className="divide-y divide-white/[0.08]">
                 {jobs.map((job) => {
                   const stageKey = String(job.stage ?? "QUEUED").toUpperCase();
                   const variantCount = Array.isArray(job.expected_variants_json)
                     ? job.expected_variants_json.length
                     : 0;
                   return (
-                    <tr key={job.id} className="text-slate-300">
-                      <td className="py-2.5 pr-3 font-mono text-slate-200">
-                        {job.target_date_baku}
+                    <tr key={job.id} className="text-[#F2F4F0] transition hover:bg-white/[0.045]">
+                      <td className="py-2.5 pr-3">
+                        <span className="font-mono text-white">{job.target_date_baku}</span>
+                        <span className="ml-1.5 font-mono text-[10.5px] text-[#8E969E]">
+                          v{job.contract_version ?? "1.0"}
+                        </span>
                       </td>
-                      <td className="py-2.5 pr-3 font-mono text-[11px] text-slate-400">
-                        v{job.contract_version ?? "1.0"}
-                      </td>
-                      <td className="py-2.5 pr-3 font-semibold">{job.status}</td>
                       <td className="py-2.5 pr-3">
                         <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                             STAGE_STYLES[stageKey] ?? STAGE_STYLES.QUEUED
                           }`}
                         >
-                          {stageKey}
+                          <span>{stageKey}</span>
+                          <span className="opacity-70">· {job.status}</span>
                         </span>
                       </td>
-                      <td className="py-2.5 pr-3 text-slate-400">
+                      <td className="py-2.5 pr-3 font-mono text-[#AEB6BE]">
                         {variantCount > 0
                           ? variantCount
                           : Array.isArray(job.topics_json)
@@ -438,7 +423,7 @@ export function InfoVideosClient({
                       <td className="py-2.5 pr-3 font-mono text-[11px] text-rose-300">
                         {job.error_code ?? "—"}
                       </td>
-                      <td className="py-2.5 pr-3 text-slate-400">
+                      <td className="py-2.5 pr-3 text-[#AEB6BE]">
                         {formatDateAz(job.stage_updated_at ?? job.updated_at)}
                       </td>
                       <td className="py-2.5 text-right">
@@ -447,13 +432,13 @@ export function InfoVideosClient({
                             type="button"
                             disabled={triggerBusy !== null}
                             onClick={() => void handleTrigger(job.target_date_baku)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-gold-500/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 px-2.5 py-1 text-[11px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/25 transition disabled:opacity-60"
                           >
                             <RefreshCw className="h-3 w-3" />
                             Yenidən cəhd
                           </button>
                         ) : (
-                          <span className="text-[11px] text-slate-500">—</span>
+                          <span className="text-[11px] text-[#8E969E]">—</span>
                         )}
                       </td>
                     </tr>
@@ -469,24 +454,24 @@ export function InfoVideosClient({
       <section className="exec-card p-5 space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-slate-100">
+            <h2 className="text-sm font-semibold text-white">
               Hazırlanmış Məlumat Videoları
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#AEB6BE]">
               Platforma variantı, QA statusu və macro-gen məlumatları ilə
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.12] bg-[#121519]/60 p-1">
             {["ALL", "SHARED", "INSTAGRAM_REELS", "TIKTOK"].map((pf) => (
               <button
                 key={pf}
                 type="button"
                 onClick={() => setPlatformFilter(pf)}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                   platformFilter === pf
-                    ? "border-gold-400/50 bg-gold-500/15 text-gold-200"
-                    : "border-slate-800 bg-obsidian-950/60 text-slate-400 hover:text-slate-200"
+                    ? "border border-[#E5B968]/45 bg-[#E5B968]/15 text-[#F3D999]"
+                    : "border border-transparent text-[#AEB6BE] hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
                 {PLATFORM_LABELS[pf] ?? pf}
@@ -496,29 +481,30 @@ export function InfoVideosClient({
         </div>
 
         {filteredVideos.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-8 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-8 text-center text-xs text-[#AEB6BE]">
             Bu filtr üzrə məlumat videosu tapılmadı.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 studio-stagger">
             {filteredVideos.map((video) => (
               <article
                 key={`${video.listing_id}-${video.render_id ?? "none"}`}
-                className="flex flex-col overflow-hidden rounded-xl border border-slate-800/90 bg-obsidian-950/70"
+                className="exec-card group flex flex-col overflow-hidden"
               >
-                <div className="relative flex h-44 items-center justify-center bg-obsidian-900">
+                <div className="relative flex h-44 items-center justify-center overflow-hidden bg-[#14171B]">
                   {video.cover_url ? (
                     <img
                       src={video.cover_url}
                       alt={video.title}
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                     />
                   ) : (
-                    <Clapperboard className="h-10 w-10 text-slate-700" />
+                    <Clapperboard className="h-10 w-10 text-white/25" />
                   )}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
                   <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm ${
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-md ${
                         PLATFORM_STYLES[video.platform_variant] ??
                         PLATFORM_STYLES.SHARED
                       }`}
@@ -528,7 +514,7 @@ export function InfoVideosClient({
                     </span>
                     {video.qa_status && (
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm ${
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-md ${
                           QA_STYLES[video.qa_status] ?? QA_STYLES.FALLBACK
                         }`}
                       >
@@ -537,7 +523,7 @@ export function InfoVideosClient({
                     )}
                   </div>
                   {video.duration_seconds != null && (
-                    <span className="absolute bottom-2 right-2 rounded-md bg-black/75 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
+                    <span className="absolute bottom-2 right-2 rounded-md bg-black/65 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur-md">
                       {video.duration_seconds.toFixed(1)}s
                     </span>
                   )}
@@ -545,59 +531,47 @@ export function InfoVideosClient({
 
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-                      <span className="font-mono text-gold-300">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#AEB6BE]">
+                      <span className="font-mono font-semibold text-[#F3D999]">
                         {video.bina_id}
                       </span>
                       <span>{formatDateAz(video.created_at)}</span>
                     </div>
-                    <h3 className="line-clamp-2 text-sm font-semibold text-slate-100">
+                    <h3 className="line-clamp-2 text-sm font-semibold text-white">
                       {video.title}
                     </h3>
                     <div className="flex flex-wrap gap-1.5 text-[10px]">
-                      <span className="rounded-md border border-slate-800 bg-obsidian-900 px-2 py-0.5 text-slate-300">
+                      <span className="rounded-md border border-white/[0.10] bg-white/[0.05] px-2 py-0.5 text-[#F2F4F0]">
                         {video.listing_status}
                       </span>
                       {video.target_account_handle && (
-                        <span className="rounded-md border border-slate-800 bg-obsidian-900 px-2 py-0.5 text-slate-400">
+                        <span className="rounded-md border border-white/[0.10] bg-white/[0.05] px-2 py-0.5 text-[#AEB6BE]">
                           {video.target_account_handle}
                         </span>
                       )}
                       {video.arm_role && (
-                        <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-sky-200">
+                        <span className="rounded-md border border-sky-400/30 bg-sky-400/[0.12] px-2 py-0.5 text-[#8CC4FF]">
                           {video.arm_role}
                         </span>
                       )}
                     </div>
 
                     {video.genome && (
-                      <div className="rounded-lg border border-slate-800/80 bg-obsidian-900/70 p-2 text-[10px] text-slate-300 space-y-1">
-                        <div className="flex items-center gap-1 font-semibold text-fuchsia-300">
-                          <Dna className="h-3 w-3" />
-                          <span>Macro-Genlər</span>
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          <span className="rounded bg-obsidian-950 px-1.5 py-0.5 text-slate-300">
-                            {video.genome.hook_archetype}
-                          </span>
-                          <span className="rounded bg-obsidian-950 px-1.5 py-0.5 text-slate-300">
-                            {video.genome.pacing_bucket}
-                          </span>
-                          <span className="rounded bg-obsidian-950 px-1.5 py-0.5 text-slate-300">
-                            {video.genome.format_blueprint}
-                          </span>
-                        </div>
-                      </div>
+                      <p className="truncate font-mono text-[10.5px] text-[#9CA29C]">
+                        <span className="text-fuchsia-300">Gen:</span>{" "}
+                        {video.genome.hook_archetype} · {video.genome.pacing_bucket} ·{" "}
+                        {video.genome.format_blueprint}
+                      </p>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 border-t border-slate-800/80 pt-3">
+                  <div className="flex items-center gap-2 border-t border-white/[0.10] pt-3">
                     {video.video_cdn_url && (
                       <a
                         href={video.video_cdn_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gold-500/35 bg-gold-500/10 px-3 py-1.5 text-xs font-semibold text-gold-200 hover:bg-gold-500/20 transition"
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/[0.12] px-3 py-1.5 text-xs font-semibold text-[#F3D999] hover:bg-[#E5B968]/22 transition"
                       >
                         <Play className="h-3.5 w-3.5" />
                         Videoya bax
@@ -605,7 +579,7 @@ export function InfoVideosClient({
                     )}
                     <Link
                       href={`/listings/${video.bina_id}`}
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700/80 bg-obsidian-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 transition"
+                      className="exec-btn-secondary flex-1 py-1.5 text-xs font-semibold"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       Detallar
@@ -618,25 +592,21 @@ export function InfoVideosClient({
         )}
       </section>
 
-      {/* Quarantine & Platform Lift Summary */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="exec-card p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-amber-400" />
-            <h2 className="text-sm font-semibold text-slate-100">
-              Karantin (info_quarantine)
-            </h2>
-          </div>
-          {quarantineCount === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-4 text-xs text-slate-400">
-              Hazırda karantində olan mutasiya və ya referans yoxdur.
+      {/* Quarantine (shown only when items exist) & Platform Lift Summary */}
+      <div className={`grid grid-cols-1 gap-4 ${quarantineCount > 0 ? "lg:grid-cols-2" : ""}`}>
+        {quarantineCount > 0 && (
+          <section className="exec-card p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-amber-300" />
+              <h2 className="text-sm font-semibold text-white">
+                Karantin (info_quarantine)
+              </h2>
             </div>
-          ) : (
             <div className="flex flex-wrap gap-2">
               {quarantinedMutations.map(([op, entry]) => (
                 <span
                   key={`mut-${op}`}
-                  className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-200"
+                  className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/[0.12] px-2.5 py-1 text-[11px] font-semibold text-rose-200"
                 >
                   {op}
                   {typeof entry?.fail_rate === "number"
@@ -647,52 +617,52 @@ export function InfoVideosClient({
               {quarantinedRefs.map(([sha]) => (
                 <span
                   key={`ref-${sha}`}
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/[0.12] px-2.5 py-1 text-[11px] font-semibold text-amber-200"
                 >
                   ref:{sha.slice(0, 8)}
                 </span>
               ))}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section className="exec-card p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-100">
+            <h2 className="text-sm font-semibold text-white">
               Platforma üzrə Macro-Gen Lift
             </h2>
-            <span className="text-xs text-slate-500">
+            <span className="font-mono text-xs text-[#9CA29C]">
               {infoMacroGenLift.length} sətir
             </span>
           </div>
           {infoMacroGenLift.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-4 text-xs text-slate-400">
+            <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-4 text-xs text-[#AEB6BE]">
               Hələ INSTAGRAM_REELS vs TIKTOK lift məlumatı toplanmayıb.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-500">
+                  <tr className="border-b border-white/[0.10] text-[10px] uppercase tracking-wider text-[#9CA29C]">
                     <th className="py-1.5 pr-2">Platforma</th>
                     <th className="py-1.5 pr-2">Gen</th>
                     <th className="py-1.5 pr-2">Dəyər</th>
                     <th className="py-1.5 text-right">Lift</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/70">
+                <tbody className="divide-y divide-white/[0.08]">
                   {infoMacroGenLift.slice(0, 8).map((row, idx) => (
-                    <tr key={`${row.platform_variant}-${row.macro_gene}-${idx}`}>
-                      <td className="py-1.5 pr-2 text-slate-300">
+                    <tr key={`${row.platform_variant}-${row.macro_gene}-${idx}`} className="transition hover:bg-white/[0.045]">
+                      <td className="py-1.5 pr-2 text-[#F2F4F0]">
                         {PLATFORM_LABELS[row.platform_variant] ?? row.platform_variant}
                       </td>
-                      <td className="py-1.5 pr-2 text-slate-400">
+                      <td className="py-1.5 pr-2 text-[#AEB6BE]">
                         {row.macro_gene}
                       </td>
-                      <td className="py-1.5 pr-2 font-mono text-slate-200">
+                      <td className="py-1.5 pr-2 font-mono text-white">
                         {row.value}
                       </td>
-                      <td className="py-1.5 text-right font-semibold text-emerald-300">
+                      <td className="py-1.5 text-right font-mono font-semibold text-emerald-300">
                         {typeof row.avg_lift === "number"
                           ? `${row.avg_lift.toFixed(2)}x`
                           : "—"}

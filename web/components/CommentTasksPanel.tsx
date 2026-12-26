@@ -191,6 +191,7 @@ export function CommentTasksPanel({
   >({});
   const [ssBusyKey, setSsBusyKey] = useState<string | null>(null);
   const [showReplied, setShowReplied] = useState(false);
+  const [inboxTab, setInboxTab] = useState<"pending" | "replied">("pending");
 
   useEffect(() => {
     const localAcks = readTtAcks();
@@ -619,34 +620,44 @@ export function CommentTasksPanel({
 
   return (
     <section id="comment-tasks-panel" className="exec-card p-5 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <MessageCircle className="h-4 w-4 text-amber-300" />
-          <h2 className="text-sm font-semibold text-slate-100">
-            Cavab Gözləyən Şərhlər
+          <MessageCircle className="h-4 w-4 text-[#F3D999]" />
+          <h2 className="text-[15.5px] font-bold text-white">
+            Şərh Qutusu
           </h2>
-          {totalPending > 0 ? (
-            <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-200">
-              {totalPending}
-            </span>
-          ) : (
-            <span className="rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-              Hamısı edilib ✓
-            </span>
-          )}
         </div>
 
         <div className="flex items-center gap-2">
-          {totalReplied > 0 && (
-            <span className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
-              Cavab verilib ({totalReplied})
-            </span>
-          )}
+          <div className="inline-flex rounded-lg border border-white/[0.10] bg-[#121519]/70 p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setInboxTab("pending")}
+              className={`rounded-md px-2.5 py-1 transition ${
+                inboxTab === "pending"
+                  ? "bg-[#E5B968]/20 text-[#F3D999]"
+                  : "text-[#AEB6BE] hover:text-white"
+              }`}
+            >
+              Gözləyən ({totalPending})
+            </button>
+            <button
+              type="button"
+              onClick={() => setInboxTab("replied")}
+              className={`rounded-md px-2.5 py-1 transition ${
+                inboxTab === "replied"
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : "text-[#AEB6BE] hover:text-white"
+              }`}
+            >
+              Cavablanıb ({totalReplied})
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => void loadIgComments()}
             disabled={loading}
-            className="rounded-lg border border-white/10 p-1.5 text-slate-400 hover:text-white transition disabled:opacity-40"
+            className="rounded-lg border border-white/10 p-1.5 text-[#AEB6BE] hover:text-white transition disabled:opacity-40"
             title="Yenilə"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -654,9 +665,9 @@ export function CommentTasksPanel({
         </div>
       </div>
 
-      {totalPending === 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-white/[0.06] bg-obsidian-950/50 px-4 py-3 text-xs text-slate-400">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+      {inboxTab === "pending" && (totalPending === 0 ? (
+        <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-xs text-[#AEB6BE]">
+          <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
           <span>Cavab gözləyən yeni Instagram və ya TikTok şərhi yoxdur.</span>
         </div>
       ) : (
@@ -668,10 +679,8 @@ export function CommentTasksPanel({
             return (
             <div
               key={g.groupKey}
-              className={`rounded-xl border p-3.5 space-y-2.5 ${
-                isTikTok
-                  ? "border-cyan-400/20 bg-obsidian-950/65"
-                  : "border-pink-400/20 bg-obsidian-950/65"
+              className={`rounded-xl border bg-white/[0.045] p-3.5 space-y-2.5 transition hover:bg-white/[0.065] ${
+                isTikTok ? "border-cyan-400/20" : "border-pink-400/20"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -686,13 +695,11 @@ export function CommentTasksPanel({
                     {isTikTok ? "TikTok" : "Instagram"}
                   </span>
                   <span className="font-semibold text-amber-200">
-                    @{g.author_handle}
+                    @{g.author_handle.replace(/^@+/, "")}
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-[11px] text-[#8E969E]">
                     {g.account_handle}
-                    {g.pending_texts.length > 1
-                      ? ` · ${g.pending_texts.length} yeni şərh`
-                      : ""}
+                    {g.pending_texts.length > 1 ? ` · ${g.pending_texts.length} yeni şərh` : ""}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -702,8 +709,7 @@ export function CommentTasksPanel({
                     onClick={() =>
                       void handleGenerateAiReply({
                         key: g.groupKey,
-                        commentText:
-                          g.pending_texts.join(" | ") || g.texts.join(" | "),
+                        commentText: g.pending_texts.join(" | ") || g.texts.join(" | "),
                         platform: isTikTok ? "TikTok" : "Instagram",
                         accountHandle: g.account_handle,
                         listingTitle: g.listing_title,
@@ -770,10 +776,7 @@ export function CommentTasksPanel({
                       <span className="text-emerald-400/70">✓ Cavablanıb:</span> “{item.text}”
                     </p>
                   ) : (
-                    <p
-                      key={`${g.groupKey}-${idx}`}
-                      className="text-xs text-slate-100"
-                    >
+                    <p key={`${g.groupKey}-${idx}`} className="text-xs text-slate-100">
                       “{item.text}”
                     </p>
                   )
@@ -818,7 +821,7 @@ export function CommentTasksPanel({
             return (
               <div
                 key={t.key}
-                className="rounded-xl border border-sky-400/20 bg-obsidian-950/65 p-3.5 space-y-2.5"
+                className="rounded-xl border border-sky-400/20 bg-white/[0.045] p-3.5 space-y-2.5 transition hover:bg-white/[0.065]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -836,7 +839,7 @@ export function CommentTasksPanel({
                         ({listingLabel})
                       </span>
                     )}
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-[#8E969E]">
                       {t.date_baku} {t.time_baku}
                     </span>
                   </div>
@@ -914,7 +917,7 @@ export function CommentTasksPanel({
                       }
                     }}
                     placeholder="Şərh yapışdır və ya ekran görüntüsünü Ctrl+V et..."
-                    className="flex-1 min-w-[200px] rounded-lg border border-white/10 bg-obsidian-900 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
+                    className="flex-1 min-w-[200px] rounded-lg border border-white/[0.12] bg-[#121519]/75 px-3 py-2 text-xs text-slate-100 placeholder:text-[#8E969E] focus:border-[#E5B968]/60 focus:outline-none"
                   />
                   <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-2 text-[11px] font-semibold text-sky-200 hover:bg-sky-500/25 transition shrink-0">
                     <ImagePlus className="h-3.5 w-3.5" />
@@ -970,7 +973,7 @@ export function CommentTasksPanel({
                   const repliedTh = allTh.filter((th) => !th.needs_reply);
                   const visibleTh = pendingTh.length > 0 ? pendingTh : [];
                   return (
-                    <div className="space-y-2 rounded-lg border border-sky-500/25 bg-obsidian-900/70 p-2.5">
+                    <div className="space-y-2 rounded-lg border border-sky-400/25 bg-[#121519]/55 p-2.5">
                       {visibleTh.map((th, idx) => (
                         <div
                           key={`${t.key}-ss-pending-${idx}`}
@@ -1045,7 +1048,7 @@ export function CommentTasksPanel({
                 )}
 
                 {(threadHistories[t.key]?.length ?? 0) >= 2 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-obsidian-900/60 px-2.5 py-1.5 text-[11px] text-slate-400">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-[#AEB6BE]">
                     <span>
                       Söhbət yadda saxlanılır ({Math.floor((threadHistories[t.key]?.length ?? 0) / 2)} cavab) — növbəti şərhi yapışdıranda davamını yazacaq
                     </span>
@@ -1076,7 +1079,7 @@ export function CommentTasksPanel({
                     <button
                       type="button"
                       onClick={() => void handleCopy(t.key, activeReply, t.key)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-semibold text-gold-200 hover:bg-gold-500/25 transition shrink-0"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#E5B968]/40 bg-[#E5B968]/15 px-2.5 py-1 text-[11px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/25 transition shrink-0"
                     >
                       {copiedId === t.key ? (
                         <>
@@ -1094,9 +1097,13 @@ export function CommentTasksPanel({
             );
           })}
         </div>
-      )}
+      ))}
 
-      {totalReplied > 0 && (() => {
+      {inboxTab === "replied" && (totalReplied === 0 ? (
+        <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3 text-xs text-[#9CA29C]">
+          Hələ cavab verilmiş şərh yoxdur.
+        </div>
+      ) : (() => {
         const renderRepliedEntry = (entry: (typeof repliedEntries)[number]) => {
           if (entry.kind === "ig" && entry.igGroup) {
             const g = entry.igGroup;
@@ -1106,7 +1113,7 @@ export function CommentTasksPanel({
             return (
               <div
                 key={entry.key}
-                className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
+                className="rounded-xl border border-white/[0.10] bg-white/[0.04] p-3 text-xs space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1119,10 +1126,10 @@ export function CommentTasksPanel({
                     >
                       {isTikTok ? "TikTok" : "Instagram"}
                     </span>
-                    <span className="font-semibold text-amber-200">
-                      @{g.author_handle}
+                    <span className="font-semibold text-[#F3D999]">
+                      @{g.author_handle.replace(/^@+/, "")}
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-[#8E969E]">
                       {g.account_handle}
                     </span>
                     <span className="text-[10px] text-emerald-300">✓ Edildi</span>
@@ -1167,7 +1174,7 @@ export function CommentTasksPanel({
             return (
               <div
                 key={entry.key}
-                className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2.5"
+                className="rounded-xl border border-white/[0.10] bg-white/[0.04] p-3 text-xs space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1177,7 +1184,7 @@ export function CommentTasksPanel({
                     <span className="font-semibold text-amber-200">
                       {items[0].author}
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-[#8E969E]">
                       {t.account_handle} · {t.date_baku}
                     </span>
                     {items.length > 1 && (
@@ -1238,7 +1245,7 @@ export function CommentTasksPanel({
           return (
             <div
               key={entry.key}
-              className="rounded-xl border border-white/[0.08] bg-obsidian-950/45 p-3 text-xs space-y-2"
+              className="rounded-xl border border-white/[0.10] bg-white/[0.04] p-3 text-xs space-y-2"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1272,7 +1279,7 @@ export function CommentTasksPanel({
                   </button>
                 </div>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#8E969E]">
                 Ayrı-ayrı şərhləri görmək üçün TikTok ekran görüntüsünü (Geri al → SS Yüklə) əlavə et.
               </p>
             </div>
@@ -1282,14 +1289,14 @@ export function CommentTasksPanel({
         return (
           <div className="border-t border-white/[0.07] pt-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8E969E]">
                 Cavab verilmiş şərhlər · Son {visibleRepliedEntries.length}
               </p>
               {olderRepliedEntries.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowReplied((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-obsidian-950/60 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white transition"
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#D2D7DC] hover:bg-white/[0.09] hover:text-white transition"
                 >
                   <span>
                     {showReplied
@@ -1308,7 +1315,7 @@ export function CommentTasksPanel({
             {showReplied && olderRepliedEntries.map(renderRepliedEntry)}
           </div>
         );
-      })()}
+      })())}
     </section>
   );
 }

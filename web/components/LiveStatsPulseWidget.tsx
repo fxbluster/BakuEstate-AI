@@ -17,6 +17,47 @@ import type { ActiveChannelNiche, GrowthRoadmapPayload } from "@/lib/types";
 
 const BASELINE_STORAGE_KEY = "bakuestate_live_stats_baseline_v1";
 
+function IgMark({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <span
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#E5B968]/30 bg-[#E5B968]/10 text-[#F3D999]"
+      title="Instagram"
+    >
+      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="1.8" />
+        <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
+        <circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
+function TtMark({ className = "h-3.5 w-3.5" }: { className?: string }) {
+  return (
+    <span
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#8CC4FF]/30 bg-[#8CC4FF]/10 text-[#8CC4FF]"
+      title="TikTok"
+    >
+      <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+        <path
+          d="M14 4v10.2a3.8 3.8 0 1 1-3-3.71"
+          stroke="currentColor"
+          strokeWidth="1.85"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M14 4c.8 2.3 2.7 3.8 5 4.1"
+          stroke="currentColor"
+          strokeWidth="1.85"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
 interface BaselineSnapshot {
   savedAt: string;
   followers: Record<string, number>;
@@ -344,7 +385,6 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
       // Mark current snapshot as seen so refreshing the page clears already-viewed deltas.
       writeBaseline(curr);
 
-      // Compute & immediately advance seen baseline for Older Videos deltas.
       if (typeof window !== "undefined") {
         const OLDER_SEEN_KEY = "bakuestate_older_seen_v1";
         let prevOlder: Record<string, { views: number; likes: number; comments: number }> = {};
@@ -360,12 +400,10 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
         } catch {
           prevOlder = {};
         }
-
         const nextOlderMap: Record<string, { views: number; likes: number; comments: number }> = {
           ...prevOlder,
         };
         const displayDeltas: Record<string, { views: number; likes: number; comments: number }> = {};
-
         for (const v of next.top_older_publications ?? []) {
           const ok = `${v.account_handle}:${v.channel}:${v.date_baku}:${v.time_baku}`;
           const curViews = Number(v.views || 0);
@@ -385,13 +423,8 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
               comments: typeof v.comments_delta === "number" && v.comments_delta > 0 ? v.comments_delta : 0,
             };
           }
-          nextOlderMap[ok] = {
-            views: curViews,
-            likes: curLikes,
-            comments: curComments,
-          };
+          nextOlderMap[ok] = { views: curViews, likes: curLikes, comments: curComments };
         }
-
         setOlderSeenDeltas(displayDeltas);
         try {
           window.localStorage.setItem(OLDER_SEEN_KEY, JSON.stringify(nextOlderMap));
@@ -493,6 +526,8 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
     [todayStats]
   );
 
+  const { todayPendingCount, olderPendingCount } = usePendingCommentCounts(roadmap);
+
   return {
     roadmap,
     refreshing,
@@ -507,6 +542,8 @@ export function useLiveStatsPulse(initialRoadmap: GrowthRoadmapPayload | null) {
     handleByNiche,
     todayStats,
     totals,
+    todayPendingCount,
+    olderPendingCount,
     handleRefresh,
     handleAcknowledgeNotices,
     focusNoticeTarget,
@@ -542,7 +579,7 @@ function _DisabledLiveStatsDeltaToast({
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-emerald-400/35 bg-obsidian-950/92 backdrop-blur-xl p-3.5 shadow-[0_16px_48px_rgba(0,0,0,0.55)] space-y-2.5"
+      className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-emerald-400/35 bg-[#16191D]/[0.92] backdrop-blur-2xl p-3.5 shadow-[0_16px_48px_rgba(0,0,0,0.55)] space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -584,7 +621,7 @@ function _DisabledLiveStatsDeltaToast({
                 key={n.id}
                 type="button"
                 onClick={scrollToCommentTasksPanel}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] ${badgeClass}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] motion-reduce:transform-none ${badgeClass}`}
               >
                 <MessageCircle className="h-3 w-3 shrink-0" />
                 <span className="truncate max-w-[120px]">
@@ -601,7 +638,7 @@ function _DisabledLiveStatsDeltaToast({
               key={n.id}
               type="button"
               onClick={() => focusNoticeTarget(n.targetKey)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] ${badgeClass}`}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:scale-[1.03] active:scale-[0.98] motion-reduce:transform-none ${badgeClass}`}
             >
               {isComment && <MessageCircle className="h-3 w-3 shrink-0" />}
               <span className="truncate max-w-[130px]">
@@ -644,28 +681,70 @@ export function FollowersRailCard({
   } = pulse;
   if (!roadmap) return null;
   const folNotices = notices.filter((n) => n.kind === "followers");
+  const totalIgFol = ACCOUNT_META.reduce(
+    (sum, m) => sum + (roadmap.ig_account_insights?.[m.niche]?.followers_count ?? 0),
+    0
+  );
+  const totalTtFol = ACCOUNT_META.reduce(
+    (sum, m) => sum + (roadmap.tiktok_account_insights?.[m.niche]?.follower_count ?? 0),
+    0
+  );
+  const totalFol = totalIgFol + totalTtFol;
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 backdrop-blur-md p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-          Takipçilər
+    <div className="h-full p-5 flex flex-col gap-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#F3D999]">
+          İzləyicilər
         </span>
         <button
           type="button"
           disabled={refreshing}
           onClick={handleRefresh}
           title="Yenilə (sıfır AI xərci)"
-          className="text-slate-500 hover:text-gold-300 transition disabled:opacity-40"
+          className="text-[#9CA29C] hover:text-[#F3D999] transition-colors disabled:opacity-40"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
         </button>
       </div>
 
+      <div className="space-y-2 border-b border-white/[0.08] pb-3 tabular-nums">
+        <div className="flex items-end justify-between">
+          <div>
+            <div className="font-mono text-[26px] font-bold leading-none text-white">
+              {totalFol.toLocaleString("en-US")}
+            </div>
+            <div className="mt-1.5 text-[11px] font-medium text-[#9CA29C]">
+              Cəmi izləyici
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-[11.5px] font-mono">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5B968]/25 bg-[#E5B968]/[0.08] px-2 py-1 text-[#F3D999]">
+              <span className="text-[10px] font-semibold opacity-80">IG</span>
+              <strong>{totalIgFol}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#8CC4FF]/25 bg-[#8CC4FF]/[0.08] px-2 py-1 text-[#8CC4FF]">
+              <span className="text-[10px] font-semibold opacity-80">TT</span>
+              <strong>{totalTtFol}</strong>
+            </span>
+          </div>
+        </div>
+        <div className="flex h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full bg-[#E5B968] transition-all duration-500"
+            style={{ width: `${Math.round((totalIgFol / Math.max(1, totalFol)) * 100)}%` }}
+          />
+          <div
+            className="h-full bg-[#8CC4FF] transition-all duration-500"
+            style={{ width: `${Math.round((totalTtFol / Math.max(1, totalFol)) * 100)}%` }}
+          />
+        </div>
+      </div>
+
       {folNotices.length > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[10px] font-medium text-emerald-300">
+        <div className="flex items-center justify-between gap-2 rounded-full bg-emerald-500/[0.12] px-2.5 py-1 text-[10px] font-medium text-emerald-300">
           <span className="inline-flex items-center gap-1.5 truncate">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             {folNotices.length} yeni dəyişiklik
           </span>
           <button
@@ -686,29 +765,32 @@ export function FollowersRailCard({
           const igDelta = followerDeltas[`${meta.niche}:IG`];
           const ttDelta = followerDeltas[`${meta.niche}:TT`];
           const igWeek = ig?.follows_7d ?? 0;
+          const igCount = typeof ig?.followers_count === "number" ? ig.followers_count : 0;
+          const ttCount = typeof tt?.follower_count === "number" ? tt.follower_count : 0;
+          const rowTotal = Math.max(1, igCount + ttCount);
 
           return (
             <div
               key={meta.niche}
-              className={`rounded-xl px-1.5 py-2.5 first:pt-1.5 last:pb-1.5 space-y-1.5 transition-all duration-300 ${
+              className={`py-2.5 px-1 space-y-1.5 transition-colors duration-200 ${
                 pulse.highlightedKey === `fol:${meta.niche}`
-                  ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
-                  : ""
+                  ? "bg-emerald-500/10 rounded-lg"
+                  : "hover:bg-white/[0.03] rounded-lg"
               }`}
             >
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[12px] font-semibold text-slate-100">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12.5px] font-semibold text-white">
                   {meta.label}
                 </span>
-                <span className="truncate text-[10px] text-slate-500">
+                <span className="truncate font-mono text-[10.5px] text-[#8E969E]">
                   {(handleByNiche[meta.niche] ?? meta.defaultHandle).replace(/^@/, "")}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 tabular-nums text-[12px]">
                 <div className="flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-pink-400/90" />
-                  <span className="font-semibold text-slate-200">
+                  <IgMark className="h-3 w-3" />
+                  <span className="font-semibold text-[#F3F5F7]">
                     {typeof ig?.followers_count === "number" ? (
                       <AnimatedNumber value={ig.followers_count} delta={igDelta} />
                     ) : (
@@ -718,13 +800,13 @@ export function FollowersRailCard({
                   {igDelta ? (
                     <DeltaPill delta={igDelta} />
                   ) : igWeek > 0 ? (
-                    <span className="text-[10px] text-emerald-400/90">+{igWeek}</span>
+                    <span className="text-[10.5px] text-emerald-300">+{igWeek}</span>
                   ) : null}
                 </div>
 
                 <div className="flex items-center justify-end gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-sky-400/90" />
-                  <span className="font-semibold text-slate-200">
+                  <TtMark className="h-3 w-3" />
+                  <span className="font-semibold text-[#F3F5F7]">
                     {typeof tt?.follower_count === "number" ? (
                       <AnimatedNumber value={tt.follower_count} delta={ttDelta} />
                     ) : (
@@ -734,21 +816,25 @@ export function FollowersRailCard({
                   <DeltaPill delta={ttDelta} />
                 </div>
               </div>
+
+              <div className="flex h-0.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div
+                  className="h-full bg-[#E5B968]/80"
+                  style={{ width: `${Math.round((igCount / rowTotal) * 100)}%` }}
+                />
+                <div
+                  className="h-full bg-[#8CC4FF]/80"
+                  style={{ width: `${Math.round((ttCount / rowTotal) * 100)}%` }}
+                />
+              </div>
             </div>
           );
         })}
       </div>
 
-      <div className="flex items-center justify-between pt-1 text-[10px] text-slate-500">
-        <span className="inline-flex items-center gap-2">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-pink-400/90" /> IG
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-sky-400/90" /> TT
-          </span>
-        </span>
-        <Link href="/analytics" className="text-gold-300/90 hover:text-gold-200 font-medium">
+      <div className="mt-auto flex items-center justify-between pt-2 border-t border-white/[0.06] text-[11px] text-[#9CA29C]">
+        <span>Instagram &amp; TikTok</span>
+        <Link href="/analytics" className="text-[#F3D999] hover:text-white font-semibold transition-colors">
           Analitika →
         </Link>
       </div>
@@ -837,55 +923,68 @@ export function TodayVideosRailCard({
     viewDeltas,
     likeDeltas,
     notices,
+    todayPendingCount,
     handleRefresh,
     handleAcknowledgeNotices,
   } = pulse;
-  const { todayPendingCount } = usePendingCommentCounts(roadmap);
 
   if (!roadmap) return null;
   const vidNotices = notices.filter((n) => n.kind === "views" || n.kind === "likes");
 
+  const maxTodayViews = Math.max(1, ...todayStats.map((v) => v.views));
+
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 backdrop-blur-md p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+    <div className="h-full p-5 flex flex-col gap-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
           Bugünkü Videolar
         </span>
-        <button
-          type="button"
-          disabled={refreshing}
-          onClick={handleRefresh}
-          title="Yenilə (sıfır AI xərci)"
-          className="text-slate-500 hover:text-gold-300 transition disabled:opacity-40"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={scrollToCommentTasksPanel}
+            className="inline-flex items-center gap-1 rounded-md border border-[#E5B968]/30 bg-[#E5B968]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/20 transition"
+            title="Bugünkü Şərhlərə keç"
+          >
+            <MessageCircle className="h-3 w-3" />
+            <span>{todayPendingCount > 0 ? `Şərh (${todayPendingCount})` : "Şərhlər"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={handleRefresh}
+            title="Yenilə (sıfır AI xərci)"
+            className="text-[#9CA29C] hover:text-[#F3D999] transition-colors disabled:opacity-40"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+        </div>
       </div>
 
       {/* Clean hero totals */}
-      <div className="flex items-end justify-between border-b border-white/[0.06] pb-3 tabular-nums">
+      <div className="flex items-end justify-between border-b border-white/[0.08] pb-3 tabular-nums">
         <div>
-          <div className="text-xl font-bold leading-none text-slate-50">
+          <div className="font-mono text-[26px] font-bold leading-none text-white">
             {totals.views.toLocaleString("en-US")}
           </div>
-          <div className="mt-1 text-[10px] uppercase tracking-wider text-slate-500">
-            Baxış
+          <div className="mt-1.5 text-[11px] font-medium text-[#9CA29C]">
+            Ümumi baxış
           </div>
         </div>
         <div className="text-right">
-          <div className="text-xl font-bold leading-none text-rose-300">
+          <div className="font-mono text-[26px] font-bold leading-none text-[#F3D999]">
             {totals.likes.toLocaleString("en-US")}
           </div>
-          <div className="mt-1 text-[10px] uppercase tracking-wider text-slate-500">
-            Layk
+          <div className="mt-1.5 text-[11px] font-medium text-[#9CA29C]">
+            Ümumi bəyənmə
           </div>
         </div>
       </div>
 
       {vidNotices.length > 0 && (
-        <div className="flex items-center justify-between gap-2 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[10px] font-medium text-emerald-300">
+        <div className="flex items-center justify-between gap-2 rounded-full bg-emerald-500/[0.12] px-2.5 py-1 text-[10px] font-medium text-emerald-300">
           <span className="inline-flex items-center gap-1.5 truncate">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             {vidNotices.length} yeni artım
           </span>
           <button
@@ -900,87 +999,97 @@ export function TodayVideosRailCard({
       )}
 
       {todayStats.length === 0 ? (
-        <p className="py-2 text-[11px] leading-relaxed text-slate-500">
+        <div className="py-6 text-center text-[11px] leading-relaxed text-[#8E969E]">
           Bu gün hələ video paylaşılmayıb.
-        </p>
+        </div>
       ) : (
-        <div className="divide-y divide-white/[0.06] overflow-x-hidden">
+        <div className="divide-y divide-white/[0.06]">
           {todayStats.map((v) => {
             const vwDelta = viewDeltas[v.key];
             const lkDelta = likeDeltas[v.key];
+            const barPct = Math.round((v.views / maxTodayViews) * 100);
             return (
               <div
                 key={v.key}
-                className={`rounded-xl px-1.5 py-2.5 first:pt-1 last:pb-1 space-y-1 transition-all duration-300 ${
+                className={`relative overflow-hidden py-2 px-1.5 rounded-lg transition-colors duration-200 ${
                   pulse.highlightedKey === `vid:${v.key}`
-                    ? "bg-emerald-500/15 ring-1 ring-emerald-400/50"
-                    : ""
+                    ? "bg-emerald-500/15"
+                    : "hover:bg-white/[0.03]"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        v.platform === "TT" ? "bg-sky-400/90" : "bg-pink-400/90"
-                      }`}
-                    />
-                    <span className="truncate text-[11px] font-medium text-slate-200">
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-400/[0.06] transition-all duration-500"
+                  style={{ width: `${barPct}%` }}
+                  aria-hidden="true"
+                />
+                <div className="relative flex items-center justify-between gap-3 tabular-nums text-[12px]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {v.platform === "TT" ? (
+                      <TtMark className="h-3 w-3" />
+                    ) : (
+                      <IgMark className="h-3 w-3" />
+                    )}
+                    <span className="truncate text-[11.5px] font-medium text-[#F3F5F7]">
                       {v.handle.replace(/^@/, "")}
                     </span>
-                  </span>
-                  <span className="font-mono text-[10px] text-slate-500 shrink-0">
-                    {v.timeBaku}
-                  </span>
-                </div>
+                    <span className="font-mono text-[10px] text-[#8E969E] shrink-0">
+                      {v.timeBaku}
+                    </span>
+                  </div>
 
-                <div className="flex items-center justify-between gap-2 tabular-nums text-[12px]">
-                  <span className="inline-flex items-center gap-1 text-slate-300">
-                    <Eye className="h-3 w-3 text-slate-500" />
-                    <span className="font-semibold text-slate-100">
-                      <AnimatedNumber value={v.views} delta={vwDelta} />
-                    </span>
-                    <DeltaPill delta={vwDelta} />
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-slate-300">
-                    <Heart className="h-3 w-3 text-rose-400/80" />
-                    <span className="font-semibold text-slate-100">
-                      <AnimatedNumber value={v.likes} delta={lkDelta} />
-                    </span>
-                    <DeltaPill delta={lkDelta} />
-                  </span>
-                  {(() => {
-                    const ch = v.platform === "TT" ? "TIKTOK" : "INSTAGRAM_REELS";
-                    const ackKey = `${v.handle}:${ch}:${roadmap.baku_today}:${v.timeBaku}`;
-                    const ackEntry = v.platform === "TT" ? roadmap.tt_comment_acks?.[ackKey] : undefined;
-                    const own = v.platform === "TT" ? (ackEntry?.own_replies ?? 0) : 0;
-                    const threadCount = v.platform === "TT" ? (ackEntry?.threads?.length ?? 0) : 0;
-                    const displayComments =
-                      v.platform === "TT"
-                        ? Math.max(threadCount, Number(v.comments || 0) - own)
-                        : Math.max(0, Number(v.comments || 0));
-                    if (displayComments <= 0) return null;
-                    const titleText =
-                      own > 0
-                        ? `${displayComments} izləyici şərhi (${own} öz cavabın çıxılıb)`
-                        : "Şərhə bax və cavabla";
-                    return v.postUrl ? (
-                      <a
-                        href={v.postUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={titleText}
-                        className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 transition"
-                      >
-                        <MessageCircle className="h-3 w-3" />
-                        <span className="font-semibold">{displayComments}</span>
-                      </a>
-                    ) : (
-                      <span title={titleText} className="inline-flex items-center gap-1 text-amber-300">
-                        <MessageCircle className="h-3 w-3" />
-                        <span className="font-semibold">{displayComments}</span>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[#C7CDD4]">
+                      <Eye className="h-3 w-3 text-[#8E969E] shrink-0" />
+                      <span className="font-semibold text-[#F3F5F7]">
+                        <AnimatedNumber value={v.views} delta={vwDelta} />
                       </span>
-                    );
-                  })()}
+                      <DeltaPill delta={vwDelta} />
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[#C7CDD4] min-w-[34px] justify-end">
+                      <Heart className="h-3 w-3 text-rose-400/80 shrink-0" />
+                      <span className="font-semibold text-[#F3F5F7]">
+                        <AnimatedNumber value={v.likes} delta={lkDelta} />
+                      </span>
+                      <DeltaPill delta={lkDelta} />
+                    </span>
+                    <span className="inline-flex items-center justify-end min-w-[26px]">
+                      {(() => {
+                        const ch = v.platform === "TT" ? "TIKTOK" : "INSTAGRAM_REELS";
+                        const ackKey = `${v.handle}:${ch}:${roadmap.baku_today}:${v.timeBaku}`;
+                        const ackEntry = v.platform === "TT" ? roadmap.tt_comment_acks?.[ackKey] : undefined;
+                        const own = v.platform === "TT" ? (ackEntry?.own_replies ?? 0) : 0;
+                        const threadCount = v.platform === "TT" ? (ackEntry?.threads?.length ?? 0) : 0;
+                        const displayComments =
+                          v.platform === "TT"
+                            ? Math.max(threadCount, Number(v.comments || 0) - own)
+                            : Math.max(0, Number(v.comments || 0));
+                        if (displayComments <= 0) {
+                          return <span className="text-[#8E969E]">—</span>;
+                        }
+                        const titleText =
+                          own > 0
+                            ? `${displayComments} izləyici şərhi (${own} öz cavabın çıxılıb)`
+                            : "Şərhə bax və cavabla";
+                        return v.postUrl ? (
+                          <a
+                            href={v.postUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={titleText}
+                            className="inline-flex items-center gap-1 text-[#E5B968] hover:text-[#F3D999] transition"
+                          >
+                            <MessageCircle className="h-3 w-3" />
+                            <span className="font-semibold">{displayComments}</span>
+                          </a>
+                        ) : (
+                          <span title={titleText} className="inline-flex items-center gap-1 text-[#E5B968]">
+                            <MessageCircle className="h-3 w-3" />
+                            <span className="font-semibold">{displayComments}</span>
+                          </span>
+                        );
+                      })()}
+                    </span>
+                  </div>
                 </div>
               </div>
             );
@@ -989,23 +1098,10 @@ export function TodayVideosRailCard({
       )}
 
       {lastUpdatedLabel && (
-        <div className="text-center font-mono text-[10px] text-slate-600">
+        <div className="mt-auto pt-1 text-right font-mono text-[10px] text-[#8E969E]">
           {lastUpdatedLabel}
         </div>
       )}
-
-      <button
-        type="button"
-        onClick={scrollToCommentTasksPanel}
-        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20 transition"
-      >
-        <MessageCircle className="h-3.5 w-3.5" />
-        <span>
-          {todayPendingCount > 0
-            ? `Bugünkü Şərhlər (${todayPendingCount})`
-            : "Bugünkü Şərhlər"}
-        </span>
-      </button>
     </div>
   );
 }
@@ -1015,37 +1111,69 @@ export function OlderVideosRailCard({
 }: {
   pulse: ReturnType<typeof useLiveStatsPulse>;
 }) {
-  const { roadmap } = pulse;
-  const { olderPendingCount } = usePendingCommentCounts(roadmap);
+  const { roadmap, olderPendingCount } = pulse;
 
   if (!roadmap) return null;
   const items = (roadmap.top_older_publications ?? []).slice(0, 3);
   const hasDelta = Boolean(roadmap.older_top_has_delta);
+  const olderTotalViews = items.reduce((s, v) => s + Number(v.views || 0), 0);
+  const olderDeltaViews = items.reduce((s, v) => s + Number(v.views_delta || 0), 0);
+  const maxOlderDelta = Math.max(1, ...items.map((v) => Number(v.views_delta || 0)));
 
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 backdrop-blur-md p-4 space-y-3">
+    <div className="h-full p-5 flex flex-col gap-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#8CC4FF]">
           Köhnə Videolar
         </span>
-        <span
-          className={`rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${
-            hasDelta
-              ? "bg-emerald-500/15 text-emerald-300 border border-emerald-400/25"
-              : "bg-white/[0.05] text-slate-400 border border-white/[0.08]"
-          }`}
-          title={
-            hasDelta
-              ? "Bu gün ən çox yeni artım alan Top 3 köhnə video"
-              : "Gündəlik baza bu gün yaradıldı — artım növbəti yeniləmədən hesablanacaq"
-          }
-        >
-          {hasDelta ? "Top 3 · Bugün +" : "Top 3 · Cəmi"}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={scrollToCommentTasksPanel}
+            className="inline-flex items-center gap-1 rounded-md border border-[#E5B968]/30 bg-[#E5B968]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/20 transition"
+            title="Köhnə Şərhlərə keç"
+          >
+            <MessageCircle className="h-3 w-3" />
+            <span>{olderPendingCount > 0 ? `Şərh (${olderPendingCount})` : "Şərhlər"}</span>
+          </button>
+          <span
+            className={`rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${
+              hasDelta
+                ? "bg-emerald-400/15 text-emerald-300 border border-emerald-400/25"
+                : "bg-white/[0.05] text-[#AEB6BE] border border-white/[0.08]"
+            }`}
+            title={
+              hasDelta
+                ? "Bu gün ən çox yeni artım alan Top 3 köhnə video"
+                : "Gündəlik baza bu gün yaradıldı — artım növbəti yeniləmədən hesablanacaq"
+            }
+          >
+            {hasDelta ? "Top 3 +" : "Top 3"}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-end justify-between border-b border-white/[0.08] pb-3 tabular-nums">
+        <div>
+          <div className="font-mono text-[26px] font-bold leading-none text-white">
+            {olderTotalViews.toLocaleString("en-US")}
+          </div>
+          <div className="mt-1.5 text-[11px] font-medium text-[#9CA29C]">
+            Top 3 cəmi baxış
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="font-mono text-[22px] font-bold leading-none text-emerald-300">
+            {olderDeltaViews > 0 ? `+${olderDeltaViews.toLocaleString("en-US")}` : "—"}
+          </div>
+          <div className="mt-1.5 text-[11px] font-medium text-[#9CA29C]">
+            Bugünkü artım
+          </div>
+        </div>
       </div>
 
       {items.length === 0 ? (
-        <p className="py-1 text-[11px] leading-relaxed text-slate-500">
+        <p className="py-1 text-[11px] leading-relaxed text-[#9CA29C]">
           Köhnə video statistikası hələ yoxdur.
         </p>
       ) : (
@@ -1081,39 +1209,46 @@ export function OlderVideosRailCard({
             const cmDelta = isTT
               ? Math.min(rawCmDelta, pendingForVideo)
               : 0;
+            const deltaPct = vwDelta > 0 ? Math.round((vwDelta / maxOlderDelta) * 100) : 0;
             return (
               <div
                 key={`old-${v.account_handle}-${v.channel}-${v.date_baku}-${idx}`}
-                className="py-2 first:pt-1 last:pb-1 space-y-1"
+                className="relative overflow-hidden py-2.5 px-1.5 rounded-lg space-y-1.5 transition-colors hover:bg-white/[0.03]"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 min-w-0">
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                        isTT ? "bg-sky-400/90" : "bg-pink-400/90"
-                      }`}
-                    />
-                    <span className="truncate text-[11px] font-medium text-slate-200">
+                {deltaPct > 0 && (
+                  <div
+                    className="pointer-events-none absolute inset-y-0 left-0 bg-[#8CC4FF]/[0.06] transition-all duration-500"
+                    style={{ width: `${deltaPct}%` }}
+                    aria-hidden="true"
+                  />
+                )}
+                <div className="relative flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[11px] font-bold text-[#8E969E]">
+                      0{idx + 1}
+                    </span>
+                    {isTT ? <TtMark className="h-3 w-3" /> : <IgMark className="h-3 w-3" />}
+                    <span className="truncate text-[12px] font-semibold text-white">
                       {v.account_handle.replace(/^@/, "")}
                     </span>
                   </span>
-                  <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                  <span className="font-mono text-[10.5px] text-[#9CA29C] shrink-0">
                     {v.date_baku.slice(5)}
                   </span>
                 </div>
-                <div className="flex items-center justify-between gap-2 tabular-nums text-[11px]">
-                  <span className="inline-flex items-center gap-1 text-slate-300">
-                    <Eye className="h-3 w-3 text-slate-500" />
-                    <span className="font-semibold text-slate-100">{v.views}</span>
+                <div className="relative flex items-center justify-between gap-2 pl-6 tabular-nums text-[11.5px]">
+                  <span className="inline-flex items-center gap-1 text-[#AEB6BE]">
+                    <Eye className="h-3 w-3 text-[#9CA29C]" />
+                    <span className="font-semibold text-[#F2F4F0]">{v.views.toLocaleString("en-US")}</span>
                     {vwDelta > 0 && (
-                      <span className="text-[10px] font-semibold text-emerald-300">+{vwDelta}</span>
+                      <span className="text-[10.5px] font-semibold text-emerald-300">+{vwDelta}</span>
                     )}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-slate-300">
+                  <span className="inline-flex items-center gap-1 text-[#AEB6BE]">
                     <Heart className="h-3 w-3 text-rose-400/80" />
-                    <span className="font-semibold text-slate-100">{v.likes}</span>
+                    <span className="font-semibold text-[#F2F4F0]">{v.likes}</span>
                     {lkDelta > 0 && (
-                      <span className="text-[10px] font-semibold text-emerald-300">+{lkDelta}</span>
+                      <span className="text-[10.5px] font-semibold text-emerald-300">+{lkDelta}</span>
                     )}
                   </span>
                   {displayComments > 0 ? (
@@ -1127,7 +1262,7 @@ export function OlderVideosRailCard({
                             ? `${displayComments} izləyici şərhi (${ownReplies} öz cavabın çıxılıb)`
                             : undefined
                         }
-                        className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200"
+                        className="inline-flex items-center gap-1 text-[#E5B968] hover:text-[#F3D999]"
                       >
                         <MessageCircle className="h-3 w-3" />
                         <span className="font-semibold">{displayComments}</span>
@@ -1142,7 +1277,7 @@ export function OlderVideosRailCard({
                             ? `${displayComments} izləyici şərhi (${ownReplies} öz cavabın çıxılıb)`
                             : undefined
                         }
-                        className="inline-flex items-center gap-1 text-amber-300"
+                        className="inline-flex items-center gap-1 text-[#E5B968]"
                       >
                         <MessageCircle className="h-3 w-3" />
                         <span className="font-semibold">{displayComments}</span>
@@ -1152,7 +1287,7 @@ export function OlderVideosRailCard({
                       </span>
                     )
                   ) : (
-                    <span className="text-[10px] text-slate-600">—</span>
+                    <span className="text-[10px] text-[#8E969E]">—</span>
                   )}
                 </div>
               </div>
@@ -1160,19 +1295,6 @@ export function OlderVideosRailCard({
           })}
         </div>
       )}
-
-      <button
-        type="button"
-        onClick={scrollToCommentTasksPanel}
-        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/20 transition"
-      >
-        <MessageCircle className="h-3.5 w-3.5" />
-        <span>
-          {olderPendingCount > 0
-            ? `Köhnə Şərhlər (${olderPendingCount})`
-            : "Köhnə Şərhlər"}
-        </span>
-      </button>
     </div>
   );
 }
@@ -1204,13 +1326,13 @@ export function LiveStatsPulseWidget({
   if (!roadmap) return null;
 
   return (
-    <section className="exec-card border-slate-800/90 bg-gradient-to-br from-obsidian-900/95 via-obsidian-900 to-obsidian-950 p-4 sm:p-5 space-y-4">
+    <section className="exec-card exec-card-interactive p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-gold-500/35 bg-gold-500/15 text-gold-300">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 text-[#F3D999]">
             <Eye className="h-3.5 w-3.5" />
           </div>
-          <h2 className="text-sm font-bold text-slate-100">
+          <h2 className="text-sm font-bold text-white">
             Bugünkü Canlı Statistika &amp; Takipçilər
           </h2>
           {notices.length > 0 && (
@@ -1231,7 +1353,7 @@ export function LiveStatsPulseWidget({
             type="button"
             disabled={refreshing}
             onClick={handleRefresh}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-obsidian-950 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-gold-400/50 hover:text-gold-200 transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#D2D7DC] hover:border-[#E5B968]/40 hover:text-[#F3D999] transition disabled:opacity-50"
           >
             <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
             <span>Yenilə</span>
@@ -1277,7 +1399,7 @@ export function LiveStatsPulseWidget({
           <button
             type="button"
             onClick={handleAcknowledgeNotices}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-obsidian-950/70 px-2 py-0.5 text-[10px] font-semibold text-slate-300 hover:text-slate-100"
+            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-[#D2D7DC] hover:text-white"
             title="Bildirişləri oxundu kimi işarələ"
           >
             <X className="h-3 w-3" />
@@ -1299,7 +1421,7 @@ export function LiveStatsPulseWidget({
           </div>
 
           {todayStats.length === 0 ? (
-            <div className="rounded-xl border border-slate-800/80 bg-obsidian-950/70 px-3.5 py-4 text-xs text-slate-400">
+            <div className="rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-4 text-xs text-[#AEB6BE]">
               Bu gün hələ video paylaşılmayıb.
             </div>
           ) : (
@@ -1312,8 +1434,8 @@ export function LiveStatsPulseWidget({
                     key={v.key}
                     className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
                       vwDelta || lkDelta
-                        ? "border-emerald-500/40 bg-emerald-500/5"
-                        : "border-slate-800/80 bg-obsidian-950/75"
+                        ? "border-emerald-400/35 bg-emerald-400/[0.07]"
+                        : "border-white/10 bg-white/[0.045] hover:bg-white/[0.07]"
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -1378,8 +1500,8 @@ export function LiveStatsPulseWidget({
                   key={meta.niche}
                   className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
                     igDelta || ttDelta
-                      ? "border-emerald-500/40 bg-emerald-500/5"
-                      : "border-slate-800/80 bg-obsidian-950/75"
+                      ? "border-emerald-400/35 bg-emerald-400/[0.07]"
+                      : "border-white/10 bg-white/[0.045] hover:bg-white/[0.07]"
                   }`}
                 >
                   <div className="min-w-0">

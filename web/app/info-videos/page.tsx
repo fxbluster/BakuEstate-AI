@@ -1,5 +1,6 @@
 import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getDemoInfoVideosProps, isLocalDemoMode } from "@/lib/local-demo-data";
 import { getOperationalBakuDateParts } from "@/lib/growth-roadmap";
 import {
   InfoVideosClient,
@@ -20,6 +21,10 @@ export const dynamic = "force-dynamic";
 
 export default async function InfoVideosPage() {
   const todayBaku = getOperationalBakuDateParts(new Date()).date_baku;
+
+  if (isLocalDemoMode()) {
+    return <InfoVideosClient {...getDemoInfoVideosProps()} />;
+  }
 
   if (!isSupabaseConfigured()) {
     return (

@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { loadAgencyGrowthRoadmap } from "@/lib/growth-roadmap-server";
+import { DEMO_ROADMAP, isLocalDemoMode } from "@/lib/local-demo-data";
 import { normalizeGrowthPlanConfig } from "@/lib/growth-roadmap";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if (isLocalDemoMode()) {
+    return NextResponse.json({ ok: true, data: DEMO_ROADMAP });
+  }
   const auth = await requireOperator(request);
   if (!auth.ok) return auth.response;
 

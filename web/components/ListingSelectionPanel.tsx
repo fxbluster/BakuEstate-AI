@@ -82,23 +82,23 @@ const RENO_LABELS: Record<string, string> = {
 const MODE_LABELS: Record<string, { label: string; cls: string }> = {
   COLD_START_STATIC: {
     label: "Soyuq Start (Keyfiyyət balı)",
-    cls: "border-slate-700 bg-obsidian-950 text-slate-300",
+    cls: "border-white/[0.12] bg-white/[0.05] text-[#C2C7C1]",
   },
   CHAMPION: {
     label: "Qalib (70%)",
-    cls: "border-gold-500/40 bg-gold-500/15 text-gold-200",
+    cls: "border-[#E5B968]/40 bg-[#E5B968]/15 text-[#F3D999]",
   },
   EXPLORER: {
     label: "Test (30%)",
-    cls: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+    cls: "border-sky-400/35 bg-sky-400/[0.12] text-[#8CC4FF]",
   },
   OUTREACH_PRIORITY: {
     label: "Komissiya Prioriteti",
-    cls: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
+    cls: "border-emerald-400/35 bg-emerald-400/[0.12] text-emerald-300",
   },
   FALLBACK_RELAX_PHOTOS: {
     label: "Fallback (az foto)",
-    cls: "border-amber-500/40 bg-amber-500/15 text-amber-200",
+    cls: "border-amber-400/35 bg-amber-400/[0.12] text-amber-200",
   },
 };
 
@@ -123,33 +123,33 @@ export function ListingSelectionPanel({
   return (
     <section className="space-y-4 pt-2">
       {/* Header Summary Card */}
-      <div className="rounded-2xl border border-white/[0.08] bg-obsidian-900/70 backdrop-blur-md p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div className="exec-card p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Filter className="h-4 w-4 text-gold-300" />
-            <h2 className="text-sm font-bold text-slate-100">
+            <Filter className="h-4 w-4 text-[#E5B968]" />
+            <h2 className="text-sm font-bold text-white">
               Elan Seçimi &amp; Bina.az Filtrləri
             </h2>
-            <span className="rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+            <span className="rounded-md border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
               Aktiv
             </span>
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#AEB6BE]">
             Obyekt, ofis, qaraj və kirayə elanları cari 3 hesabdan bloklanır. Yeni namizədlər əvvəl pulsuz qaydalarla (min. 5 foto, sahibindən), sonra gündəlik Vision limiti ilə qiymətləndirilir.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs tabular-nums">
-          <div className="rounded-xl border border-white/[0.07] bg-obsidian-950/80 px-3 py-2">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-[#9CA29C]">
               Bu gün Vision
             </div>
-            <div className="mt-0.5 font-mono font-bold text-gold-200">
+            <div className="mt-0.5 font-mono font-bold text-[#F3D999]">
               {scoredToday} / {dailyCap} elan
             </div>
           </div>
-          <div className="rounded-xl border border-white/[0.07] bg-obsidian-950/80 px-3 py-2">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-[#9CA29C]">
               Şübhəli (Hold)
             </div>
             <div className="mt-0.5 font-mono font-bold text-amber-300 inline-flex items-center gap-1">
@@ -157,11 +157,11 @@ export function ListingSelectionPanel({
               {holdCount}
             </div>
           </div>
-          <div className="rounded-xl border border-white/[0.07] bg-obsidian-950/80 px-3 py-2">
-            <div className="text-[10px] uppercase tracking-wider text-slate-500">
+          <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] px-3 py-2">
+            <div className="text-[10px] uppercase tracking-wider text-[#9CA29C]">
               Qərar qapısı
             </div>
-            <div className="mt-0.5 font-mono font-bold text-slate-200">
+            <div className="mt-0.5 font-mono font-bold text-[#F2F4F0]">
               70% / 30% (30+)
             </div>
           </div>
@@ -170,13 +170,13 @@ export function ListingSelectionPanel({
 
       {/* Allowed / Blocked bina.az categories */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 p-4 space-y-3">
+        <div className="exec-card p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#AEB6BE]">
               Bina.az Kateqoriya Qaydaları
             </span>
             {binaFilterCatalog?.verified_date && (
-              <span className="text-[10px] font-mono text-slate-500">
+              <span className="text-[10px] font-mono text-[#8E969E]">
                 {binaFilterCatalog.verified_date}
               </span>
             )}
@@ -190,15 +190,15 @@ export function ListingSelectionPanel({
               {allowedIds.map((id) => (
                 <span
                   key={id}
-                  className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-200"
+                  className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[11px] text-emerald-200"
                 >
                   {categories[id]?.name || `ID ${id}`}
                 </span>
               ))}
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-200">
+              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-[11px] text-emerald-200">
                 Yalnız Satış
               </span>
-              <span className="rounded-full border border-white/[0.08] bg-obsidian-950 px-2 py-0.5 text-[11px] text-slate-300">
+              <span className="rounded-full border border-white/[0.10] bg-white/[0.045] px-2 py-0.5 text-[11px] text-[#C2C7C1]">
                 min. 5 foto (torpaq: 3)
               </span>
             </div>
@@ -210,15 +210,15 @@ export function ListingSelectionPanel({
               {blockedIds.map((id) => (
                 <span
                   key={id}
-                  className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-200"
+                  className="rounded-full border border-rose-400/25 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-200"
                 >
                   {categories[id]?.name || `ID ${id}`}
                 </span>
               ))}
-              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-200">
+              <span className="rounded-full border border-rose-400/25 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-200">
                 Kirayə
               </span>
-              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-200">
+              <span className="rounded-full border border-rose-400/25 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-200">
                 Makler / Agentlik
               </span>
             </div>
@@ -226,26 +226,26 @@ export function ListingSelectionPanel({
         </div>
 
         {/* Active filter rotation presets */}
-        <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 p-4 space-y-3">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+        <div className="exec-card p-4 space-y-3">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#AEB6BE]">
             Avtomatik Filtr Rotasiyası ({presets.length} preset)
           </span>
           {presets.length === 0 ? (
-            <p className="text-xs text-slate-500">Hələ filtr preseti yüklənməyib.</p>
+            <p className="text-xs text-[#8E969E]">Hələ filtr preseti yüklənməyib.</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {presets.map((p, idx) => (
                 <span
                   key={p.id || idx}
-                  className="rounded-full border border-white/[0.08] bg-obsidian-950 px-2.5 py-1 text-[11px] text-slate-200"
+                  className="rounded-full border border-white/[0.10] bg-white/[0.045] px-2.5 py-1 text-[11px] text-[#F2F4F0]"
                 >
-                  <span className="font-mono text-slate-500 mr-1">{idx + 1}.</span>
+                  <span className="font-mono text-[#8E969E] mr-1">{idx + 1}.</span>
                   {p.label || p.id}
                 </span>
               ))}
             </div>
           )}
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-[#8E969E]">
             Hər axtarışda növbəti preset yoxlanılır; 0 uyğun elan çıxarsa avtomatik ümumi qiymət axtarışına keçir.
           </p>
         </div>
@@ -265,12 +265,12 @@ export function ListingSelectionPanel({
           return (
             <div
               key={acct.key}
-              className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 p-4 space-y-2.5"
+              className="exec-card p-4 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-100">{acct.label}</div>
-                  <div className="font-mono text-[10px] text-slate-500 truncate">
+                  <div className="text-xs font-bold text-white">{acct.label}</div>
+                  <div className="font-mono text-[10px] text-[#8E969E] truncate">
                     {acct.handle}
                   </div>
                 </div>
@@ -280,29 +280,29 @@ export function ListingSelectionPanel({
               </div>
 
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+                <div className="flex items-center justify-between text-[11px] text-[#AEB6BE] tabular-nums">
                   <span>Yetişmiş video (qapı)</span>
-                  <span className="font-mono text-slate-200">{matured} / 30</span>
+                  <span className="font-mono text-[#F2F4F0]">{matured} / 30</span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-obsidian-950 overflow-hidden">
+                <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gold-400/80 transition-all"
+                    className="h-full rounded-full bg-[#E5B968]/90 transition-all"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
               </div>
 
-              <div className="space-y-0.5 text-[11px] text-slate-400">
+              <div className="space-y-0.5 text-[11px] text-[#AEB6BE]">
                 <div className="flex items-center justify-between gap-2">
                   <span>Qalib qrup:</span>
-                  <span className="font-mono text-slate-200 truncate">
+                  <span className="font-mono text-[#F2F4F0] truncate">
                     {st?.winning_bucket || "Hələ yoxdur"}
                   </span>
                 </div>
                 {nextPreset && (
                   <div className="flex items-center justify-between gap-2">
                     <span>Növbəti preset:</span>
-                    <span className="text-gold-200/90 truncate">
+                    <span className="text-[#F3D999]/90 truncate">
                       {nextPreset.label || nextPreset.id}
                     </span>
                   </div>
@@ -314,52 +314,52 @@ export function ListingSelectionPanel({
       </div>
 
       {/* Recently classified / Vision-scored listings */}
-      <div className="rounded-2xl border border-white/[0.07] bg-obsidian-900/60 p-4 space-y-3">
+      <div className="exec-card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-gold-300" />
-            <span className="text-xs font-bold text-slate-100">
+            <Sparkles className="h-3.5 w-3.5 text-[#E5B968]" />
+            <span className="text-xs font-bold text-white">
               Son Etiketlənən və Qiymətləndirilən Elanlar
             </span>
           </div>
-          <span className="text-[11px] text-slate-500 font-mono">
+          <span className="text-[11px] text-[#8E969E] font-mono">
             {recentListings.length} elan
           </span>
         </div>
 
         {recentListings.length === 0 ? (
-          <p className="text-xs text-slate-500 py-2">
+          <p className="text-xs text-[#8E969E] py-2">
             Yeni qaydadan sonra hələ elan çəkilməyib. Növbəti çəkimdə əmlak tipi, təmir və Vision balı burada görünəcək.
           </p>
         ) : (
-          <div className="divide-y divide-white/[0.06]">
+          <div className="divide-y divide-white/[0.08]">
             {recentListings.map((l) => (
               <div
                 key={l.bina_id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-xs transition hover:bg-white/[0.045]"
               >
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <Link
                     href={`/listings/${l.bina_id}`}
-                    className="font-mono font-semibold text-gold-300 hover:underline"
+                    className="font-mono font-semibold text-[#F3D999] hover:underline"
                   >
                     #{l.bina_id}
                   </Link>
-                  <span className="text-slate-200 truncate max-w-[240px]">
+                  <span className="text-[#F2F4F0] truncate max-w-[240px]">
                     {l.title || "Elan"}
                   </span>
                   {l.property_type && (
-                    <span className="rounded-full border border-white/[0.08] bg-obsidian-950 px-2 py-0.5 text-[10px] text-slate-300">
+                    <span className="rounded-full border border-white/[0.10] bg-white/[0.045] px-2 py-0.5 text-[10px] text-[#C2C7C1]">
                       {PROP_LABELS[l.property_type] || l.property_type}
                     </span>
                   )}
                   {l.renovation_tier && l.renovation_tier !== "unknown" && (
-                    <span className="rounded-full border border-white/[0.08] bg-obsidian-950 px-2 py-0.5 text-[10px] text-slate-300">
+                    <span className="rounded-full border border-white/[0.10] bg-white/[0.045] px-2 py-0.5 text-[10px] text-[#C2C7C1]">
                       {RENO_LABELS[l.renovation_tier] || l.renovation_tier}
                     </span>
                   )}
                   {l.seller_verification_status === "unverified_hold" && (
-                    <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200">
+                    <span className="rounded-full border border-amber-400/35 bg-amber-400/[0.12] px-2 py-0.5 text-[10px] text-amber-200">
                       Hold
                     </span>
                   )}
@@ -367,15 +367,15 @@ export function ListingSelectionPanel({
 
                 <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums">
                   {typeof l.photo_count === "number" && (
-                    <span className="text-slate-400">{l.photo_count} foto</span>
+                    <span className="text-[#AEB6BE]">{l.photo_count} foto</span>
                   )}
                   {typeof l.visual_quality_score === "number" ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-gold-500/35 bg-gold-500/10 px-2 py-0.5 font-bold text-gold-200">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#E5B968]/35 bg-[#E5B968]/[0.12] px-2 py-0.5 font-bold text-[#F3D999]">
                       <Eye className="h-3 w-3" />
                       {l.visual_quality_score}/10
                     </span>
                   ) : (
-                    <span className="text-slate-600">—</span>
+                    <span className="text-[#8E969E]">—</span>
                   )}
                 </div>
               </div>

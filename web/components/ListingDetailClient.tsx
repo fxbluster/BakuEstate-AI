@@ -749,12 +749,12 @@ export function ListingDetailClient({
   const unifiedStatus = getUnifiedListingStatus(listing, renders, publications);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Back + Title */}
       <div className="space-y-3">
         <Link
           href="/listings"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-gold-300"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#AEB6BE] hover:text-[#F3D999] transition"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>Elanlar Reyestrinə qayıt</span>
@@ -763,7 +763,7 @@ export function ListingDetailClient({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-lg border border-gold-500/40 bg-gold-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-gold-300">
+              <span className="rounded-lg border border-[#E5B968]/40 bg-[#E5B968]/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#F3D999]">
                 {displayCode}
               </span>
               {isOffMarket && (
@@ -775,16 +775,16 @@ export function ListingDetailClient({
               />
             </div>
 
-            <h1 className="text-xl font-bold tracking-tight text-slate-50 sm:text-2xl">
+            <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
               {listing.title || listing.address || `Elan ${displayCode}`}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-300">
-              <span className="text-lg font-bold text-gold-300">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#AEB6BE]">
+              <span className="font-mono text-lg font-bold text-[#F3D999]">
                 {formatAzn(listing.price_azn_normalized)}
               </span>
               {listing.currency !== "AZN" && listing.price !== null && (
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-[#9CA29C]">
                   ({formatPrice(listing.price, listing.currency)})
                 </span>
               )}
@@ -851,7 +851,7 @@ export function ListingDetailClient({
           onClick={() => setRerenderModalOpen(true)}
           className="exec-btn-secondary text-xs"
         >
-          <Sliders className="h-3.5 w-3.5 text-gold-400" />
+          <Sliders className="h-3.5 w-3.5 text-[#E5B968]" />
           <span>Ssenari / Səs Dəyiş</span>
         </button>
 
@@ -859,7 +859,7 @@ export function ListingDetailClient({
           type="button"
           disabled={busyAction !== null}
           onClick={() => handleQuickStatus("publish")}
-          className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-400/[0.12] px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/20 disabled:opacity-50"
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           <span>Paylaşıldı</span>
@@ -897,14 +897,14 @@ export function ListingDetailClient({
       )}
 
       {/* Main 2-column Layout */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 lg:grid-cols-12 studio-stagger">
         {/* Left 7 cols: Video Player + Render Versions + Publications */}
         <div className="space-y-6 lg:col-span-7">
           {/* Render Versions + HTML5 MP4 Video Player */}
           <section className="exec-card p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-base font-semibold text-slate-100">
-                <Film className="h-5 w-5 text-gold-400" />
+                <Film className="h-5 w-5 text-[#E5B968]" />
                 <span>Render Versiyaları ({renders.length})</span>
               </h2>
               {selectedRender && (
@@ -919,7 +919,7 @@ export function ListingDetailClient({
                   ) && (
                     <span
                       title="Başlanğıcında 5 saniyəlik AI video intro var"
-                      className="inline-flex items-center gap-1 rounded-full border border-violet-400/50 bg-violet-950/85 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200"
+                      className="inline-flex items-center gap-1 rounded-full border border-violet-400/35 bg-violet-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200"
                     >
                       <Sparkles className="h-3 w-3 text-violet-300" />
                       <span>AI 5s Intro</span>
@@ -945,7 +945,7 @@ export function ListingDetailClient({
                 <div className="sm:col-span-6">
                   {selectedRender.video_cdn_url &&
                   !selectedRender.storage_pruned_at ? (
-                    <div className="overflow-hidden rounded-xl border border-slate-700/80 bg-black aspect-[9/16] max-h-[420px] mx-auto flex items-center justify-center">
+                    <div className="overflow-hidden rounded-xl border border-white/[0.14] bg-black aspect-[9/16] max-h-[420px] mx-auto flex items-center justify-center">
                       <video
                         key={selectedRender.id}
                         src={
@@ -959,15 +959,15 @@ export function ListingDetailClient({
                       />
                     </div>
                   ) : (
-                    <div className="flex aspect-[9/16] max-h-[340px] mx-auto flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-obsidian-950/70 p-4 text-center">
-                      <Video className="h-8 w-8 text-slate-600" />
-                      <p className="mt-2 text-xs font-medium text-slate-300">
+                    <div className="flex aspect-[9/16] max-h-[340px] mx-auto flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.14] bg-[#121519]/55 p-4 text-center">
+                      <Video className="h-8 w-8 text-[#8E969E]" />
+                      <p className="mt-2 text-xs font-medium text-[#F2F4F0]">
                         {selectedRender.storage_pruned_at
                           ? "Bu versiyanın MP4 faylı buluddan təmizlənib"
                           : "Video CDN linki hələ hazır deyil"}
                       </p>
                       {selectedRender.local_video_path && (
-                        <p className="mt-1 font-mono text-[10px] text-slate-500 break-all">
+                        <p className="mt-1 font-mono text-[10px] text-[#8E969E] break-all">
                           Lokal: {selectedRender.local_video_path}
                         </p>
                       )}
@@ -992,12 +992,12 @@ export function ListingDetailClient({
                           onClick={() => setSelectedRenderId(ver.id)}
                           className={`w-full rounded-xl border p-3 text-left transition ${
                             active
-                              ? "border-gold-500/60 bg-gold-500/10"
-                              : "border-slate-800 bg-obsidian-950/70 hover:border-slate-700"
+                              ? "border-[#E5B968]/60 bg-[#E5B968]/10"
+                              : "border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08]"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-slate-100">
+                            <span className="text-xs font-bold text-white">
                               Versiya v{ver.version_num}
                             </span>
                             <StatusBadge
@@ -1005,7 +1005,7 @@ export function ListingDetailClient({
                               tone={stMeta.tone}
                             />
                           </div>
-                          <p className="mt-1 text-[11px] text-slate-400">
+                          <p className="mt-1 text-[11px] text-[#AEB6BE]">
                             {RENDER_TRIGGER_LABELS[ver.trigger_reason] ??
                               ver.trigger_reason}
                             {voiceLabel ? ` • ${voiceLabel}` : ""}
@@ -1013,7 +1013,7 @@ export function ListingDetailClient({
                               ? ` • ${Math.round(ver.duration_seconds)}s`
                               : ""}
                           </p>
-                          <p className="mt-0.5 text-[10px] text-slate-500">
+                          <p className="mt-0.5 text-[10px] text-[#8E969E]">
                             {formatBakuDateTime(ver.created_at)}
                           </p>
                         </button>
@@ -1032,15 +1032,15 @@ export function ListingDetailClient({
                                 setShowOlderVersions((prev) => !prev)
                               }
                               aria-expanded={showOlderVersions}
-                              className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-700 hover:text-slate-100"
+                              className="flex w-full items-center justify-between rounded-xl border border-white/[0.10] bg-white/[0.045] px-3 py-2 text-xs font-medium text-[#F2F4F0] transition hover:bg-white/[0.08] hover:text-white"
                             >
                               <span>
                                 Köhnə versiyalar ({olderRenders.length})
                               </span>
                               {showOlderVersions ? (
-                                <ChevronUp className="h-4 w-4 text-slate-400" />
+                                <ChevronUp className="h-4 w-4 text-[#AEB6BE]" />
                               ) : (
-                                <ChevronDown className="h-4 w-4 text-slate-400" />
+                                <ChevronDown className="h-4 w-4 text-[#AEB6BE]" />
                               )}
                             </button>
 
@@ -1056,11 +1056,11 @@ export function ListingDetailClient({
                   })()}
 
                   {selectedRender.script_text && (
-                    <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="rounded-xl border border-white/[0.10] bg-[#121519]/55 p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#AEB6BE]">
                         Ssenari Mətni
                       </p>
-                      <p className="mt-1.5 text-xs text-slate-300 whitespace-pre-wrap max-h-32 overflow-y-auto">
+                      <p className="mt-1.5 text-xs text-[#F2F4F0] whitespace-pre-wrap max-h-32 overflow-y-auto">
                         {selectedRender.script_text}
                       </p>
                     </div>
@@ -1084,19 +1084,19 @@ export function ListingDetailClient({
                         : null;
 
                     return (
-                      <div className="rounded-xl border border-slate-800 bg-obsidian-950/80 p-3 space-y-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <div className="rounded-xl border border-white/[0.10] bg-[#121519]/55 p-3 space-y-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#AEB6BE]">
                           Sistem Video Məlumatları
                         </p>
                         <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
                           <div>
-                            <dt className="text-slate-500">Diktor</dt>
+                            <dt className="text-[#9CA29C]">Diktor</dt>
                             <dd className="font-medium text-slate-200 truncate">
                               {formatVoiceLabel(selectedRender.voice_id) ?? "Standart"}
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-slate-500">Səs Mühərriki</dt>
+                            <dt className="text-[#9CA29C]">Səs Mühərriki</dt>
                             <dd className="font-medium text-slate-200 truncate">
                               {formatVoiceEngineLabel(
                                 selectedRender.voice_engine,
@@ -1106,7 +1106,7 @@ export function ListingDetailClient({
                           </div>
                           {Boolean(abMeta?.has_ai_intro) && (
                             <div>
-                              <dt className="text-slate-500">AI Giriş (5s)</dt>
+                              <dt className="text-[#9CA29C]">AI Giriş (5s)</dt>
                               <dd className="inline-flex items-center gap-1 font-medium text-violet-300">
                                 <Sparkles className="h-3 w-3" />
                                 <span>Veo 3.1 (Var)</span>
@@ -1114,7 +1114,7 @@ export function ListingDetailClient({
                             </div>
                           )}
                           <div>
-                            <dt className="text-slate-500">Müddət / Reviziya</dt>
+                            <dt className="text-[#9CA29C]">Müddət / Reviziya</dt>
                             <dd className="font-medium text-slate-200">
                               {selectedRender.duration_seconds
                                 ? `${Math.round(selectedRender.duration_seconds)} san`
@@ -1123,7 +1123,7 @@ export function ListingDetailClient({
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-slate-500">Render Qiyməti</dt>
+                            <dt className="text-[#9CA29C]">Render Qiyməti</dt>
                             <dd className="font-medium text-slate-200">
                               {selectedRender.rendered_price
                                 ? formatPrice(
@@ -1135,7 +1135,7 @@ export function ListingDetailClient({
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-slate-500">R2 Saxlanc</dt>
+                            <dt className="text-[#9CA29C]">R2 Saxlanc</dt>
                             <dd className="font-medium text-slate-200">
                               {selectedRender.storage_pruned_at
                                 ? "Təmizlənib"
@@ -1146,7 +1146,7 @@ export function ListingDetailClient({
                             </dd>
                           </div>
                           <div>
-                            <dt className="text-slate-500">Telegram</dt>
+                            <dt className="text-[#9CA29C]">Telegram</dt>
                             <dd className="font-medium text-slate-200">
                               {selectedRender.telegram_message_id
                                 ? `Göndərilib (#${selectedRender.telegram_message_id})`
@@ -1155,7 +1155,7 @@ export function ListingDetailClient({
                           </div>
                           {selectedRender.script_angle && (
                             <div>
-                              <dt className="text-slate-500">Ssenari Bucağı</dt>
+                              <dt className="text-[#9CA29C]">Ssenari Bucağı</dt>
                               <dd className="font-medium text-slate-200 truncate">
                                 {selectedRender.script_angle}
                               </dd>
@@ -1163,14 +1163,14 @@ export function ListingDetailClient({
                           )}
                           {renovationLabel && (
                             <div>
-                              <dt className="text-slate-500">AI Təmir Analizi</dt>
+                              <dt className="text-[#9CA29C]">AI Təmir Analizi</dt>
                               <dd className="font-medium text-slate-200 truncate">
                                 {renovationLabel}
                               </dd>
                             </div>
                           )}
                           <div className="col-span-2">
-                            <dt className="text-slate-500">Tamamlanma Tarixi</dt>
+                            <dt className="text-[#9CA29C]">Tamamlanma Tarixi</dt>
                             <dd className="font-medium text-slate-200">
                               {selectedRender.completed_at
                                 ? formatBakuDateTime(selectedRender.completed_at)
@@ -1185,20 +1185,20 @@ export function ListingDetailClient({
                   {(() => {
                     const coverSrc = resolveClientCoverSrc(selectedRender);
                     return (
-                      <div className="rounded-xl border border-gold-500/30 bg-obsidian-950/80 p-3.5 space-y-3">
+                      <div className="rounded-xl border border-[#E5B968]/25 bg-[#E5B968]/[0.06] p-3.5 space-y-3">
                         <div className="flex items-center gap-3 min-w-0">
                           {coverSrc && (
                             <img
                               src={coverSrc}
                               alt="Instagram Qapaq"
-                              className="h-16 w-10 shrink-0 rounded-lg object-cover border border-slate-700"
+                              className="h-16 w-10 shrink-0 rounded-lg object-cover border border-white/[0.14] bg-[#14171B]"
                             />
                           )}
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-gold-300 leading-snug">
+                            <p className="text-xs font-semibold text-[#F3D999] leading-snug">
                               {coverSrc ? "Instagram Qapaq (Cover)" : "Paylaşım Mətni (Caption)"}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-slate-400 leading-snug">
+                            <p className="mt-0.5 text-[11px] text-[#AEB6BE] leading-snug">
                               {coverSrc
                                 ? "1080×1920 • Reels qridi üçün hazır"
                                 : "Bu versiya üçün ayrıca qapaq şəkli yoxdur"}
@@ -1224,7 +1224,7 @@ export function ListingDetailClient({
                                 });
                               }
                             }}
-                            className="flex-1 rounded-lg border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition whitespace-nowrap cursor-pointer"
+                            className="flex-1 rounded-lg border border-sky-400/35 bg-sky-400/[0.12] px-3 py-2 text-xs font-semibold text-[#8CC4FF] hover:bg-sky-400/20 transition whitespace-nowrap cursor-pointer"
                           >
                             Mətni Kopyala
                           </button>
@@ -1232,7 +1232,7 @@ export function ListingDetailClient({
                             <a
                               href={`${coverSrc}${coverSrc.includes("?") ? "&" : "?"}download=1`}
                               download={`cover_${listing.bina_id ?? listing.id}_v${selectedRender.version_num}.png`}
-                              className="flex-1 text-center rounded-lg border border-gold-500/40 bg-gold-500/15 px-3 py-2 text-xs font-semibold text-gold-200 hover:bg-gold-500/25 transition whitespace-nowrap"
+                              className="flex-1 text-center rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 px-3 py-2 text-xs font-semibold text-[#F3D999] hover:bg-[#E5B968]/25 transition whitespace-nowrap"
                             >
                               Yüklə (.png)
                             </a>
@@ -1243,14 +1243,14 @@ export function ListingDetailClient({
                   })()}
 
                   {selectedRender.error_message && (
-                    <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-200">
+                    <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-3 text-xs text-rose-200">
                       Xəta: {selectedRender.error_message}
                     </div>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-xs text-slate-400">
+              <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-8 text-center text-xs text-[#AEB6BE]">
                 Bu elan üçün hələ video render versiyası yaradılmayıb. Aşağıdakı
                 Pre-Render Studiyasından növbəyə sala bilərsiniz.
               </div>
@@ -1259,16 +1259,16 @@ export function ListingDetailClient({
 
           {/* Publications Logger */}
           <section className="exec-card p-5 space-y-4">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-100">
-              <Share2 className="h-5 w-5 text-gold-400" />
+            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+              <Share2 className="h-5 w-5 text-[#E5B968]" />
               <span>Paylaşım Jurnalı ({publications.length})</span>
             </h2>
 
             <form
               onSubmit={handleAddPublication}
-              className="rounded-xl border border-slate-800 bg-obsidian-950/70 p-4 space-y-3"
+              className="rounded-xl border border-white/[0.10] bg-[#121519]/55 p-4 space-y-3"
             >
-              <p className="text-xs font-semibold text-slate-300">
+              <p className="text-xs font-semibold text-[#AEB6BE]">
                 Yeni Paylaşım Qeyd Et
               </p>
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -1347,7 +1347,7 @@ export function ListingDetailClient({
                 {publications.map((pub) => (
                   <div
                     key={pub.id}
-                    className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-slate-800/80 bg-obsidian-950/60 px-3.5 py-2.5 text-xs"
+                    className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-white/[0.10] bg-white/[0.045] px-3.5 py-2.5 text-xs transition hover:bg-white/[0.08]"
                   >
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
@@ -1355,14 +1355,14 @@ export function ListingDetailClient({
                           label={PUBLICATION_CHANNEL_LABELS[pub.channel]}
                           tone="gold"
                         />
-                        <span className="text-slate-400">
+                        <span className="text-[#AEB6BE]">
                           {formatBakuDateTime(
                             pub.published_at || pub.created_at
                           )}
                         </span>
                       </div>
                       {pub.notes && (
-                        <p className="text-slate-300">{pub.notes}</p>
+                        <p className="text-[#AEB6BE]">{pub.notes}</p>
                       )}
                     </div>
                     {pub.post_url && (
@@ -1370,7 +1370,7 @@ export function ListingDetailClient({
                         href={pub.post_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-gold-300 hover:underline shrink-0"
+                        className="inline-flex items-center gap-1 text-[#F3D999] hover:underline shrink-0"
                       >
                         <span>Linkə bax</span>
                         <ExternalLink className="h-3 w-3" />
@@ -1391,10 +1391,10 @@ export function ListingDetailClient({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="flex items-center gap-2 text-base font-semibold text-slate-100">
-                    <Phone className="h-4 w-4 text-gold-400" />
+                    <Phone className="h-4 w-4 text-[#E5B968]" />
                     <span>Mülkiyyətçi &amp; Komissiya</span>
                   </h2>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-[#AEB6BE]">
                     {listing.contact_name || "Ad qeyd edilməyib"} •{" "}
                     <span className="font-mono text-slate-200">
                       {listing.owner_phone_raw ||
@@ -1419,7 +1419,7 @@ export function ListingDetailClient({
 
               <form onSubmit={handleSaveOwner} className="space-y-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  <label className="text-[11px] font-medium uppercase tracking-wider text-[#AEB6BE]">
                     Əlaqə Statusu
                   </label>
                   <select
@@ -1439,7 +1439,7 @@ export function ListingDetailClient({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    <label className="text-[11px] font-medium uppercase tracking-wider text-[#AEB6BE]">
                       Komissiya Növü
                     </label>
                     <select
@@ -1456,7 +1456,7 @@ export function ListingDetailClient({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    <label className="text-[11px] font-medium uppercase tracking-wider text-[#AEB6BE]">
                       Komissiya Dəyəri
                     </label>
                     <input
@@ -1475,7 +1475,7 @@ export function ListingDetailClient({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    <label className="text-[11px] font-medium uppercase tracking-wider text-[#AEB6BE]">
                       Son Qiymət (AZN)
                     </label>
                     <input
@@ -1489,7 +1489,7 @@ export function ListingDetailClient({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                    <label className="text-[11px] font-medium uppercase tracking-wider text-[#AEB6BE]">
                       Növbəti Yoxlama (Bakı)
                     </label>
                     <input
@@ -1502,7 +1502,7 @@ export function ListingDetailClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  <label className="text-[11px] font-medium uppercase tracking-wider text-[#AEB6BE]">
                     Mülkiyyətçi Qeydləri
                   </label>
                   <textarea
@@ -1599,22 +1599,22 @@ export function ListingDetailClient({
             return (
               <section className="exec-card p-5 space-y-4">
                 <h2 className="flex items-center gap-2 text-base font-semibold text-slate-100">
-                  <History className="h-4 w-4 text-gold-400" />
+                  <History className="h-4 w-4 text-[#E5B968]" />
                   <span>Dəyişiklik Tarixçəsi ({timelineItems.length})</span>
                 </h2>
 
                 {timelineItems.length === 0 ? (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[#AEB6BE]">
                     Hələ dəyişiklik qeydi yoxdur.
                   </p>
                 ) : (
-                  <ol className="relative space-y-3.5 border-l border-slate-800 pl-4 max-h-[380px] overflow-y-auto pr-1">
+                  <ol className="relative space-y-3.5 border-l border-white/[0.12] pl-4 max-h-[380px] overflow-y-auto pr-1">
                     {timelineItems.map((item) => (
                       <li key={item.id} className="relative space-y-1">
-                        <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-obsidian-900 bg-gold-400" />
+                        <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#191D22] bg-[#E5B968]" />
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <StatusBadge label={item.label} tone={item.tone} />
-                          <span className="text-[11px] text-slate-500">
+                          <span className="text-[11px] text-[#9CA29C]">
                             {formatBakuDateTime(item.timestamp)}
                           </span>
                         </div>
@@ -1629,12 +1629,12 @@ export function ListingDetailClient({
                           )}
 
                         {item.summary && (
-                          <p className="text-xs text-slate-300 leading-relaxed">
+                          <p className="text-xs text-[#AEB6BE] leading-relaxed">
                             {item.summary}
                           </p>
                         )}
 
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-[10px] text-[#9CA29C]">
                           Mənbə: {item.actorLabel}
                         </p>
                       </li>
@@ -1650,16 +1650,16 @@ export function ListingDetailClient({
       {/* Pre-Render Media & Script Studio (moved below main video & CRM sections) */}
       <section
         id="pre-render-studio"
-        className="exec-card p-5 space-y-4 border-gold-500/30"
+        className="exec-card p-5 space-y-4 border-[#E5B968]/30"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.10] pb-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-gold-400" />
+            <Sparkles className="h-5 w-5 text-[#E5B968]" />
             <div>
-              <h2 className="text-base font-semibold text-slate-100">
+              <h2 className="text-base font-semibold text-white">
                 Pre-Render Media &amp; Ssenari Studiyası
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#AEB6BE]">
                 4–10 foto seçib sıralayın, AI ssenari yaradın (&lt;= 1,000
                 simvol) və bulud Railway worker-ə göndərin.
               </p>
@@ -1668,8 +1668,8 @@ export function ListingDetailClient({
           <span
             className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${
               hasEnoughPhotos
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                ? "border-emerald-400/35 bg-emerald-400/[0.12] text-emerald-300"
+                : "border-amber-400/35 bg-amber-400/[0.12] text-amber-200"
             }`}
           >
             {selectedPhotos.length} / {MAX_STUDIO_PHOTOS} foto seçilib
@@ -1694,8 +1694,8 @@ export function ListingDetailClient({
         {/* Photo Selector Grid */}
         {photos.length > 0 && (
           <div className="space-y-2.5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-              <ImageIcon className="h-3.5 w-3.5 text-gold-400" />
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#AEB6BE]">
+              <ImageIcon className="h-3.5 w-3.5 text-[#E5B968]" />
               <span>Foto Seçimi və Sıralama</span>
             </div>
 
@@ -1709,14 +1709,14 @@ export function ListingDetailClient({
                     key={`${src}-${idx}`}
                     className={`rounded-xl border overflow-hidden transition ${
                       isSelected
-                        ? "border-gold-400/70 bg-gold-500/10"
-                        : "border-slate-800 bg-obsidian-950/70 opacity-75 hover:opacity-100"
+                        ? "border-[#E5B968]/70 bg-[#E5B968]/10"
+                        : "border-white/[0.10] bg-white/[0.045] opacity-80 hover:opacity-100"
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => togglePhotoSelection(src)}
-                      className="relative block w-full aspect-[4/3] bg-obsidian-950"
+                      className="relative block w-full aspect-[4/3] bg-[#14171B]"
                     >
                       <img
                         src={src}
@@ -1727,8 +1727,8 @@ export function ListingDetailClient({
                       <span
                         className={`absolute top-1.5 left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
                           isSelected
-                            ? "bg-gold-400 text-obsidian-950"
-                            : "bg-obsidian-950/80 text-slate-300 border border-slate-700"
+                            ? "bg-[#E5B968] text-[#13171A]"
+                            : "bg-black/65 text-[#F2F4F0] border border-white/[0.18] backdrop-blur-md"
                         }`}
                       >
                         {isSelected ? (
@@ -1743,17 +1743,17 @@ export function ListingDetailClient({
                     </button>
 
                     {isSelected && (
-                      <div className="flex items-center justify-between gap-1 px-2 py-1 bg-obsidian-950/90 border-t border-slate-800/80">
+                      <div className="flex items-center justify-between gap-1 px-2 py-1 bg-[#121519]/80 border-t border-white/[0.10]">
                         <button
                           type="button"
                           aria-label={`Foto ${selectedIdx + 1} sola`}
                           disabled={selectedIdx === 0}
                           onClick={() => moveSelectedPhoto(selectedIdx, -1)}
-                          className="rounded p-0.5 text-slate-300 hover:bg-obsidian-800 disabled:opacity-30"
+                          className="rounded p-0.5 text-[#F2F4F0] hover:bg-white/[0.10] disabled:opacity-30"
                         >
                           <ArrowLeft className="h-3 w-3" />
                         </button>
-                        <span className="font-mono text-[10px] text-gold-300">
+                        <span className="font-mono text-[10px] text-[#F3D999]">
                           #{selectedIdx + 1}
                         </span>
                         <button
@@ -1761,7 +1761,7 @@ export function ListingDetailClient({
                           aria-label={`Foto ${selectedIdx + 1} sağa`}
                           disabled={selectedIdx === selectedPhotos.length - 1}
                           onClick={() => moveSelectedPhoto(selectedIdx, 1)}
-                          className="rounded p-0.5 text-slate-300 hover:bg-obsidian-800 disabled:opacity-30"
+                          className="rounded p-0.5 text-[#F2F4F0] hover:bg-white/[0.10] disabled:opacity-30"
                         >
                           <ArrowRight className="h-3 w-3" />
                         </button>
@@ -1780,14 +1780,14 @@ export function ListingDetailClient({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="studio-script-textarea"
-                className="text-xs font-semibold text-slate-300"
+                className="text-xs font-semibold text-[#AEB6BE]"
               >
                 Video Ssenarisi (İxtiyari / Redaktə Oluna Bilən)
               </label>
               <div className="flex items-center gap-2">
                 <span
                   className={`font-mono text-[11px] ${
-                    scriptTooLong ? "text-rose-400 font-bold" : "text-slate-400"
+                    scriptTooLong ? "text-rose-400 font-bold" : "text-[#AEB6BE]"
                   }`}
                 >
                   {customScriptText.length} / {MAX_SCRIPT_CHARS}
@@ -1798,7 +1798,7 @@ export function ListingDetailClient({
                   onClick={handleGenerateRenderScript}
                   className="exec-btn-secondary py-1 px-2.5 text-xs"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-gold-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#E5B968]" />
                   <span>
                     {generatingScript ? "Yaradılır..." : "AI Ssenari Yarat"}
                   </span>
@@ -1827,7 +1827,7 @@ export function ListingDetailClient({
             <div className="space-y-1">
               <label
                 htmlFor="studio-target-account"
-                className="text-xs font-medium text-slate-300"
+                className="text-xs font-medium text-[#AEB6BE]"
               >
                 Hədəf Kanal / Hesab
               </label>
@@ -1848,7 +1848,7 @@ export function ListingDetailClient({
             <div className="space-y-1">
               <label
                 htmlFor="studio-voice-select"
-                className="text-xs font-medium text-slate-300"
+                className="text-xs font-medium text-[#AEB6BE]"
               >
                 Diktor Səsi
               </label>
@@ -1887,16 +1887,16 @@ export function ListingDetailClient({
 
       {/* Script / Voice Rerender Modal */}
       {rerenderModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="exec-card w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-white/[0.16] bg-[#16191D]/[0.92] p-6 space-y-4 backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)]">
+            <div className="flex items-center justify-between border-b border-white/[0.10] pb-3">
+              <h3 className="text-base font-bold text-white">
                 Ssenari və Səs Dəyişikliyi
               </h3>
               <button
                 type="button"
                 onClick={() => setRerenderModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-obsidian-800 hover:text-slate-100"
+                className="rounded-lg border border-white/[0.10] bg-white/[0.05] p-1 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1904,7 +1904,7 @@ export function ListingDetailClient({
 
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#AEB6BE]">
                   Ssenari Bucağı (Script Angle)
                 </label>
                 <select
@@ -1921,7 +1921,7 @@ export function ListingDetailClient({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#AEB6BE]">
                   Səs Mühərriki və Diktor
                 </label>
                 <select

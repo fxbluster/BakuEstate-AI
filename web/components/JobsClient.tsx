@@ -473,10 +473,10 @@ export function JobsClient({
       {/* Unified Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold-400">
+          <span className="inline-flex items-center rounded-full border border-[#E5B968]/30 bg-[#E5B968]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#F3D999]">
             Kompüter və Montaj Mərkəzi
-          </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-50 sm:text-3xl">
+          </span>
+          <h1 className="mt-1.5 text-xl font-bold tracking-tight text-white sm:text-[26px]">
             İş Növbəsi və Worker
           </h1>
         </div>
@@ -524,6 +524,42 @@ export function JobsClient({
         }
       />
 
+      {/* Compact Queue Health Ratio Bar */}
+      <div className="exec-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-4 tabular-nums">
+        <div className="flex flex-wrap items-center gap-4 text-[12px]">
+          <span className="text-[#AEB6BE]">
+            Növbədə: <strong className="font-mono text-[#F3D999]">{counts.QUEUED ?? 0}</strong>
+          </span>
+          <span className="text-[#AEB6BE]">
+            İcrada: <strong className="font-mono text-[#8CC4FF]">{counts.RUNNING ?? 0}</strong>
+          </span>
+          <span className="text-[#AEB6BE]">
+            Tamamlanıb: <strong className="font-mono text-[#34D399]">{counts.SUCCEEDED ?? 0}</strong>
+          </span>
+          <span className="text-[#AEB6BE]">
+            Xəta: <strong className="font-mono text-rose-300">{(counts.FAILED ?? 0) + (counts.EXPIRED ?? 0)}</strong>
+          </span>
+        </div>
+        <div className="flex h-1.5 w-full sm:w-48 overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full bg-[#E5B968]"
+            style={{ width: `${Math.round(((counts.QUEUED ?? 0) / Math.max(1, totalJobsCount)) * 100)}%` }}
+          />
+          <div
+            className="h-full bg-[#8CC4FF]"
+            style={{ width: `${Math.round(((counts.RUNNING ?? 0) / Math.max(1, totalJobsCount)) * 100)}%` }}
+          />
+          <div
+            className="h-full bg-[#34D399]"
+            style={{ width: `${Math.round(((counts.SUCCEEDED ?? 0) / Math.max(1, totalJobsCount)) * 100)}%` }}
+          />
+          <div
+            className="h-full bg-rose-400"
+            style={{ width: `${Math.round((((counts.FAILED ?? 0) + (counts.EXPIRED ?? 0)) / Math.max(1, totalJobsCount)) * 100)}%` }}
+          />
+        </div>
+      </div>
+
       {feedback && (
         <div
           className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
@@ -546,15 +582,15 @@ export function JobsClient({
       )}
 
       {/* Clean 2-Tab Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-        <div className="inline-flex rounded-xl border border-slate-800 bg-obsidian-950/90 p-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.10] pb-3">
+        <div className="inline-flex rounded-xl border border-white/[0.10] bg-white/[0.045] p-1">
           <button
             type="button"
             onClick={() => setActiveTab("jobs")}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
               activeTab === "jobs"
-                ? "bg-gold-500/20 text-gold-300 border border-gold-500/40 shadow-sm"
-                : "text-slate-400 hover:text-slate-200 border border-transparent"
+                ? "bg-[#E5B968]/20 text-[#F3D999] border border-[#E5B968]/40 shadow-sm"
+                : "text-[#AEB6BE] hover:text-white border border-transparent"
             }`}
           >
             <ListChecks className="h-3.5 w-3.5" />
@@ -565,8 +601,8 @@ export function JobsClient({
             onClick={() => setActiveTab("worker")}
             className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
               activeTab === "worker"
-                ? "bg-gold-500/20 text-gold-300 border border-gold-500/40 shadow-sm"
-                : "text-slate-400 hover:text-slate-200 border border-transparent"
+                ? "bg-[#E5B968]/20 text-[#F3D999] border border-[#E5B968]/40 shadow-sm"
+                : "text-[#AEB6BE] hover:text-white border border-transparent"
             }`}
           >
             <Server className="h-3.5 w-3.5" />
@@ -574,12 +610,12 @@ export function JobsClient({
           </button>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+        <label className="inline-flex items-center gap-2 text-xs text-[#AEB6BE] cursor-pointer select-none">
           <input
             type="checkbox"
             checked={autoRefresh}
             onChange={(e) => setAutoRefresh(e.target.checked)}
-            className="rounded border-slate-700 bg-obsidian-950 text-gold-500 focus:ring-gold-500/30"
+            className="rounded border-white/[0.16] bg-[#121519]/75 text-[#E5B968] accent-[#E5B968] focus:ring-[#E5B968]/30"
           />
           <span>
             Canlı yeniləmə ({activeTab === "worker" ? "5 san" : "10 san"})
@@ -595,7 +631,7 @@ export function JobsClient({
           statusCounts={counts}
         />
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-4 studio-stagger">
           {/* Status Filters */}
           <div className="flex flex-wrap gap-1.5">
             {STATUS_TABS.map((tab) => (
@@ -605,8 +641,8 @@ export function JobsClient({
                 onClick={() => setStatusFilter(tab)}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                   statusFilter === tab
-                    ? "border-gold-500/60 bg-gold-500/15 text-gold-300"
-                    : "border-slate-800 bg-obsidian-950 text-slate-400 hover:text-slate-200"
+                    ? "border-[#E5B968]/50 bg-[#E5B968]/15 text-[#F3D999]"
+                    : "border-white/[0.10] bg-white/[0.045] text-[#AEB6BE] hover:bg-white/[0.08] hover:text-white"
                 }`}
               >
                 {tab === "ALL" ? "Hamısı" : getJobStatusMeta(tab).label} (
@@ -617,13 +653,13 @@ export function JobsClient({
 
           {filtered.length === 0 ? (
             <div className="exec-card flex flex-col items-center justify-center py-14 text-center px-6">
-              <Cpu className="h-10 w-10 text-slate-600" />
-              <p className="mt-3 text-sm font-medium text-slate-200">
+              <Cpu className="h-10 w-10 text-[#8E969E]" />
+              <p className="mt-3 text-sm font-medium text-[#F2F4F0]">
                 Bu status üzrə iş tapılmadı
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="overflow-hidden rounded-2xl border border-white/[0.14] bg-[#191D22]/60 backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.16)_inset] divide-y divide-white/10">
               {filtered.map((job) => {
                 const stMeta = getJobStatusMeta(job.status);
                 const canRetry =
@@ -645,71 +681,91 @@ export function JobsClient({
                   job.finished_at
                 );
                 const isTechOpen = Boolean(expandedTechIds[job.id]);
+                const shortJobId = `JOB-${job.id.slice(0, 4).toUpperCase()}`;
 
                 return (
-                  <div key={job.id} className="exec-card p-4 space-y-2.5">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <StatusBadge
-                            label={stMeta.label}
-                            tone={stMeta.tone}
-                          />
-                          <span className="text-sm font-semibold text-slate-100">
-                            {JOB_TYPE_LABELS[job.job_type] ?? job.job_type}
-                          </span>
-                          <StatusBadge
-                            label={
-                              JOB_TRIGGER_LABELS[job.trigger_source] ??
-                              job.trigger_source
-                            }
-                            tone="neutral"
-                          />
-                          {binaId && (
-                            <Link
-                              href={`/listings/${binaId}`}
-                              className="inline-flex items-center gap-1 rounded-md border border-gold-500/30 bg-gold-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-gold-300 hover:bg-gold-500/20 transition"
-                            >
-                              <span>Elan #{binaId}</span>
-                              <ExternalLink className="h-3 w-3" />
-                            </Link>
-                          )}
-                        </div>
-
-                        {job.listings?.title && (
-                          <p className="text-xs font-medium text-slate-300 truncate">
-                            {job.listings.title}
-                          </p>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
-                          <span>
-                            Başlama: {formatBakuDateTime(job.created_at)} (
-                            {formatRelativeAz(job.created_at)})
-                          </span>
-                          {job.finished_at && durationStr !== "—" && (
-                            <span className="inline-flex items-center gap-1 text-slate-300">
-                              <Clock className="h-3 w-3 text-slate-500" />
-                              <span>Müddət: {durationStr}</span>
+                  <div
+                    key={job.id}
+                    className="px-5 py-4 space-y-2.5 transition hover:bg-white/[0.03]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-start gap-4 min-w-0 flex-1">
+                        <span className="mt-0.5 shrink-0 font-mono text-[12px] font-semibold text-[#F3D999]">
+                          {shortJobId}
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[12.5px] font-bold text-white">
+                              {job.job_type}
                             </span>
-                          )}
-                          {job.attempts > 1 && (
+                            <span className="text-[12px] text-[#AEB6BE]">
+                              · {JOB_TYPE_LABELS[job.job_type] ?? job.job_type}
+                            </span>
+                            <StatusBadge
+                              label={
+                                JOB_TRIGGER_LABELS[job.trigger_source] ??
+                                job.trigger_source
+                              }
+                              tone="neutral"
+                            />
+                            {binaId && (
+                              <Link
+                                href={`/listings/${binaId}`}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#E5B968]/30 bg-[#E5B968]/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/20 transition"
+                              >
+                                <span>Elan #{binaId}</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </Link>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#AEB6BE]">
+                            {job.listings?.title && (
+                              <span className="truncate text-[#D2D7DC]">
+                                {job.listings.title}
+                              </span>
+                            )}
                             <span>
-                              Cəhd: {job.attempts}/{job.max_attempts}
+                              {formatBakuDateTime(job.created_at)} ({formatRelativeAz(job.created_at)})
                             </span>
-                          )}
+                            {job.attempts > 1 && (
+                              <span className="font-mono text-[11px]">
+                                Cəhd: {job.attempts}/{job.max_attempts}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <span className="inline-flex items-center gap-1 font-mono text-[12px] text-[#9CA29C]">
+                          {job.finished_at && durationStr !== "—" ? (
+                            <>
+                              <Clock className="h-3 w-3 text-[#8E969E]" />
+                              <span>{durationStr}</span>
+                            </>
+                          ) : job.status === "RUNNING" ? (
+                            "İcrada"
+                          ) : job.status === "QUEUED" ? (
+                            "Növbədə"
+                          ) : (
+                            "—"
+                          )}
+                        </span>
+
+                        <StatusBadge
+                          label={stMeta.label}
+                          tone={stMeta.tone}
+                        />
+
                         {canRetry && (
                           <button
                             type="button"
                             disabled={busyId === job.id}
                             onClick={() => handleRetry(job)}
-                            className="exec-btn-primary text-xs py-2 shrink-0"
+                            className="exec-btn-primary text-xs py-1.5 px-2.5 shrink-0"
                           >
-                            <RotateCcw className="h-3.5 w-3.5" />
+                            <RotateCcw className="h-3 w-3" />
                             <span>
                               {busyId === job.id
                                 ? "Göndərilir..."
@@ -723,14 +779,14 @@ export function JobsClient({
                             type="button"
                             disabled={busyId === job.id || cancelRequested}
                             onClick={() => handleCancel(job)}
-                            className="exec-btn-danger text-xs py-2 shrink-0"
+                            className="exec-btn-danger text-xs py-1.5 px-2.5 shrink-0"
                           >
-                            <Ban className="h-3.5 w-3.5" />
+                            <Ban className="h-3 w-3" />
                             <span>
                               {cancelRequested
-                                ? "Ləğv gözlənilir..."
+                                ? "Gözlənilir..."
                                 : busyId === job.id
-                                  ? "Ləğv edilir..."
+                                  ? "..."
                                   : "Ləğv Et"}
                             </span>
                           </button>
@@ -744,7 +800,7 @@ export function JobsClient({
                               [job.id]: !prev[job.id],
                             }))
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-obsidian-950/70 px-2.5 py-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-200 hover:border-slate-700 transition"
+                          className="inline-flex items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.045] px-2.5 py-1.5 text-[11px] font-medium text-[#AEB6BE] hover:text-white hover:bg-white/[0.08] hover:border-white/[0.18] transition"
                           title="Texniki detalları göstər/gizlə"
                         >
                           <span>Texniki</span>
@@ -758,18 +814,18 @@ export function JobsClient({
                     </div>
 
                     {readableChips.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 pl-0 sm:pl-[84px]">
                         {readableChips.map((chip, idx) => (
                           <span
                             key={`${chip.label}-${idx}`}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] ${
                               chip.accent
-                                ? "border-sky-500/30 bg-sky-500/10 text-sky-300 font-medium"
-                                : "border-slate-800 bg-obsidian-950/70 text-slate-300"
+                                ? "border-[#8CC4FF]/30 bg-[#8CC4FF]/10 text-[#8CC4FF] font-medium"
+                                : "border-white/[0.10] bg-white/[0.045] text-[#D2D7DC]"
                             }`}
                           >
                             {chip.label === "Səs" && (
-                              <Mic className="h-3 w-3 text-gold-400" />
+                              <Mic className="h-3 w-3 text-[#E5B968]" />
                             )}
                             {chip.label === "Hesab" ? (
                               <span>{chip.value}</span>
@@ -784,11 +840,11 @@ export function JobsClient({
                     )}
 
                     {isTechOpen && (
-                      <div className="rounded-lg border border-slate-800 bg-obsidian-950/90 p-3 text-[11px] text-slate-400 space-y-2">
+                      <div className="sm:ml-[84px] rounded-xl border border-white/[0.10] bg-[#121519]/60 p-3 text-[11px] text-[#AEB6BE] space-y-2">
                         <div className="flex flex-wrap gap-x-4 gap-y-1">
                           <span>
                             İş ID:{" "}
-                            <span className="font-mono text-slate-300">
+                            <span className="font-mono text-[#F2F4F0]">
                               {job.id.slice(0, 8)}
                             </span>
                           </span>
@@ -803,13 +859,13 @@ export function JobsClient({
                           );
                           if (paramEntries.length === 0) return null;
                           return (
-                            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-800/80">
+                            <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/[0.08]">
                               {paramEntries.map((item) => (
                                 <span
                                   key={item.label}
-                                  className="rounded border border-slate-800 bg-obsidian-900 px-2 py-0.5 text-[11px] text-slate-300"
+                                  className="rounded-lg border border-white/[0.10] bg-white/[0.045] px-2 py-0.5 text-[11px] text-[#D2D7DC]"
                                 >
-                                  <span className="text-slate-500">
+                                  <span className="text-[#8E969E]">
                                     {item.label}:{" "}
                                   </span>
                                   {item.value}
@@ -822,7 +878,7 @@ export function JobsClient({
                     )}
 
                     {job.error_message && (
-                      <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+                      <div className="sm:ml-[84px] flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
                         <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-400" />
                         <pre className="whitespace-pre-wrap font-mono text-[11px] break-all">
                           {job.error_message}

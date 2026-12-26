@@ -237,27 +237,27 @@ export function AnalyticsTelemetryCard({
   return (
     <div className="flex flex-col h-full w-full p-4 overflow-y-auto space-y-3.5">
       {/* Subheader Title & Sync Status */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
+      <div className="flex items-center justify-between pb-3 border-b border-white/[0.10]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shrink-0">
+          <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-[#8CC4FF]/15 border border-[#8CC4FF]/30 text-[#8CC4FF] shrink-0">
             <TrendingUp className="w-3.5 h-3.5" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-200 truncate">
+              <span className="text-xs font-semibold text-white truncate">
                 Sosial Telemetriya &amp; ER%
               </span>
               {hasLiveSnapshots ? (
-                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
                   Canlı Sosial API
                 </span>
               ) : (
-                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
                   Sosial Yayım Gözləyir (Dərc Edilməyib)
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-400 truncate">{title}</p>
+            <p className="text-[11px] text-[#AEB6BE] truncate">{title}</p>
           </div>
         </div>
 
@@ -265,7 +265,7 @@ export function AnalyticsTelemetryCard({
           <button
             onClick={onRefresh}
             title="Yenilə"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-colors shrink-0"
+            className="p-1.5 rounded-lg text-[#AEB6BE] hover:text-white hover:bg-white/[0.08] transition-colors shrink-0"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
           </button>
@@ -274,26 +274,26 @@ export function AnalyticsTelemetryCard({
 
       {/* Mode A: Truthful Pre-Publish Dossier (when not published) */}
       {!hasLiveSnapshots && (
-        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1.5">
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/25 space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
             <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
             <span>Sosial Yayım Gözləyir</span>
           </div>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-[#F2F4F0]">
             Bu elan hələ sosial şəbəkələrdə (Instagram / TikTok) dərc edilməyib. Canlı statistik göstəricilər və ER% qrafiki video yayımlandıqdan sonra avtomatik qeydə alınacaq.
           </p>
         </div>
       )}
 
       {/* Verified Property Fundamentals & Dynamic District Liquidity */}
-      <div className="p-3.5 rounded-xl bg-obsidian-900/80 border border-slate-800/80 space-y-3">
+      <div className="p-3.5 rounded-xl bg-white/[0.045] border border-white/[0.10] space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-baseline gap-2">
-            <span className="text-xl font-bold text-amber-400 font-mono">
+            <span className="text-xl font-bold text-[#F3D999] font-mono">
               {priceAzn > 0 ? `${priceAzn.toLocaleString()} AZN` : "Qiymət gözlənilir"}
             </span>
             {pricePerM2 > 0 && (
-              <span className="text-xs text-slate-400 font-mono">
+              <span className="text-xs text-[#AEB6BE] font-mono">
                 {pricePerM2.toLocaleString()} AZN/m²
               </span>
             )}
@@ -301,12 +301,12 @@ export function AnalyticsTelemetryCard({
           <span
             className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
               pricePerM2 === 0
-                ? "bg-slate-800 text-slate-300 border-slate-700"
+                ? "bg-white/[0.06] text-[#AEB6BE] border-white/[0.12]"
                 : isWithinCorridor
-                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/30"
                 : isUnderPriced
-                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                : "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/40"
+                : "bg-amber-500/15 text-amber-300 border-amber-400/30"
             }`}
           >
             {pricePerM2 === 0
@@ -319,28 +319,28 @@ export function AnalyticsTelemetryCard({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-800/60">
+        <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-white/[0.08]">
           <div className="space-y-0.5">
-            <span className="text-slate-500 text-[11px]">Rayon Dəhlizi:</span>
-            <div className="text-slate-200 font-medium font-mono">
+            <span className="text-[#8E969E] text-[11px]">Rayon Dəhlizi:</span>
+            <div className="text-[#F2F4F0] font-medium font-mono">
               {corridor.label} ({corridor.min.toLocaleString()} – {corridor.max.toLocaleString()} AZN/m²)
             </div>
           </div>
           <div className="space-y-0.5">
-            <span className="text-slate-500 text-[11px]">Hədəf Sosial Profil:</span>
-            <div className="text-amber-300 font-medium font-mono">
+            <span className="text-[#8E969E] text-[11px]">Hədəf Sosial Profil:</span>
+            <div className="text-[#F3D999] font-medium font-mono">
               {defaultTargetHandle}
             </div>
           </div>
           <div className="space-y-0.5">
-            <span className="text-slate-500 text-[11px]">Portfel Tipi:</span>
-            <div className="text-slate-200 font-medium">
+            <span className="text-[#8E969E] text-[11px]">Portfel Tipi:</span>
+            <div className="text-[#F2F4F0] font-medium">
               {archetype}
             </div>
           </div>
           <div className="space-y-0.5">
-            <span className="text-slate-500 text-[11px]">CRM Alıcı Tələbatı:</span>
-            <div className="text-emerald-400 font-medium">
+            <span className="text-[#8E969E] text-[11px]">CRM Alıcı Tələbatı:</span>
+            <div className="text-[#34D399] font-medium">
               {leadsCount} Alıcı Maraqlanır ({corridor.label})
             </div>
           </div>
@@ -351,47 +351,47 @@ export function AnalyticsTelemetryCard({
       {hasLiveSnapshots && (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-3">
-            <div className="p-3 rounded-xl bg-obsidian-900/80 border border-slate-800/80 space-y-1">
-              <div className="flex items-center justify-between text-slate-400 text-[11px]">
+            <div className="p-3 rounded-xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/[0.10] space-y-1 transition">
+              <div className="flex items-center justify-between text-[#AEB6BE] text-[11px]">
                 <span>Faktiki Baxış</span>
-                <Eye className="w-3.5 h-3.5 text-indigo-400" />
+                <Eye className="w-3.5 h-3.5 text-[#8CC4FF]" />
               </div>
-              <div className="text-lg font-bold text-slate-100 font-mono">
+              <div className="text-lg font-bold text-white font-mono">
                 {liveSnapshots[liveSnapshots.length - 1].views_count.toLocaleString()}
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-obsidian-900/80 border border-slate-800/80 space-y-1">
-              <div className="flex items-center justify-between text-slate-400 text-[11px]">
+            <div className="p-3 rounded-xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/[0.10] space-y-1 transition">
+              <div className="flex items-center justify-between text-[#AEB6BE] text-[11px]">
                 <span>Bəyənmələr</span>
                 <Heart className="w-3.5 h-3.5 text-rose-400" />
               </div>
-              <div className="text-lg font-bold text-slate-100 font-mono">
+              <div className="text-lg font-bold text-white font-mono">
                 {liveSnapshots[liveSnapshots.length - 1].likes_count.toLocaleString()}
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-obsidian-900/80 border border-slate-800/80 space-y-1">
-              <div className="flex items-center justify-between text-slate-400 text-[11px]">
+            <div className="p-3 rounded-xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/[0.10] space-y-1 transition">
+              <div className="flex items-center justify-between text-[#AEB6BE] text-[11px]">
                 <span>Şərhlər</span>
-                <Share2 className="w-3.5 h-3.5 text-amber-400" />
+                <Share2 className="w-3.5 h-3.5 text-[#E5B968]" />
               </div>
-              <div className="text-lg font-bold text-slate-100 font-mono">
+              <div className="text-lg font-bold text-white font-mono">
                 {liveSnapshots[liveSnapshots.length - 1].comments_count.toLocaleString()}
               </div>
             </div>
           </div>
 
           {liveSnapshots.length > 1 && (
-            <div className="p-3.5 rounded-xl bg-obsidian-900/80 border border-slate-800/80 space-y-2">
+            <div className="p-3.5 rounded-xl bg-white/[0.045] border border-white/[0.10] space-y-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-indigo-400" />
-                  <span className="text-xs font-semibold text-slate-200">
+                  <BarChart3 className="w-4 h-4 text-[#8CC4FF]" />
+                  <span className="text-xs font-semibold text-white">
                     Canlı Baxış Trayektoriyası
                   </span>
                 </div>
-                <span className="text-[11px] font-mono text-indigo-300 font-medium">
+                <span className="text-[11px] font-mono text-[#8CC4FF] font-medium">
                   {liveSnapshots.length} snapshot qeydə alınıb
                 </span>
               </div>
@@ -401,7 +401,7 @@ export function AnalyticsTelemetryCard({
       )}
 
       {/* Telegram Dispatch CTA Section */}
-      <div className="space-y-2 pt-2 border-t border-slate-800/80">
+      <div className="space-y-2 pt-2 border-t border-white/[0.10]">
         {dispatchError && (
           <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -419,10 +419,10 @@ export function AnalyticsTelemetryCard({
         <button
           onClick={handleTelegramDispatch}
           disabled={isDispatching}
-          className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-semibold transition-all duration-200 shadow-lg ${
+          className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg text-xs font-semibold transition-all duration-200 shadow-lg ${
             isDispatching
-              ? "bg-amber-600/80 text-obsidian-950 cursor-wait"
-              : "bg-amber-500 hover:bg-amber-400 text-obsidian-950 hover:shadow-amber-500/20 active:scale-[0.98]"
+              ? "bg-[#E5B968]/80 text-[#13171A] cursor-wait"
+              : "bg-[#E5B968] hover:brightness-110 text-[#13171A] active:scale-[0.98]"
           }`}
         >
           {isDispatching ? (
@@ -437,7 +437,7 @@ export function AnalyticsTelemetryCard({
             </>
           )}
         </button>
-        <p className="text-[10px] text-center text-slate-500">
+        <p className="text-[10px] text-center text-[#8E969E]">
           Bu düymə video çarxı təsdiq üçün Teleqrama göndərir və sosial yayım üçün hazır vəziyyətə gətirir.
         </p>
       </div>

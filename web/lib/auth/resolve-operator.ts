@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { DEMO_AGENCY_MEMBER, isLocalDemoMode } from "@/lib/local-demo-data";
 import type { AgencyRole } from "@/lib/types";
 
 export interface ResolvedOperator {
@@ -25,6 +26,28 @@ async function resolveOperatorInternal(
   request: Request,
   allowedRoles?: AgencyRole[]
 ): Promise<OperatorResolutionResult> {
+  if (isLocalDemoMode()) {
+    if (
+      allowedRoles &&
+      allowedRoles.length > 0 &&
+      !allowedRoles.includes(DEMO_AGENCY_MEMBER.role)
+    ) {
+      return {
+        status: "forbidden",
+        error: "Bu əməliyyat üçün icazəniz yoxdur (Forbidden).",
+      };
+    }
+    return {
+      status: "ok",
+      operator: {
+        operatorId: DEMO_AGENCY_MEMBER.user_id,
+        email: DEMO_AGENCY_MEMBER.email ?? undefined,
+        agencyId: DEMO_AGENCY_MEMBER.agency_id,
+        role: DEMO_AGENCY_MEMBER.role,
+        displayName: DEMO_AGENCY_MEMBER.display_name,
+      },
+    };
+  }
   let userId: string | null = null;
   let userEmail: string | undefined;
 
@@ -76,6 +99,40 @@ async function resolveOperatorInternal(
   }
 
   if (!userId) {
+    if (
+      process.env.NODE_ENV === "development" &&
+      process.env.VERCEL !== "1" &&
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    ) {
+      const supabaseAdmin = createAdminClient();
+      const { data: devMember } = await supabaseAdmin
+        .from("agency_members")
+        .select("user_id, agency_id, role, display_name, is_active")
+        .eq("is_active", true)
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (devMember) {
+        const role = (devMember.role as AgencyRole) || "BROKER";
+        if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(role)) {
+          return {
+            status: "forbidden",
+            error: "Bu əməliyyat üçün icazəniz yoxdur (Forbidden).",
+          };
+        }
+        return {
+          status: "ok",
+          operator: {
+            operatorId: String(devMember.user_id),
+            email: "elvin.ismailovra@gmail.com",
+            agencyId: String(devMember.agency_id),
+            role,
+            displayName: String(devMember.display_name || "Operator"),
+          },
+        };
+      }
+    }
     return {
       status: "unauthenticated",
       error: "İstifadəçi autentifikasiyadan keçməyib (Unauthorized).",

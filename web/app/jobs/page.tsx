@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { createClient, getServerSessionMember } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getDemoJobsProps, isLocalDemoMode } from "@/lib/local-demo-data";
 import { JobsClient, type JobsCenterTab } from "@/components/JobsClient";
 import type { PipelineJob, WorkerStatusRow } from "@/lib/types";
 
@@ -22,6 +23,9 @@ export default async function JobsPage({
   const resolvedParams = searchParams ? await searchParams : {};
   const initialTab: JobsCenterTab =
     resolvedParams?.tab === "worker" ? "worker" : "jobs";
+  if (isLocalDemoMode()) {
+    return <JobsClient {...getDemoJobsProps()} initialTab={initialTab} />;
+  }
   const page = Math.max(
     1,
     Number.parseInt(resolvedParams?.page ?? "1", 10) || 1

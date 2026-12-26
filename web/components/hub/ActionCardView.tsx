@@ -282,29 +282,29 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
     const toLabel = STAGE_LABELS[card.recommended_stage] || card.recommended_stage;
 
     return (
-      <div className="mt-2.5 rounded-xl border border-gold-500/30 bg-gradient-to-br from-gold-500/10 via-obsidian-950 to-obsidian-900 p-3 shadow-md">
-        <div className="flex items-center justify-between gap-2 border-b border-gold-500/20 pb-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-gold-300">
-            <TrendingUp className="h-4 w-4 text-gold-400" />
+      <div className="mt-2.5 rounded-xl border border-[#E5B968]/30 bg-[#121519]/60 backdrop-blur-md p-3 shadow-md">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E5B968]/20 pb-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#F3D999]">
+            <TrendingUp className="h-4 w-4 text-[#E5B968]" />
             <span>Tövsiyə Edilən CRM Mərhələsi</span>
           </div>
-          <span className="rounded bg-gold-500/20 px-1.5 py-0.5 text-[10px] font-mono text-gold-400">
+          <span className="rounded bg-[#E5B968]/15 px-1.5 py-0.5 text-[10px] font-mono text-[#F3D999]">
             1-Klik İcra
           </span>
         </div>
 
-        <div className="my-2.5 flex items-center justify-center gap-2 rounded-lg bg-obsidian-900/80 px-3 py-2 text-xs">
-          <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300 line-through opacity-70">
+        <div className="my-2.5 flex items-center justify-center gap-2 rounded-lg border border-white/[0.10] bg-white/[0.045] px-3 py-2 text-xs">
+          <span className="rounded bg-white/[0.08] px-2 py-0.5 text-[#AEB6BE] line-through opacity-75">
             {fromLabel}
           </span>
-          <ArrowRight className="h-3.5 w-3.5 text-gold-400" />
-          <span className="rounded bg-emerald-950/80 border border-emerald-500/40 px-2 py-0.5 font-bold text-emerald-300">
+          <ArrowRight className="h-3.5 w-3.5 text-[#E5B968]" />
+          <span className="rounded bg-emerald-500/15 border border-emerald-400/35 px-2 py-0.5 font-bold text-emerald-300">
             {toLabel}
           </span>
         </div>
 
         {card.rationale && (
-          <p className="text-[11px] text-slate-400 italic mb-3 leading-relaxed">
+          <p className="text-[11px] text-[#AEB6BE] italic mb-3 leading-relaxed">
             💡 {card.rationale}
           </p>
         )}
@@ -318,8 +318,8 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
 
         <div className="flex items-center justify-end gap-2">
           {status === "EXECUTED" ? (
-            <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 px-3 py-1.5 text-xs font-semibold text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/35 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 text-[#34D399]" />
               <span>Mərhələ Yeniləndi</span>
             </div>
           ) : (
@@ -327,7 +327,7 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
               type="button"
               disabled={status === "EXECUTING"}
               onClick={handleConfirmStageUpdate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold-500 to-amber-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 shadow-sm transition hover:brightness-110 active:scale-95 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5B968] px-3 py-1.5 text-xs font-semibold text-[#13171A] shadow-sm transition hover:brightness-110 active:scale-95 disabled:opacity-50"
             >
               {status === "EXECUTING" ? (
                 <>
@@ -349,21 +349,21 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
 
   if (card.type === "DISPATCH_WHATSAPP") {
     return (
-      <div className="mt-2.5 rounded-xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/10 via-obsidian-950 to-obsidian-900 p-3 shadow-md">
-        <div className="flex items-center justify-between gap-2 border-b border-emerald-500/20 pb-2">
+      <div className="mt-2.5 rounded-xl border border-emerald-400/30 bg-[#121519]/60 backdrop-blur-md p-3 shadow-md">
+        <div className="flex items-center justify-between gap-2 border-b border-emerald-400/20 pb-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
-            <MessageCircle className="h-4 w-4 text-emerald-400" />
+            <MessageCircle className="h-4 w-4 text-[#34D399]" />
             <span>WhatsApp Danışıq Skripti</span>
           </div>
           {card.listing_code && (
-            <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-mono text-emerald-400">
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
               Kod: {card.listing_code}
             </span>
           )}
         </div>
 
-        <div className="my-2.5 rounded-lg border border-slate-800 bg-obsidian-900/90 p-2.5">
-          <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
+        <div className="my-2.5 rounded-lg border border-white/[0.10] bg-white/[0.045] p-2.5">
+          <p className="text-xs text-[#F2F4F0] whitespace-pre-wrap leading-relaxed">
             {card.draft_text}
           </p>
         </div>
@@ -372,12 +372,12 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
           <button
             type="button"
             onClick={() => handleCopyText(card.draft_text)}
-            className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200 transition"
+            className="inline-flex items-center gap-1 text-[11px] text-[#AEB6BE] hover:text-white transition"
           >
             {copied ? (
               <>
-                <Check className="h-3 w-3 text-emerald-400" />
-                <span className="text-emerald-400">Kopyalandı</span>
+                <Check className="h-3 w-3 text-[#34D399]" />
+                <span className="text-[#34D399]">Kopyalandı</span>
               </>
             ) : (
               <>
@@ -403,8 +403,8 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
 
   if (card.type === "SAVE_INSIGHT") {
     return (
-      <div className="mt-2.5 rounded-xl border border-violet-500/30 bg-gradient-to-br from-violet-500/10 via-obsidian-950 to-obsidian-900 p-3 shadow-md">
-        <div className="flex items-center justify-between gap-2 border-b border-violet-500/20 pb-2">
+      <div className="mt-2.5 rounded-xl border border-violet-400/30 bg-[#121519]/60 backdrop-blur-md p-3 shadow-md">
+        <div className="flex items-center justify-between gap-2 border-b border-violet-400/20 pb-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-violet-300">
             <BookmarkCheck className="h-4 w-4 text-violet-400" />
             <span>Episodik Yaddaş Qeydi</span>
@@ -414,8 +414,8 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
           </span>
         </div>
 
-        <div className="my-2.5 rounded-lg border border-slate-800 bg-obsidian-900/90 p-2.5">
-          <p className="text-xs text-slate-200 leading-relaxed italic">
+        <div className="my-2.5 rounded-lg border border-white/[0.10] bg-white/[0.045] p-2.5">
+          <p className="text-xs text-[#F2F4F0] leading-relaxed italic">
             &ldquo;{card.insight_text}&rdquo;
           </p>
         </div>
@@ -429,8 +429,8 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
 
         <div className="flex items-center justify-end gap-2">
           {status === "EXECUTED" ? (
-            <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 px-3 py-1.5 text-xs font-semibold text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/35 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 text-[#34D399]" />
               <span>Yaddaşa Əlavə Edildi</span>
             </div>
           ) : (
@@ -534,14 +534,14 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
                         .join(" • ") || "Konfiqurasiya yeniləməsi";
 
     return (
-      <div className="mt-2.5 rounded-xl border border-gold-500/35 bg-gradient-to-br from-gold-500/10 via-obsidian-950 to-obsidian-900 p-3 shadow-md">
-        <div className="flex items-center justify-between gap-2 border-b border-gold-500/20 pb-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-gold-300">
-            <SlidersHorizontal className="h-4 w-4 text-gold-400" />
+      <div className="mt-2.5 rounded-xl border border-[#E5B968]/35 bg-[#121519]/60 backdrop-blur-md p-3 shadow-md">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E5B968]/20 pb-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#F3D999]">
+            <SlidersHorizontal className="h-4 w-4 text-[#E5B968]" />
             <span>{title}</span>
           </div>
         </div>
-        <p className="my-2 text-xs text-slate-300 font-mono">{detail}</p>
+        <p className="my-2 text-xs text-[#D2D7DC] font-mono">{detail}</p>
         {errorMessage && (
           <div className="mb-2 flex items-center gap-1.5 text-[11px] text-rose-400">
             <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -550,8 +550,8 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
         )}
         <div className="flex items-center justify-end">
           {status === "EXECUTED" ? (
-            <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 px-3 py-1.5 text-xs font-semibold text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/35 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 text-[#34D399]" />
               <span>İcra Edildi</span>
             </div>
           ) : (
@@ -559,7 +559,7 @@ export function ActionCardView({ card, onActionComplete }: ActionCardViewProps) 
               type="button"
               disabled={status === "EXECUTING"}
               onClick={handleExecuteRoadmapAction}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-bold text-obsidian-950 shadow-sm transition hover:bg-gold-400 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5B968] px-3 py-1.5 text-xs font-semibold text-[#13171A] shadow-sm transition hover:brightness-110 disabled:opacity-50"
             >
               {status === "EXECUTING" ? (
                 <>

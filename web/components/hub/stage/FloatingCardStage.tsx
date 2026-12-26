@@ -90,7 +90,7 @@ export function FloatingCardStage() {
         const isRendered = Boolean(payload?.isRendered || payload?.videoCdnUrl);
         return (
           <span
-            className={`px-1.5 py-0.2 rounded-full text-[10px] font-medium border ${
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium border ${
               isRendered
                 ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
                 : "bg-amber-500/15 text-amber-300 border-amber-500/30"
@@ -102,13 +102,13 @@ export function FloatingCardStage() {
       }
       case "ANALYTICS_TELEMETRY":
         return (
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-[#8CC4FF]/15 text-[#8CC4FF] border border-[#8CC4FF]/30">
             Telemetriya
           </span>
         );
       case "CRM_NEGOTIATION":
         return (
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             CRM
           </span>
         );

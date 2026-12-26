@@ -238,20 +238,20 @@ function OutcomeBadge({ outcome }: { outcome?: string }) {
   const norm = String(outcome ?? "").toUpperCase();
   if (norm === "PROMOTED") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#34D399]">
         <TrendingUp className="h-3 w-3" /> Yeni Qalib
       </span>
     );
   }
   if (norm === "KEPT_CHAMPION") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+      <span className="inline-flex items-center gap-1 rounded-full border border-[#E5B968]/35 bg-[#E5B968]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#F3D999]">
         <Award className="h-3 w-3" /> Qalib Qorundu
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-800/70 px-2.5 py-0.5 text-[11px] font-semibold text-slate-300">
+    <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.12] bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[#AEB6BE]">
       <CheckCircle2 className="h-3 w-3" /> Neytral
     </span>
   );
@@ -459,36 +459,36 @@ export function AdaptiveEvolutionPanel({
   return (
     <div className="space-y-6">
       {/* System Rules Banner */}
-      <div className="exec-card p-5">
+      <div className="rounded-2xl border border-[#E5B968]/30 bg-[#E5B968]/[0.08] backdrop-blur-xl shadow-[0_1px_0_0_rgba(255,255,255,0.14)_inset] p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-gold-400" />
-              <h2 className="text-sm font-semibold text-slate-100">
+              <Sparkles className="h-4 w-4 text-[#E5B968]" />
+              <h2 className="text-sm font-semibold text-white">
                 Öz-Özünə Öyrənən Ssenari & Video Təkamülü
               </h2>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#E8ECE5]/85">
               Sistem təsadüfi günlük dəyişiklik etmir — yalnız yetişmiş videoları ölçərək{" "}
-              <span className="text-slate-200 font-medium">Qalib vs Rəqib</span> üsulu ilə ən yaxşı ssenarini seçir.
+              <span className="text-white font-medium">Qalib vs Rəqib</span> üsulu ilə ən yaxşı ssenarini seçir.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">Yetişmə</div>
-              <div className="text-xs font-semibold text-gold-300">Min. 48 saat</div>
+            <div className="rounded-xl border border-white/[0.10] bg-[#121519]/55 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-[#8E969E]">Yetişmə</div>
+              <div className="text-xs font-semibold text-[#F3D999]">Min. 48 saat</div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">Pay bölgüsü</div>
-              <div className="text-xs font-semibold text-slate-200">70% Qalib / 30% Rəqib</div>
+            <div className="rounded-xl border border-white/[0.10] bg-[#121519]/55 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-[#8E969E]">Pay bölgüsü</div>
+              <div className="text-xs font-semibold text-[#F2F4F0]">70% Qalib / 30% Rəqib</div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">Qərar qapısı</div>
-              <div className="text-xs font-semibold text-emerald-300">5 Qalib + 3 Rəqib</div>
+            <div className="rounded-xl border border-white/[0.10] bg-[#121519]/55 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-[#8E969E]">Qərar qapısı</div>
+              <div className="text-xs font-semibold text-[#34D399]">5 Qalib + 3 Rəqib</div>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-obsidian-950/70 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">Qoruma</div>
-              <div className="text-xs font-semibold text-slate-200">Median + 14–21g fasilə</div>
+            <div className="rounded-xl border border-white/[0.10] bg-[#121519]/55 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-[#8E969E]">Qoruma</div>
+              <div className="text-xs font-semibold text-[#F2F4F0]">Median + 14–21g fasilə</div>
             </div>
           </div>
         </div>
@@ -506,30 +506,30 @@ export function AdaptiveEvolutionPanel({
                 {/* Header */}
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-xs font-semibold text-gold-300">{card.meta.handle}</div>
-                    <h3 className="text-base font-bold text-slate-100">{card.meta.label}</h3>
-                    <p className="text-[11px] text-slate-400">{card.meta.subtitle}</p>
+                    <div className="text-xs font-mono font-semibold text-[#F3D999]">{card.meta.handle}</div>
+                    <h3 className="text-base font-bold text-white">{card.meta.label}</h3>
+                    <p className="text-[11px] text-[#9CA29C]">{card.meta.subtitle}</p>
                   </div>
-                  <span className="rounded-full border border-slate-700/80 bg-obsidian-950/80 px-2.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                  <span className="rounded-full border border-white/[0.12] bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-mono font-semibold text-[#AEB6BE]">
                     {card.st.render_count ?? 0} render
                   </span>
                 </div>
 
                 {/* Current Champion */}
-                <div className="rounded-xl border border-gold-500/25 bg-gold-500/5 p-3 space-y-2">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-gold-300">
-                    <Award className="h-3.5 w-3.5" /> Hazırkı Qalib Strategiya
+                <div className="rounded-xl border border-[#E5B968]/30 bg-[#E5B968]/[0.08] p-3 space-y-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#F3D999]">
+                    <Award className="h-3.5 w-3.5 text-[#E5B968]" /> Hazırkı Qalib Strategiya
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-lg bg-obsidian-950/70 px-2.5 py-1.5">
-                      <div className="text-[10px] text-slate-500">Giriş</div>
-                      <div className="font-medium text-slate-100 truncate">
+                    <div className="rounded-lg border border-white/[0.08] bg-[#121519]/55 px-2.5 py-1.5">
+                      <div className="text-[10px] text-[#8E969E]">Giriş</div>
+                      <div className="font-medium text-white truncate">
                         {labelForValue(card.champHook)}
                       </div>
                     </div>
-                    <div className="rounded-lg bg-obsidian-950/70 px-2.5 py-1.5">
-                      <div className="text-[10px] text-slate-500">Uzunluq</div>
-                      <div className="font-medium text-slate-100 truncate">
+                    <div className="rounded-lg border border-white/[0.08] bg-[#121519]/55 px-2.5 py-1.5">
+                      <div className="text-[10px] text-[#8E969E]">Uzunluq</div>
+                      <div className="font-medium text-white truncate">
                         {labelForValue(card.champDur)}
                       </div>
                     </div>
@@ -538,19 +538,19 @@ export function AdaptiveEvolutionPanel({
 
                 {/* Active Challenger Test */}
                 {card.activeTest?.challenger_value ? (
-                  <div className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-3 space-y-3">
+                  <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] p-3 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-300">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#8CC4FF]">
                         <FlaskConical className="h-3.5 w-3.5" /> Aktiv Sınaq
                       </span>
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-[10px] text-[#8E969E]">
                         {DIMENSION_LABELS[card.activeTest.dimension ?? ""] ?? card.activeTest.dimension}
                       </span>
                     </div>
 
-                    <div className="text-xs text-slate-200">
-                      <span className="text-slate-400">Rəqib: </span>
-                      <span className="font-semibold text-sky-300">
+                    <div className="text-xs text-[#F2F4F0]">
+                      <span className="text-[#9CA29C]">Rəqib: </span>
+                      <span className="font-semibold text-[#8CC4FF]">
                         {labelForValue(card.activeTest.challenger_value)}
                       </span>
                     </div>
@@ -559,14 +559,14 @@ export function AdaptiveEvolutionPanel({
                     <div className="space-y-2">
                       <div>
                         <div className="mb-1 flex justify-between text-[11px]">
-                          <span className="text-slate-400">Qalib yetişmiş videolar</span>
-                          <span className="font-semibold text-slate-200">
+                          <span className="text-[#9CA29C]">Qalib yetişmiş videolar</span>
+                          <span className="font-mono font-semibold text-white">
                             {card.champMatured} / 5
                           </span>
                         </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                           <div
-                            className="h-full rounded-full bg-gold-400 transition-all"
+                            className="h-full rounded-full bg-[#E5B968] transition-all"
                             style={{ width: `${champPct}%` }}
                           />
                         </div>
@@ -574,14 +574,14 @@ export function AdaptiveEvolutionPanel({
 
                       <div>
                         <div className="mb-1 flex justify-between text-[11px]">
-                          <span className="text-slate-400">Rəqib yetişmiş videolar</span>
-                          <span className="font-semibold text-sky-300">
+                          <span className="text-[#9CA29C]">Rəqib yetişmiş videolar</span>
+                          <span className="font-mono font-semibold text-[#8CC4FF]">
                             {card.challMatured} / 3
                           </span>
                         </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                           <div
-                            className="h-full rounded-full bg-sky-400 transition-all"
+                            className="h-full rounded-full bg-[#8CC4FF] transition-all"
                             style={{ width: `${challPct}%` }}
                           />
                         </div>
@@ -589,7 +589,7 @@ export function AdaptiveEvolutionPanel({
                     </div>
 
                     {card.immatureWaiting > 0 && (
-                      <div className="flex items-center gap-1.5 text-[11px] text-amber-300/90">
+                      <div className="flex items-center gap-1.5 text-[11px] text-[#F3D999]/90">
                         <Hourglass className="h-3 w-3 shrink-0" />
                         <span>
                           {card.immatureWaiting} yeni video hələ 48 saatını tamamlamayıb (gözlənilir)
@@ -598,7 +598,7 @@ export function AdaptiveEvolutionPanel({
                     )}
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-slate-800/70 bg-obsidian-950/40 p-3 text-xs text-slate-400">
+                  <div className="rounded-xl border border-dashed border-white/[0.12] bg-white/[0.03] p-3 text-xs text-[#9CA29C]">
                     Növbəti video render ediləndə ilk Qalib vs Rəqib sınağı avtomatik başlayacaq.
                   </div>
                 )}
@@ -609,9 +609,9 @@ export function AdaptiveEvolutionPanel({
                     {card.activeCooldowns.map((cd, i) => (
                       <span
                         key={i}
-                        className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400"
+                        className="inline-flex items-center gap-1 rounded-full border border-white/[0.12] bg-white/[0.05] px-2 py-0.5 text-[10px] text-[#AEB6BE]"
                       >
-                        <PauseCircle className="h-3 w-3 text-slate-500" />
+                        <PauseCircle className="h-3 w-3 text-[#8E969E]" />
                         {cd.label} ({cd.until}-dək fasilə)
                       </span>
                     ))}
@@ -620,12 +620,12 @@ export function AdaptiveEvolutionPanel({
               </div>
 
               {/* Footer Rationale */}
-              <div className="border-t border-slate-800/80 pt-3 text-[11px] text-slate-400 space-y-1">
-                <div className="text-slate-300">
+              <div className="border-t border-white/[0.08] pt-3 text-[11px] text-[#9CA29C] space-y-1">
+                <div className="text-[#AEB6BE]">
                   {card.st.last_rationale || "Hələ ilk sınaq qeydə alınmayıb."}
                 </div>
                 {card.st.updated_at && (
-                  <div className="flex items-center gap-1 text-[10px] text-slate-500">
+                  <div className="flex items-center gap-1 text-[10px] text-[#8E969E]">
                     <Clock className="h-3 w-3" /> Yenilənmə: {formatShortDate(card.st.updated_at)}
                   </div>
                 )}
@@ -639,9 +639,9 @@ export function AdaptiveEvolutionPanel({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="exec-card p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-slate-100">Kreativ Playbook</h3>
+            <h3 className="text-sm font-semibold text-white">Kreativ Playbook</h3>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-slate-700 bg-obsidian-950/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
+              <span className="rounded-full border border-white/[0.12] bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-[#AEB6BE]">
                 Aktiv: {currentActiveVersionId} ·{" "}
                 {creativePlaybook?.matured_videos_at_refresh ?? 0} yetişmiş video
               </span>
@@ -649,7 +649,7 @@ export function AdaptiveEvolutionPanel({
                 type="button"
                 disabled={rollbackBusy}
                 onClick={() => void handleRollbackToBaseline("FIXED_V8_BASELINE")}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition disabled:opacity-60"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/15 px-2.5 py-1 text-[11px] font-semibold text-[#F3D999] hover:bg-[#E5B968]/25 transition disabled:opacity-60"
               >
                 <RotateCcw className="h-3 w-3" />
                 {rollbackBusy ? "Qaytarılır..." : "Rollback / Baseline"}
@@ -660,8 +660,8 @@ export function AdaptiveEvolutionPanel({
             <div
               className={`rounded-lg border px-3 py-1.5 text-[11px] ${
                 rollbackStatus.type === "ok"
-                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
-                  : "border-rose-500/35 bg-rose-500/10 text-rose-200"
+                  ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-200"
+                  : "border-rose-400/35 bg-rose-500/10 text-rose-200"
               }`}
             >
               {rollbackStatus.text}
@@ -669,14 +669,14 @@ export function AdaptiveEvolutionPanel({
           )}
           {(quarantinedMutations.length > 0 || quarantinedRefs.length > 0) && (
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-amber-400">
+              <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-[#F3D999]">
                 <ShieldAlert className="h-3 w-3" /> Karantin (info_quarantine)
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {quarantinedMutations.map(([op, entry]) => (
                   <span
                     key={`mut-${op}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200"
+                    className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200"
                     title={entry?.reason ?? undefined}
                   >
                     <ShieldAlert className="h-3 w-3" />
@@ -689,7 +689,7 @@ export function AdaptiveEvolutionPanel({
                 {quarantinedRefs.map(([sha, entry]) => (
                   <span
                     key={`ref-${sha}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E5B968]/35 bg-[#E5B968]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#F3D999]"
                     title={entry?.reason ?? undefined}
                   >
                     <ShieldAlert className="h-3 w-3" />
@@ -704,27 +704,27 @@ export function AdaptiveEvolutionPanel({
               {creativePlaybook!.proven_rules!.map((rule, idx) => (
                 <div
                   key={rule.id ?? idx}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs"
+                  className="flex items-start justify-between gap-3 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.07] px-3 py-2 text-xs"
                 >
-                  <div className="text-slate-200">{rule.rule_text}</div>
-                  <span className="shrink-0 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  <div className="text-[#F2F4F0]">{rule.rule_text}</div>
+                  <span className="shrink-0 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#34D399]">
                     {typeof rule.avg_lift === "number" ? `${rule.avg_lift}x` : "—"}
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-4 text-xs text-slate-400">
+            <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-4 text-xs text-[#9CA29C]">
               İlk 15 yetişmiş video tamamlandıqda sübut olunmuş kreativ qaydalar burada görünəcək.
             </div>
           )}
           {(creativePlaybook?.anti_patterns?.length ?? 0) > 0 && (
             <div className="space-y-1.5 pt-1">
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">Uzaq durulanlar</div>
+              <div className="text-[10px] uppercase tracking-wider text-[#8E969E]">Uzaq durulanlar</div>
               {creativePlaybook!.anti_patterns!.map((ap, i) => (
-                <div key={i} className="flex items-center justify-between rounded-lg bg-rose-500/5 px-3 py-1.5 text-[11px] text-rose-200">
+                <div key={i} className="flex items-center justify-between rounded-lg border border-rose-400/20 bg-rose-500/[0.08] px-3 py-1.5 text-[11px] text-rose-200">
                   <span>{ap.rule_text}</span>
-                  <span className="text-rose-300 font-semibold">{typeof ap.avg_lift === "number" ? `${ap.avg_lift}x` : ""}</span>
+                  <span className="font-mono text-rose-300 font-semibold">{typeof ap.avg_lift === "number" ? `${ap.avg_lift}x` : ""}</span>
                 </div>
               ))}
             </div>
@@ -733,8 +733,8 @@ export function AdaptiveEvolutionPanel({
 
         <div className="exec-card p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-100">Çapraz Hesab Yoxlamaları</h3>
-            <span className="text-[11px] text-slate-400">
+            <h3 className="text-sm font-semibold text-white">Çapraz Hesab Yoxlamaları</h3>
+            <span className="text-[11px] font-mono text-[#9CA29C]">
               {(creativePlaybook?.replication_queue ?? []).filter((r) => r.status === "PENDING" || r.status === "IN_PROGRESS").length} aktiv
             </span>
           </div>
@@ -743,27 +743,27 @@ export function AdaptiveEvolutionPanel({
               {creativePlaybook!.replication_queue!.slice(0, 6).map((rep, idx) => (
                 <div
                   key={rep.id ?? idx}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-obsidian-950/60 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] transition px-3 py-2 text-xs"
                 >
                   <div className="space-y-0.5">
-                    <div className="font-medium text-slate-200">
+                    <div className="font-medium text-white">
                       {rep.blueprint_spec_summary?.concept_summary_az || "Yeni kreativ konsept"}
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-[#9CA29C]">
                       {rep.source_niche} → {rep.target_niche}
                       {typeof rep.blueprint_spec_summary?.source_lift === "number"
                         ? ` (${rep.blueprint_spec_summary.source_lift}x)`
                         : ""}
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                  <span className="shrink-0 rounded-full border border-[#8CC4FF]/30 bg-[#8CC4FF]/[0.12] px-2 py-0.5 text-[10px] font-semibold text-[#8CC4FF]">
                     {rep.status ?? "PENDING"}
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-4 text-xs text-slate-400">
+            <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-4 text-xs text-[#9CA29C]">
               Bir hesabda 1.5x+ nəticə verən yeni ideya çıxanda digər 2 hesaba avtomatik yoxlama növbəsi burada yaranacaq.
             </div>
           )}
@@ -774,27 +774,27 @@ export function AdaptiveEvolutionPanel({
       <div className="exec-card p-5 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-slate-100">
+            <h3 className="text-sm font-semibold text-white">
               Platforma üzrə Info Macro-Gen Lift (INSTAGRAM_REELS vs TIKTOK)
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#9CA29C]">
               Hər platforma öz 30 günlük medianına görə ayrı-ayrı qiymətləndirilir
             </p>
           </div>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs font-mono text-[#8E969E]">
             {effectiveLiftRows.length} sətir
           </span>
         </div>
 
         {effectiveLiftRows.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-5 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-5 text-center text-xs text-[#9CA29C]">
             Hələ INSTAGRAM_REELS vs TIKTOK macro-gen lift məlumatı yoxdur.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-dashed border-white/[0.10] text-[11px] uppercase tracking-wider text-[#8E969E]">
                   <th className="py-2 pr-3">Platforma</th>
                   <th className="py-2 pr-3">Macro-Gen</th>
                   <th className="py-2 pr-3">Dəyər</th>
@@ -803,38 +803,38 @@ export function AdaptiveEvolutionPanel({
                   <th className="py-2">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-white/[0.06]">
                 {effectiveLiftRows.map((row, idx) => (
                   <tr
                     key={`${row.platform_variant}-${row.macro_gene}-${row.value}-${idx}`}
-                    className="text-slate-300"
+                    className="text-[#AEB6BE] hover:bg-white/[0.04] transition"
                   >
                     <td className="py-2.5 pr-3">
                       <span
                         className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                           row.platform_variant === "TIKTOK"
-                            ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
-                            : "border-fuchsia-500/40 bg-fuchsia-500/15 text-fuchsia-300"
+                            ? "border-[#8CC4FF]/35 bg-[#8CC4FF]/15 text-[#8CC4FF]"
+                            : "border-[#E5B968]/35 bg-[#E5B968]/15 text-[#F3D999]"
                         }`}
                       >
                         {row.platform_variant}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-3 text-slate-400">
+                    <td className="py-2.5 pr-3 text-[#9CA29C]">
                       {row.macro_gene}
                     </td>
-                    <td className="py-2.5 pr-3 font-medium text-slate-100">
+                    <td className="py-2.5 pr-3 font-medium text-white">
                       {row.value}
                     </td>
-                    <td className="py-2.5 pr-3 font-semibold text-emerald-300">
+                    <td className="py-2.5 pr-3 font-mono font-semibold text-[#34D399]">
                       {typeof row.avg_lift === "number"
                         ? `${row.avg_lift.toFixed(2)}x`
                         : "—"}
                     </td>
-                    <td className="py-2.5 pr-3 text-slate-400">
+                    <td className="py-2.5 pr-3 font-mono text-[#9CA29C]">
                       {typeof row.samples === "number" ? row.samples : "—"}
                     </td>
-                    <td className="py-2.5 text-[11px] text-slate-300">
+                    <td className="py-2.5 text-[11px] text-[#AEB6BE]">
                       {row.status ?? "ACTIVE"}
                     </td>
                   </tr>
@@ -849,18 +849,18 @@ export function AdaptiveEvolutionPanel({
       <div className="exec-card p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-slate-100">
+            <h3 className="text-sm font-semibold text-white">
               Son Hazırlanan Videolar — AI Nəyi Dəyişib?
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#9CA29C]">
               Hər yeni videoda AI-ın seçdiyi giriş, temp, ekran kartı və sual detalları
             </p>
           </div>
-          <span className="text-xs text-slate-500">{recentRenders.length} video</span>
+          <span className="text-xs font-mono text-[#8E969E]">{recentRenders.length} video</span>
         </div>
 
         {recentRenders.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-5 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-5 text-center text-xs text-[#9CA29C]">
             Hələ yeni video qeydə alınmayıb.
           </div>
         ) : (
@@ -884,10 +884,10 @@ export function AdaptiveEvolutionPanel({
                     : "Əsas Strategiya";
               const modeCls =
                 mode === "EXPLORE"
-                  ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                  ? "border-[#8CC4FF]/35 bg-[#8CC4FF]/15 text-[#8CC4FF]"
                   : mode === "REPLICATE"
-                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                    : "border-slate-700 bg-slate-800/70 text-slate-300";
+                    ? "border-emerald-400/35 bg-emerald-400/15 text-[#34D399]"
+                    : "border-white/[0.12] bg-white/[0.06] text-[#AEB6BE]";
               const pacingLabel =
                 tags?.pacing_profile === "fast"
                   ? "Sürətli temp"
@@ -914,14 +914,14 @@ export function AdaptiveEvolutionPanel({
               return (
                 <div
                   key={rv.id}
-                  className="rounded-xl border border-slate-800 bg-obsidian-950/60 p-3.5 space-y-3"
+                  className="rounded-xl border border-white/[0.10] bg-white/[0.045] hover:bg-white/[0.08] transition p-3.5 space-y-3"
                 >
                   <div className="flex items-start gap-3">
                     <button
                       type="button"
                       onClick={() => setPreviewRender(rv)}
                       title="Videonu izlə"
-                      className="group relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border border-slate-700/80 bg-slate-900 focus:outline-none focus:ring-2 focus:ring-gold-400/50"
+                      className="group relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border border-white/[0.14] bg-[#121519]/75 focus:outline-none focus:ring-2 focus:ring-[#E5B968]/50"
                     >
                       {thumb && !isThumbBroken ? (
                         <img
@@ -933,31 +933,31 @@ export function AdaptiveEvolutionPanel({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-slate-900 text-gold-300">
-                          <Play className="h-4 w-4 fill-gold-300/20" />
+                        <div className="flex h-full w-full items-center justify-center bg-[#121519]/75 text-[#F3D999]">
+                          <Play className="h-4 w-4 fill-[#E5B968]/20" />
                         </div>
                       )}
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition group-hover:opacity-100">
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100">
                         <Play className="h-4 w-4 text-white fill-white/80" />
                       </span>
                     </button>
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 text-[11px] min-w-0">
-                          <span className="font-semibold text-gold-300 truncate">
+                          <span className="font-mono font-semibold text-[#F3D999] truncate">
                             {rv.ab_metadata?.target_account_handle || "@bakuestate.official"}
                           </span>
-                          {rv.bina_id && <span className="text-slate-500">#{rv.bina_id}</span>}
+                          {rv.bina_id && <span className="font-mono text-[#8E969E]">#{rv.bina_id}</span>}
                         </div>
                         <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${modeCls}`}>
                           {modeLabel}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-100">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white">
                         <span className="truncate">{rv.title || "Əmlak videosu"}</span>
-                        {priceLabel && <span className="shrink-0 text-emerald-300">{priceLabel}</span>}
+                        {priceLabel && <span className="shrink-0 font-mono text-[#F3D999]">{priceLabel}</span>}
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#9CA29C]">
                         <span className="truncate">
                           {rv.location || "Bakı"}
                           {typeof rv.duration_seconds === "number" ? ` · ${rv.duration_seconds.toFixed(0)} san` : ""}
@@ -967,13 +967,13 @@ export function AdaptiveEvolutionPanel({
                             <button
                               type="button"
                               onClick={() => setPreviewRender(rv)}
-                              className="inline-flex items-center gap-1 font-medium text-sky-300 hover:underline"
+                              className="inline-flex items-center gap-1 font-medium text-[#8CC4FF] hover:underline"
                             >
                               <Play className="h-3 w-3" /> İzlə
                             </button>
                             <Link
                               href={`/listings/${rv.bina_id}`}
-                              className="font-medium text-gold-300 hover:underline"
+                              className="font-medium text-[#F3D999] hover:underline"
                             >
                               Elana bax →
                             </Link>
@@ -984,46 +984,46 @@ export function AdaptiveEvolutionPanel({
                   </div>
 
                   {tags ? (
-                    <div className="space-y-2 border-t border-slate-800/70 pt-2.5">
-                      <div className="text-xs text-slate-200">
+                    <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
+                      <div className="text-xs text-[#F2F4F0]">
                         {tags.concept_summary_az || "Kreativ ssenari tətbiq olunub."}
                       </div>
 
                       <div className="grid grid-cols-1 gap-1.5 text-[11px]">
                         {heroHook && (
-                          <div className="rounded-lg bg-slate-900/80 px-2.5 py-1.5 text-slate-300">
-                            <span className="text-slate-500">Giriş yazısı: </span>
-                            <span className="font-medium text-gold-200">{heroHook}</span>
+                          <div className="rounded-lg border border-white/[0.08] bg-[#121519]/55 px-2.5 py-1.5 text-[#AEB6BE]">
+                            <span className="text-[#8E969E]">Giriş yazısı: </span>
+                            <span className="font-medium text-[#F3D999]">{heroHook}</span>
                           </div>
                         )}
                         {insertCard && (insertCard.title || insertCard.body) && (
-                          <div className="rounded-lg bg-slate-900/80 px-2.5 py-1.5 text-slate-300">
-                            <span className="text-slate-500">
+                          <div className="rounded-lg border border-white/[0.08] bg-[#121519]/55 px-2.5 py-1.5 text-[#AEB6BE]">
+                            <span className="text-[#8E969E]">
                               {insertCard.type === "location_card" ? "Lokasiya kartı: " : "Qiymət kartı: "}
                             </span>
-                            <span className="font-medium text-sky-300">{insertCard.title}</span>
+                            <span className="font-medium text-[#8CC4FF]">{insertCard.title}</span>
                             {insertCard.body ? ` — ${insertCard.body}` : ""}
                           </div>
                         )}
                         {ctaLine && (
-                          <div className="rounded-lg bg-slate-900/80 px-2.5 py-1.5 text-slate-300">
-                            <span className="text-slate-500">Son çağırış: </span>
-                            <span className="font-medium text-emerald-300">{ctaLine}</span>
+                          <div className="rounded-lg border border-white/[0.08] bg-[#121519]/55 px-2.5 py-1.5 text-[#AEB6BE]">
+                            <span className="text-[#8E969E]">Son çağırış: </span>
+                            <span className="font-medium text-[#34D399]">{ctaLine}</span>
                           </div>
                         )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                         {tags.opener_type && (
-                          <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                          <span className="rounded-md border border-white/[0.10] bg-white/[0.05] px-2 py-0.5 text-[#AEB6BE]">
                             Giriş: {openerAz[tags.opener_type] ?? tags.opener_type}
                           </span>
                         )}
-                        <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                        <span className="rounded-md border border-white/[0.10] bg-white/[0.05] px-2 py-0.5 text-[#AEB6BE]">
                           {pacingLabel}
                         </span>
                         {subStyle?.font_size && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.10] bg-white/[0.05] px-2 py-0.5 text-[#AEB6BE]">
                             Yazı: {subStyle.font_size}px
                             {subStyle.accent_color && (
                               <span
@@ -1034,12 +1034,12 @@ export function AdaptiveEvolutionPanel({
                           </span>
                         )}
                         {typeof cp?.transition_duration === "number" && (
-                          <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-slate-300">
+                          <span className="rounded-md border border-white/[0.10] bg-white/[0.05] px-2 py-0.5 text-[#AEB6BE]">
                             Keçid: {cp.transition_duration}s
                           </span>
                         )}
                         {typeof rv.ab_metadata?.ai_video_usage?.credits_spent === "number" && (
-                          <span className="rounded-md border border-gold-500/35 bg-gold-500/10 px-2 py-0.5 font-medium text-gold-200">
+                          <span className="rounded-md border border-[#E5B968]/30 bg-[#E5B968]/[0.12] px-2 py-0.5 font-mono font-medium text-[#F3D999]">
                             AI klip:{" "}
                             {rv.ab_metadata.ai_video_usage.credits_spent.toLocaleString("en-US")} /{" "}
                             {(rv.ab_metadata.ai_video_usage.budget_credits ?? 10000).toLocaleString("en-US")} kredit
@@ -1051,19 +1051,19 @@ export function AdaptiveEvolutionPanel({
                       </div>
 
                       {slides.length > 0 && (
-                        <details className="rounded-lg border border-slate-800/80 bg-obsidian-900/50 px-2.5 py-1.5 text-[11px] text-slate-400">
-                          <summary className="cursor-pointer font-medium text-slate-300">
+                        <details className="rounded-lg border border-white/[0.10] bg-[#121519]/55 px-2.5 py-1.5 text-[11px] text-[#9CA29C]">
+                          <summary className="cursor-pointer font-medium text-[#AEB6BE]">
                             Ssenari və kadr ardıcıllığı ({slides.length} kadr)
                           </summary>
-                          <div className="mt-2 space-y-1.5 border-t border-slate-800 pt-2">
+                          <div className="mt-2 space-y-1.5 border-t border-white/[0.08] pt-2">
                             {slides.map((sl, si) => (
                               <div key={si} className="text-[11px] leading-snug">
-                                <span className="font-semibold text-gold-300">Kadr {si + 1}</span>
-                                <span className="text-slate-500">
+                                <span className="font-semibold text-[#F3D999]">Kadr {si + 1}</span>
+                                <span className="text-[#8E969E]">
                                   {" "}
                                   ({sl.motion_profile || "push_in"} → {sl.transition_to_next || "smoothleft"}):{" "}
                                 </span>
-                                <span className="text-slate-300">{sl.spoken_text}</span>
+                                <span className="text-[#F2F4F0]">{sl.spoken_text}</span>
                               </div>
                             ))}
                           </div>
@@ -1071,10 +1071,10 @@ export function AdaptiveEvolutionPanel({
                       )}
                     </div>
                   ) : (
-                    <div className="border-t border-slate-800/70 pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <div className="border-t border-white/[0.08] pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E969E]">
                       <span>Standart şablonla hazırlanıb (kreativ plan yoxdur).</span>
                       {typeof rv.ab_metadata?.ai_video_usage?.credits_spent === "number" && (
-                        <span className="rounded-md border border-gold-500/35 bg-gold-500/10 px-2 py-0.5 text-[10px] font-medium text-gold-200">
+                        <span className="rounded-md border border-[#E5B968]/30 bg-[#E5B968]/[0.12] px-2 py-0.5 font-mono text-[10px] font-medium text-[#F3D999]">
                           AI klip:{" "}
                           {rv.ab_metadata.ai_video_usage.credits_spent.toLocaleString("en-US")} /{" "}
                           {(rv.ab_metadata.ai_video_usage.budget_credits ?? 10000).toLocaleString("en-US")} kredit
@@ -1093,23 +1093,23 @@ export function AdaptiveEvolutionPanel({
       <div className="exec-card p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-slate-100">Tamamlanmış Sınaqların Tarixçəsi</h3>
-            <p className="text-xs text-slate-400">
+            <h3 className="text-sm font-semibold text-white">Tamamlanmış Sınaqların Tarixçəsi</h3>
+            <p className="text-xs text-[#9CA29C]">
               5+3 yetişmiş video tamamlandıqdan sonra verilən bütün qərarlar
             </p>
           </div>
-          <span className="text-xs text-slate-500">{allHistory.length} nəticə</span>
+          <span className="text-xs font-mono text-[#8E969E]">{allHistory.length} nəticə</span>
         </div>
 
         {allHistory.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-obsidian-950/40 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-6 text-center text-xs text-[#9CA29C]">
             Hələ tamamlanmış 5+3 sınağı yoxdur. Yeni videolar paylaşılıb 48 saatını tamamladıqca nəticələr burada görünəcək.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-dashed border-white/[0.10] text-[11px] uppercase tracking-wider text-[#8E969E]">
                   <th className="py-2 pr-3">Hesab</th>
                   <th className="py-2 pr-3">Sınanan dəyişən</th>
                   <th className="py-2 pr-3">Qalib vs Rəqib</th>
@@ -1119,22 +1119,22 @@ export function AdaptiveEvolutionPanel({
                   <th className="py-2">Tarix</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-white/[0.06]">
                 {allHistory.map((row, idx) => (
-                  <tr key={idx} className="text-slate-300">
-                    <td className="py-2.5 pr-3 font-medium text-gold-300">{row.handle}</td>
+                  <tr key={idx} className="text-[#AEB6BE] hover:bg-white/[0.04] transition">
+                    <td className="py-2.5 pr-3 font-mono font-medium text-[#F3D999]">{row.handle}</td>
                     <td className="py-2.5 pr-3">
                       {DIMENSION_LABELS[row.dimension ?? ""] ?? row.dimension}
                     </td>
                     <td className="py-2.5 pr-3">
-                      <span className="text-slate-200">{labelForValue(row.champion_value)}</span>
-                      <span className="mx-1.5 text-slate-500">vs</span>
-                      <span className="text-sky-300">{labelForValue(row.challenger_value)}</span>
+                      <span className="text-white">{labelForValue(row.champion_value)}</span>
+                      <span className="mx-1.5 text-[#8E969E]">vs</span>
+                      <span className="text-[#8CC4FF]">{labelForValue(row.challenger_value)}</span>
                     </td>
-                    <td className="py-2.5 pr-3 text-slate-400">
+                    <td className="py-2.5 pr-3 font-mono text-[#9CA29C]">
                       {row.champion_samples ?? 0} vs {row.challenger_samples ?? 0}
                     </td>
-                    <td className="py-2.5 pr-3 font-semibold">
+                    <td className="py-2.5 pr-3 font-mono font-semibold text-white">
                       {typeof row.delta_pct === "number"
                         ? `${row.delta_pct >= 0 ? "+" : ""}${row.delta_pct}%`
                         : "—"}
@@ -1142,7 +1142,7 @@ export function AdaptiveEvolutionPanel({
                     <td className="py-2.5 pr-3">
                       <OutcomeBadge outcome={row.outcome} />
                     </td>
-                    <td className="py-2.5 text-[11px] text-slate-500">
+                    <td className="py-2.5 font-mono text-[11px] text-[#8E969E]">
                       {formatShortDate(row.ended_at ?? row.started_at)}
                     </td>
                   </tr>
@@ -1156,27 +1156,27 @@ export function AdaptiveEvolutionPanel({
       {/* In-Page Video Preview Modal */}
       {previewRender && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
           onClick={() => setPreviewRender(null)}
         >
           <div
-            className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-slate-700 bg-obsidian-950 shadow-2xl"
+            className="relative w-full max-w-sm overflow-hidden rounded-2xl border border-white/[0.16] bg-[#16191D]/[0.92] backdrop-blur-2xl shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+            <div className="flex items-center justify-between border-b border-white/[0.10] px-4 py-3">
               <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-gold-300">
+                <div className="truncate font-mono text-xs font-semibold text-[#F3D999]">
                   {previewRender.ab_metadata?.target_account_handle || "@bakuestate.official"}
                   {previewRender.bina_id ? ` · #${previewRender.bina_id}` : ""}
                 </div>
-                <div className="truncate text-xs text-slate-200">
+                <div className="truncate text-xs text-white">
                   {previewRender.title || "Video"}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewRender(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="rounded-lg border border-white/[0.14] bg-white/[0.06] p-1 text-[#AEB6BE] hover:bg-white/[0.10] hover:text-white transition"
                 aria-label="Bağla"
               >
                 <X className="h-4 w-4" />

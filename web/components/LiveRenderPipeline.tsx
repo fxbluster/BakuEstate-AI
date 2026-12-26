@@ -94,7 +94,7 @@ export function LiveRenderPipeline({ flow }: { flow: LiveFlowData }) {
 
   return (
     <div
-      className="mt-3.5 border-t border-slate-800/80 pt-3.5 space-y-3"
+      className="mt-3.5 border-t border-white/[0.09] pt-3.5 space-y-3"
       aria-live="polite"
     >
       {/* Account progression rail */}
@@ -108,7 +108,7 @@ export function LiveRenderPipeline({ flow }: { flow: LiveFlowData }) {
             <React.Fragment key={acc.niche}>
               {idx > 0 && (
                 <ArrowRight
-                  className="h-3 w-3 shrink-0 text-slate-600"
+                  className="h-3 w-3 shrink-0 text-white/30"
                   aria-hidden="true"
                 />
               )}
@@ -117,19 +117,19 @@ export function LiveRenderPipeline({ flow }: { flow: LiveFlowData }) {
                   isDone
                     ? "border-emerald-500/60 text-emerald-300 font-medium"
                     : isCurrent
-                      ? "border-gold-400 text-gold-200 font-semibold"
-                      : "border-transparent text-slate-500"
+                      ? "border-[#E5B968] text-[#F3D999] font-semibold"
+                      : "border-transparent text-[#8E969E]"
                 }`}
               >
                 {isDone ? (
                   <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                 ) : isCurrent ? (
                   <Loader2
-                    className="h-3.5 w-3.5 text-gold-300 animate-spin motion-reduce:animate-none"
+                    className="h-3.5 w-3.5 text-[#E5B968] animate-spin motion-reduce:animate-none"
                     aria-hidden="true"
                   />
                 ) : (
-                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-slate-600" />
+                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-white/30" />
                 )}
                 <span>{acc.handle}</span>
               </div>
@@ -153,7 +153,7 @@ export function LiveRenderPipeline({ flow }: { flow: LiveFlowData }) {
               {idx > 0 && (
                 <ArrowRight
                   className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 motion-reduce:transition-none ${
-                    idx <= activeStepIdx ? "text-gold-400/80" : "text-slate-700"
+                    idx <= activeStepIdx ? "text-gold-400/80" : "text-white/25"
                   }`}
                   aria-hidden="true"
                 />
@@ -161,15 +161,15 @@ export function LiveRenderPipeline({ flow }: { flow: LiveFlowData }) {
               <div
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors duration-200 motion-reduce:transition-none ${
                   isStepDone
-                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+                    ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
                     : isStepActive
-                      ? "border-gold-400/60 bg-gold-500/10 text-gold-200 font-semibold"
-                      : "border-slate-800/80 bg-obsidian-950/50 text-slate-500"
+                      ? "border-[#E5B968]/55 bg-[#E5B968]/[0.12] text-[#F3D999] font-semibold"
+                      : "border-white/[0.09] bg-white/[0.03] text-[#8E969E]"
                 }`}
               >
                 {isStepActive ? (
                   <Loader2
-                    className="h-3.5 w-3.5 text-gold-300 animate-spin motion-reduce:animate-none"
+                    className="h-3.5 w-3.5 text-[#E5B968] animate-spin motion-reduce:animate-none"
                     aria-hidden="true"
                   />
                 ) : (
@@ -184,9 +184,9 @@ export function LiveRenderPipeline({ flow }: { flow: LiveFlowData }) {
 
       {/* Found listing details strip */}
       {flow.listing?.bina_id && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/60 pt-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0 text-slate-200">
-            <span className="font-mono font-semibold text-gold-300">
+            <span className="font-mono font-semibold text-[#E5B968]">
               #{flow.listing.bina_id}
             </span>
             {flow.listing.title && (
@@ -202,7 +202,7 @@ export function LiveRenderPipeline({ flow }: { flow: LiveFlowData }) {
           </div>
           <Link
             href={`/listings/${flow.listing.bina_id}`}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gold-300 hover:bg-gold-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 transition-colors duration-150 motion-reduce:transition-none"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#E5B968] hover:bg-gold-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 transition-colors duration-150 motion-reduce:transition-none"
           >
             <span>Elana bax</span>
             <ExternalLink className="h-3 w-3" aria-hidden="true" />

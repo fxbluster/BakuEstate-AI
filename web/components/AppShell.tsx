@@ -14,6 +14,7 @@ import {
   Zap,
 } from "lucide-react";
 import { WorkerStatusBadge, WorkerStatusProvider } from "./WorkerStatusBadge";
+import type { WorkerStatusRow } from "@/lib/types";
 import { CockpitCardHUD } from "./CockpitCardHUD";
 import { AutoRefreshWatcher } from "./AutoRefreshWatcher";
 import { CopilotProvider, useCopilot } from "@/lib/copilot-context";
@@ -76,31 +77,17 @@ const NAV_ITEMS: Array<{
   },
 ];
 
-function CopilotSidebarButton() {
+function CopilotHeaderButton() {
   const { openAgentHub } = useCopilot();
 
   return (
     <button
       type="button"
       onClick={() => openAgentHub("mudir")}
-      className="w-full flex items-center justify-between gap-2.5 rounded-xl border border-gold-400/40 bg-gradient-to-r from-gold-500/20 via-gold-500/10 to-transparent p-3 text-left transition hover:border-gold-400 hover:bg-gold-500/25 group"
+      className="inline-flex items-center gap-1.5 rounded-full bg-[#E5B968] px-3.5 py-1.5 text-[12px] font-bold text-[#13171A] transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.96] whitespace-nowrap cursor-pointer"
     >
-      <div className="flex items-center gap-2.5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-gold-400 to-amber-500 text-obsidian-950 shadow-sm">
-          <Zap className="h-4 w-4 fill-obsidian-950 text-obsidian-950" />
-        </div>
-        <div>
-          <p className="text-xs font-bold text-gold-300 group-hover:text-gold-200">
-            ⚡ AI Qərargahı
-          </p>
-          <p className="text-[10px] text-slate-400">
-            Copilot • Danışıq Qalxanı
-          </p>
-        </div>
-      </div>
-      <span className="text-[10px] font-bold uppercase tracking-wider text-gold-400 bg-gold-500/20 px-2 py-0.5 rounded-full border border-gold-400/30">
-        Aç
-      </span>
+      <Zap className="h-3.5 w-3.5 fill-[#13171A] text-[#13171A]" />
+      <span>AI Qərargahı</span>
     </button>
   );
 }
@@ -112,10 +99,10 @@ function CopilotFloatingTrigger() {
     <button
       type="button"
       onClick={() => openAgentHub("mudir")}
-      className="md:hidden fixed bottom-20 right-4 z-50 flex items-center gap-2 rounded-full border border-gold-400/60 bg-gradient-to-r from-gold-500 via-gold-400 to-amber-500 px-4 py-2.5 text-xs font-extrabold text-obsidian-950 shadow-[0_10px_35px_rgba(207,160,65,0.5)] hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+      className="md:hidden fixed bottom-20 right-4 z-50 flex items-center gap-2 rounded-full border border-[#E5B968]/50 bg-[#E5B968] px-4 py-2.5 text-xs font-extrabold text-[#13171A] shadow-lg hover:brightness-110 active:scale-[0.96] transition-[filter,transform] duration-150 ease-out cursor-pointer"
       aria-label="AI Qərargahını Aç"
     >
-      <Zap className="h-4 w-4 fill-obsidian-950 text-obsidian-950" />
+      <Zap className="h-4 w-4 fill-[#13171A] text-[#13171A]" />
       <span className="tracking-wide">AI Qərargahı</span>
     </button>
   );
@@ -172,113 +159,104 @@ function AppShellContent({
   }
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row">
-      {/* Desktop Executive Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-slate-800/80 bg-obsidian-900/95 backdrop-blur-md z-30">
-        <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-800/80">
-          <img
-            src="/brand/bakuestate-appicon-named.png"
-            alt="BakuEstate Logo"
-            className="h-10 w-10 rounded-xl object-cover shadow-md ring-1 ring-gold-400/25 shrink-0"
-          />
-          <div>
-            <p className="text-sm font-bold tracking-tight text-slate-100">
-              BakuEstate-AI
-            </p>
-            <p className="text-[11px] font-medium uppercase tracking-widest text-gold-400">
-              24/7 Veb CRM
-            </p>
-          </div>
-        </div>
-
-        <nav className="flex-1 space-y-1.5 px-3 py-4">
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
-                  active
-                    ? "bg-gold-500/15 text-gold-300 border border-gold-500/30 shadow-sm"
-                    : "text-slate-400 hover:bg-obsidian-850 hover:text-slate-100 border border-transparent"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-
-          <div className="pt-4">
-            <CopilotSidebarButton />
-          </div>
-        </nav>
-
-        <div className="space-y-3 border-t border-slate-800/80 p-4">
-          <WorkerStatusBadge compact />
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800/70 bg-obsidian-950/50 px-3 py-2 text-xs">
-            <div className="min-w-0">
-              <p className="truncate font-semibold text-slate-200">
-                {member?.display_name || "Operator"}
-              </p>
-              <p className="text-[10px] font-mono uppercase tracking-wider text-gold-400">
-                {member?.role || "BROKER"}
-              </p>
+    <div className="min-h-screen flex flex-col">
+      {/* Full-Width 3-Zone Architectural Command Bar (BakuEstate Studio) */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0C1014]/85 backdrop-blur-xl">
+        <div className="flex h-14 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          {/* Left: Brand Identity */}
+          <Link href="/" className="group flex items-center gap-2.5 shrink-0">
+            <img
+              src="/brand/bakuestate-appicon-named.png"
+              alt="BakuEstate Logo"
+              className="h-7 w-7 rounded-lg object-cover outline outline-1 -outline-offset-1 outline-white/15 shrink-0 transition-transform duration-200 ease-out group-hover:scale-[1.05]"
+            />
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[14.5px] font-bold tracking-tight text-white">
+                BakuEstate-AI
+              </span>
+              <span className="hidden xl:inline font-mono text-[10px] font-medium text-[#E5B968]/80">
+                STUDIO
+              </span>
             </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-obsidian-900 px-2 py-1 text-[11px] font-medium text-slate-300 hover:border-rose-500/40 hover:text-rose-200 transition"
-              title="Çıxış (Sign Out)"
-              aria-label="Sign Out"
-            >
-              <LogOut className="h-3 w-3" />
-              <span>Çıxış</span>
-            </button>
-          </div>
-        </div>
-      </aside>
+          </Link>
 
-      {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800/80 bg-obsidian-900/95 px-4 py-3 backdrop-blur-md md:hidden">
-        <Link href="/" className="flex items-center gap-2.5">
-          <img
-            src="/brand/bakuestate-appicon-named.png"
-            alt="BakuEstate Logo"
-            className="h-8 w-8 rounded-lg object-cover ring-1 ring-gold-400/25 shrink-0"
-          />
-          <div>
-            <p className="text-sm font-bold leading-none text-slate-100">
-              BakuEstate-AI
-            </p>
-            <p className="mt-0.5 text-[10px] uppercase tracking-wider text-gold-400">
-              {member?.role || "Veb CRM"}
-            </p>
-          </div>
-        </Link>
+          {/* Center: Floating Segmented Pill Navigation Dock */}
+          <nav
+            className="hidden md:flex items-center gap-0.5 rounded-full border border-white/[0.10] bg-[#14181D]/80 p-1 min-w-0 overflow-x-auto no-scrollbar"
+            aria-label="Əsas naviqasiya"
+          >
+            {visibleNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-all duration-150 ease-out whitespace-nowrap shrink-0 ${
+                    active
+                      ? "bg-white/[0.12] text-white shadow-[0_1px_0_0_rgba(255,255,255,0.12)_inset]"
+                      : "text-[#9CA29C] hover:text-white hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <Icon
+                    className={`h-3.5 w-3.5 shrink-0 transition-colors duration-150 ${
+                      active ? "text-[#F3D999]" : "text-[#8E969E]"
+                    }`}
+                  />
+                  <span>{item.shortLabel}</span>
+                </Link>
+              );
+            })}
+          </nav>
 
-        <div className="flex items-center gap-2">
-          <WorkerStatusBadge compact />
+          {/* Right: Telemetry + AI Hub CTA + Clean Operator Profile */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <WorkerStatusBadge compact />
+
+            <div className="hidden md:block">
+              <CopilotHeaderButton />
+            </div>
+
+            <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-white/[0.10]">
+              <span
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#E5B968]/30 bg-[#E5B968]/15 font-mono text-[11px] font-bold text-[#F3D999]"
+                aria-hidden="true"
+              >
+                {(member?.display_name || "O").trim().charAt(0).toUpperCase()}
+              </span>
+              <div className="leading-tight">
+                <div className="text-[12px] font-semibold text-[#F3F5F7] max-w-[110px] truncate">
+                  {member?.display_name || "Operator"}
+                </div>
+                <div className="font-mono text-[9.5px] uppercase tracking-wider text-[#E5B968]">
+                  {member?.role || "BROKER"}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-full text-[#8E969E] hover:bg-rose-500/15 hover:text-rose-300 active:scale-[0.95] transition cursor-pointer"
+                title="Çıxış"
+                aria-label="Çıxış"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 md:pl-64 pb-20 md:pb-8">
+      <main className="flex-1 pb-20 md:pb-8">
         <AutoRefreshWatcher />
-        <div
-          className={`mx-auto px-4 py-5 sm:px-6 ${
-            pathname === "/" ? "max-w-[1920px] lg:px-6" : "max-w-7xl lg:px-8"
-          }`}
-        >
+        <div key={pathname} className="w-full px-4 py-5 sm:px-6 lg:px-8 space-y-5 studio-enter">
           {pathname === "/" && <CockpitCardHUD agencyId={member?.agency_id} />}
           {children}
         </div>
       </main>
 
       {/* Mobile Bottom Tab Bar */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-800/90 bg-obsidian-900/95 px-2 py-2 backdrop-blur-md md:hidden">
+      <nav className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-white/10 bg-[#1B1F24]/90 px-1 py-1.5 backdrop-blur-xl md:hidden">
         {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.href);
@@ -286,12 +264,12 @@ function AppShellContent({
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-medium transition ${
-                active ? "text-gold-300" : "text-slate-400"
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-medium transition ${
+                active ? "text-[#F3D999]" : "text-[#8E969E]"
               }`}
             >
-              <Icon className="h-5 w-5" />
-              <span>{item.shortLabel}</span>
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="w-full truncate text-center">{item.shortLabel}</span>
             </Link>
           );
         })}
@@ -313,21 +291,23 @@ export function AppShell({
   children,
   member,
   initialMember,
+  initialWorkers,
 }: {
   children: React.ReactNode;
   member?: AppShellMember | null;
   initialMember?: AppShellMember | null;
+  initialWorkers?: WorkerStatusRow[];
 }) {
   const pathname = usePathname();
   const activeMember = member ?? initialMember ?? null;
 
-  if (pathname === "/login") {
+  if (pathname === "/login" || pathname === "/design-preview") {
     return <>{children}</>;
   }
 
   return (
     <CopilotProvider>
-      <WorkerStatusProvider agencyId={activeMember?.agency_id}>
+      <WorkerStatusProvider agencyId={activeMember?.agency_id} initialWorkers={initialWorkers}>
         <AppShellContent pathname={pathname} member={activeMember}>
           {children}
         </AppShellContent>
