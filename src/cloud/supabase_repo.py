@@ -917,6 +917,7 @@ class SupabaseRepo:
                 params={
                     "select": "id,bina_id,url,title,source_availability,editorial_status,owner_outreach_status,last_checked_at",
                     "source_availability": "eq.ACTIVE",
+                    "bina_id": "not.ilike.INFO-%",
                     "order": "last_checked_at.asc.nullsfirst",
                     "limit": str(max(1, int(limit))),
                 },

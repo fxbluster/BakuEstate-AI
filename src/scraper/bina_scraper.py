@@ -675,7 +675,10 @@ class BinaScraper:
           - 'REMOVED_ON_BINA' (ONLY on HTTP 404/410 or explicit removed/deleted DOM/Next.js state)
           - 'TRANSIENT_ERROR' (on HTTP 429/403/5xx, bot challenge, or network errors)
         """
-        detail_url = f"{BINA_BASE_URL}/items/{str(bina_id).strip()}"
+        clean_id = str(bina_id).strip()
+        if not clean_id or clean_id.upper().startswith("INFO-") or not clean_id.isdigit():
+            return LIVENESS_ACTIVE
+        detail_url = f"{BINA_BASE_URL}/items/{clean_id}"
         try:
             resp = self._http_get(detail_url, timeout=15, allow_redirects=True)
         except Exception as exc:
