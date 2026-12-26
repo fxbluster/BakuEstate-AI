@@ -121,7 +121,7 @@ export default async function DashboardPage() {
     supabase
       .from("publications")
       .select(
-        "listing_id, channel, target_account_handle, post_url, channel_niche, views_count, likes_count, saves_count, shares_count, avg_watch_sec"
+        "listing_id, channel, target_account_handle, post_url, channel_niche, published_at, views_count, likes_count, saves_count, shares_count, avg_watch_sec, listings(bina_id, title, price_azn_normalized, photo_urls)"
       )
       .eq("status", "PUBLISHED"),
     supabase
@@ -221,12 +221,63 @@ export default async function DashboardPage() {
       target_account_handle?: string | null;
       post_url?: string | null;
       channel_niche?: string | null;
+      published_at?: string | null;
       views_count?: number | null;
       likes_count?: number | null;
       saves_count?: number | null;
       shares_count?: number | null;
       avg_watch_sec?: number | null;
+      listings?:
+        | {
+            bina_id?: string | null;
+            title?: string | null;
+            price_azn_normalized?: number | null;
+            photo_urls?: unknown;
+          }
+        | Array<{
+            bina_id?: string | null;
+            title?: string | null;
+            price_azn_normalized?: number | null;
+            photo_urls?: unknown;
+          }>
+        | null;
     }> | null) ?? [];
+
+  // Operational day in Asia/Baku rolls over at 05:00 local time.
+  const opDayKey = (tsMs: number) =>
+    new Date(tsMs + bakuOffsetMs - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const currentOpDay = opDayKey(Date.now());
+  const initialTodayPublishedByNiche: Record<
+    string,
+    {
+      bina_id: string;
+      title: string;
+      price_azn: number | null;
+      thumbnail_url: string | null;
+      published_at: string;
+    }
+  > = {};
+  for (const r of pubRows) {
+    if (!r.published_at || !r.channel_niche) continue;
+    const tMs = Date.parse(r.published_at);
+    if (!Number.isFinite(tMs) || opDayKey(tMs) !== currentOpDay) continue;
+    const listingObj = Array.isArray(r.listings) ? r.listings[0] : r.listings;
+    if (!listingObj?.bina_id) continue;
+    const nicheKey = String(r.channel_niche).toUpperCase();
+    const prev = initialTodayPublishedByNiche[nicheKey];
+    if (prev && Date.parse(prev.published_at) >= tMs) continue;
+    const photos = Array.isArray(listingObj.photo_urls) ? listingObj.photo_urls : [];
+    initialTodayPublishedByNiche[nicheKey] = {
+      bina_id: String(listingObj.bina_id),
+      title: String(listingObj.title || `#${listingObj.bina_id}`),
+      price_azn:
+        listingObj.price_azn_normalized != null && Number(listingObj.price_azn_normalized) > 0
+          ? Number(listingObj.price_azn_normalized)
+          : null,
+      thumbnail_url: typeof photos[0] === "string" ? photos[0] : null,
+      published_at: r.published_at,
+    };
+  }
 
   const nicheOrder: Array<{
     niche: "AFFORDABLE" | "GENERAL" | "LUXURY";
@@ -417,6 +468,7 @@ export default async function DashboardPage() {
       publishedListingIds={publishedListingIds}
       publishedLinksByListing={publishedLinksByListing}
       initialNicheEfficiency={initialNicheEfficiency}
+      initialTodayPublishedByNiche={initialTodayPublishedByNiche}
       initialShowcaseListings={initialShowcaseListings}
       initialSocialSeries={initialSocialSeries}
       initialRoadmap={initialRoadmap}

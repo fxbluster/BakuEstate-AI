@@ -120,6 +120,14 @@ export interface NicheEfficiencyItem {
   avgWatchSec: number | null;
 }
 
+export interface PublishedSlotPreview {
+  bina_id: string;
+  title: string;
+  price_azn: number | null;
+  thumbnail_url: string | null;
+  published_at: string;
+}
+
 interface DashboardClientProps {
   initialTasks: FollowUpTask[];
   initialPriceAlerts: ListingEvent[];
@@ -131,6 +139,7 @@ interface DashboardClientProps {
     Array<{ channel: string; account_handle: string | null; post_url: string | null }>
   >;
   initialNicheEfficiency?: NicheEfficiencyItem[];
+  initialTodayPublishedByNiche?: Record<string, PublishedSlotPreview>;
   initialShowcaseListings?: ShowcaseListingItem[];
   initialSocialSeries?: SocialSeriesPoint[];
   initialRoadmap?: GrowthRoadmapPayload | null;
@@ -162,6 +171,7 @@ const EMPTY_PUBLISHED_LINKS: NonNullable<DashboardClientProps["publishedLinksByL
 const EMPTY_SHOWCASE: ShowcaseListingItem[] = [];
 const EMPTY_SOCIAL_SERIES: SocialSeriesPoint[] = [];
 const EMPTY_NICHE_EFFICIENCY: NicheEfficiencyItem[] = [];
+const EMPTY_PUBLISHED_BY_NICHE: Record<string, PublishedSlotPreview> = {};
 
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
   if (points.length === 0) return "";
@@ -184,6 +194,7 @@ export function DashboardClient({
   publishedListingIds = EMPTY_PUBLISHED_IDS,
   publishedLinksByListing = EMPTY_PUBLISHED_LINKS,
   initialNicheEfficiency = EMPTY_NICHE_EFFICIENCY,
+  initialTodayPublishedByNiche = EMPTY_PUBLISHED_BY_NICHE,
   initialShowcaseListings = EMPTY_SHOWCASE,
   initialSocialSeries = EMPTY_SOCIAL_SERIES,
   initialRoadmap = null,
@@ -2016,7 +2027,6 @@ export function DashboardClient({
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {todaySlots.map((slot, idx) => {
-                  const draft = slot.suggested_draft;
                   const slotKey = slot.slot_key || slot.niche;
                   const tt = slot.platform_times?.TIKTOK || slot.time_baku;
                   const ig = slot.platform_times?.INSTAGRAM_REELS || slot.time_baku;
@@ -2024,6 +2034,9 @@ export function DashboardClient({
                     dailyTicks.includes(slotKey) ||
                     (!slot.slot_key && dailyTicks.includes(slot.niche)) ||
                     slot.platforms_remaining.length === 0;
+                  const draft =
+                    slot.suggested_draft ??
+                    (isTicked ? (initialTodayPublishedByNiche[slot.niche] ?? null) : null);
                   const isScheduled =
                     !isTicked &&
                     (scheduledTicks.includes(slotKey) ||
