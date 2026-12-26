@@ -1898,7 +1898,7 @@ export function DashboardClient({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-8 min-w-0 flex flex-col">
           {/* Hero Stage: Bu Günün Yayım Konveyeri */}
-          <section className="studio-hero-card studio-enter stagger-2 p-5 lg:p-6 space-y-4 flex-1">
+          <section className="studio-hero-card studio-enter stagger-2 p-5 lg:p-6 flex flex-col gap-4 flex-1">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -2025,7 +2025,7 @@ export function DashboardClient({
                   : "Yol Xəritəsi məlumatı mövcud deyil."}
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 flex-1 items-stretch">
                 {todaySlots.map((slot, idx) => {
                   const slotKey = slot.slot_key || slot.niche;
                   const tt = slot.platform_times?.TIKTOK || slot.time_baku;
@@ -2085,7 +2085,7 @@ export function DashboardClient({
                       }`}
                     >
                       {/* Photo / Studio Frame */}
-                      <div className="relative h-40 xl:h-44 w-full overflow-hidden bg-[#14171B] outline outline-1 -outline-offset-1 outline-white/10">
+                      <div className="relative flex-1 min-h-40 w-full overflow-hidden bg-[#14171B] outline outline-1 -outline-offset-1 outline-white/10">
                         {draft?.thumbnail_url ? (
                           <img
                             src={draft.thumbnail_url}
@@ -2150,7 +2150,7 @@ export function DashboardClient({
                       </div>
 
                       {/* Clean Editorial Caption & Controls */}
-                      <div className="flex flex-1 flex-col justify-between gap-2.5 px-3.5 py-3 text-[11.5px]">
+                      <div className="flex shrink-0 flex-col justify-between gap-2.5 px-3.5 py-3 text-[11.5px]">
                         <div className="space-y-1">
                           <div className="flex items-start justify-between gap-2">
                             <span className="truncate text-[13.5px] font-bold text-white leading-snug">
