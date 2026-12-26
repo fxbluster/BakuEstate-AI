@@ -80,6 +80,8 @@ export async function loadUnpublishedDraftCandidates(
 
   const candidates: DraftListingCandidate[] = [];
   for (const l of draftListings ?? []) {
+    const binaIdStr = String(l.bina_id || "").trim().toUpperCase();
+    if (binaIdStr.startsWith("INFO-")) continue;
     const lid = String(l.id);
     if (publishedListingIds.has(lid)) continue;
     const latestRender = renderByListing.get(lid) ?? null;
