@@ -739,6 +739,7 @@ export interface GrowthPlanConfig {
   telegram_reminders_enabled: boolean;
   last_social_digest_date?: string | null;
   skip_info_day_dates?: string[];
+  force_info_day_dates?: string[];
   niche_priority_order?: ActiveChannelNiche[];
   info_day_weekday?: number | null;
   info_cadence_days?: InfoCadenceDays | null;

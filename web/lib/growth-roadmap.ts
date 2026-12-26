@@ -381,6 +381,15 @@ export function normalizeGrowthPlanConfig(
           )
         ).slice(-14)
       : [],
+    force_info_day_dates: Array.isArray(raw?.force_info_day_dates)
+      ? Array.from(
+          new Set(
+            raw.force_info_day_dates.filter(
+              (d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)
+            )
+          )
+        ).slice(-14)
+      : [],
     niche_priority_order: Array.isArray(raw?.niche_priority_order)
       ? (() => {
           const valid = raw.niche_priority_order.filter(
@@ -1295,6 +1304,7 @@ export function buildGrowthRoadmapPayload(params: {
   // Rolling 7-day deterministic slot planner
   const simWeekCounts: Record<ActiveChannelNiche, number> = { ...postsThisWeekByNiche };
   const skipInfoDayDates = new Set(config.skip_info_day_dates ?? []);
+  const forceInfoDayDates = new Set(config.force_info_day_dates ?? []);
   const infoDayWeekday = config.info_day_weekday === undefined ? 3 : config.info_day_weekday;
   const nicheTieOrder: Record<ActiveChannelNiche, number> = { ...NICHE_TIE_ORDER };
   if (Array.isArray(config.niche_priority_order)) {
@@ -1308,16 +1318,17 @@ export function buildGrowthRoadmapPayload(params: {
     const dateBaku = addDaysToBakuDate(bakuNow.date_baku, dayOffset);
     const dayType = getBakuDayType(dateBaku);
     const isInfoDay =
-      dailyCap >= 6
-        ? isPhase2InfoDay({
-            dateBaku,
-            startedAtIso: config.started_at,
-            infoCadenceDays: config.info_cadence_days,
-            skipInfoDayDates,
-          })
-        : infoDayWeekday !== null &&
-          getBakuWeekdayUtc(dateBaku) === infoDayWeekday &&
-          !skipInfoDayDates.has(dateBaku);
+      !skipInfoDayDates.has(dateBaku) &&
+      (forceInfoDayDates.has(dateBaku) ||
+        (dailyCap >= 6
+          ? isPhase2InfoDay({
+              dateBaku,
+              startedAtIso: config.started_at,
+              infoCadenceDays: config.info_cadence_days,
+              skipInfoDayDates,
+            })
+          : infoDayWeekday !== null &&
+            getBakuWeekdayUtc(dateBaku) === infoDayWeekday));
     const isToday = dayOffset === 0;
     const slotsForDay = isToday ? remainingTodayListings : dailyCap;
 
@@ -1740,16 +1751,17 @@ export function buildGrowthRoadmapPayload(params: {
     scheduled_ticks: params.scheduledTicks ?? [],
     scheduled_times: params.scheduledTimes ?? {},
     is_info_day_today:
-      dailyCap >= 6
-        ? isPhase2InfoDay({
-            dateBaku: bakuNow.date_baku,
-            startedAtIso: config.started_at,
-            infoCadenceDays: config.info_cadence_days,
-            skipInfoDayDates,
-          })
-        : infoDayWeekday !== null &&
-          getBakuWeekdayUtc(bakuNow.date_baku) === infoDayWeekday &&
-          !skipInfoDayDates.has(bakuNow.date_baku),
+      !skipInfoDayDates.has(bakuNow.date_baku) &&
+      (forceInfoDayDates.has(bakuNow.date_baku) ||
+        (dailyCap >= 6
+          ? isPhase2InfoDay({
+              dateBaku: bakuNow.date_baku,
+              startedAtIso: config.started_at,
+              infoCadenceDays: config.info_cadence_days,
+              skipInfoDayDates,
+            })
+          : infoDayWeekday !== null &&
+            getBakuWeekdayUtc(bakuNow.date_baku) === infoDayWeekday)),
     is_weekly_review_day: getBakuWeekdayUtc(bakuNow.date_baku) === 0,
   };
 }
