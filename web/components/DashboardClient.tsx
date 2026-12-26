@@ -2533,6 +2533,17 @@ export function DashboardClient({
         </div>
       </div>
 
+      {/* AI Gündəlik Baxış — Unified 3-Column Editorial Strip */}
+      <div className="studio-enter stagger-5">
+        <AiBriefCards
+          scope="daily"
+          sectionTitle="AI Gündəlik Baxış"
+          requestPayload={dailyBriefPayload}
+          snapshotKey={snapshotFingerprint}
+          fallback={dailyFallback}
+        />
+      </div>
+
       {/* Row 3: 3-Column Balanced Full-Screen Bento (Elan Vitrini + Sosial Dinamika + Elan Axını) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch studio-enter stagger-5">
         {/* bina.az Elan Vitrini */}
@@ -3067,17 +3078,6 @@ export function DashboardClient({
       </div>
 
       <SocialSyncAlertBanner health={initialRoadmap?.social_sync_health} />
-
-      {/* AI Gündəlik Baxış — Unified 3-Column Editorial Strip */}
-      <div className="studio-enter stagger-7">
-        <AiBriefCards
-          scope="daily"
-          sectionTitle="AI Gündəlik Baxış"
-          requestPayload={dailyBriefPayload}
-          snapshotKey={snapshotFingerprint}
-          fallback={dailyFallback}
-        />
-      </div>
 
       {/* Row 5: Unified 12-Column Broadcast Telemetry Console (İzləyicilər + Bugünkü Videolar + Köhnə Videolar) */}
       <section className="exec-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] studio-enter stagger-8">
