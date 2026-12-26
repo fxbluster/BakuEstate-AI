@@ -1143,7 +1143,10 @@ def select_best_candidate_for_niche(
         listing_obj = p.get("listings") if isinstance(p.get("listings"), dict) else {}
         bkey = str(p.get("selection_bucket") or listing_obj.get("selection_bucket") or "").strip()
         if not bkey and listing_obj:
-            bkey = build_selection_bucket(listing_obj)
+            pt = _infer_listing_property_type(listing_obj)
+            zn = derive_zone(listing_obj)
+            reno = str(listing_obj.get("renovation_tier") or "unknown").strip().lower()
+            bkey = build_selection_bucket(pt, reno, zn)
         if not bkey:
             continue
         pub_dt = _parse_iso(p.get("published_at")) or utc_now
