@@ -659,6 +659,7 @@ export function DashboardClient({
       }
 
       let completedCleanly = !json.job_id;
+      let failedMessage: string | null = null;
       if (json.job_id) {
         const deadline = Date.now() + 90_000;
         while (Date.now() < deadline) {
@@ -674,17 +675,16 @@ export function DashboardClient({
             failed_renders?: Array<{ bina_id?: string | null; error?: string | null }>;
           };
           if (pollJson.scrape_status === "FAILED") {
-            setLastRenderError(
-              pollJson.scrape_error || "Bina.az taraması xəta ilə bitdi."
-            );
+            failedMessage =
+              pollJson.scrape_error || "Bina.az taraması xəta ilə bitdi.";
+            setLastRenderError(failedMessage);
             break;
           }
           if (pollJson.all_done) {
             if (pollJson.failed_renders && pollJson.failed_renders.length > 0) {
               const firstFail = pollJson.failed_renders[0];
-              setLastRenderError(
-                `#${firstFail.bina_id || "?"} render xətası: ${firstFail.error || "Naməlum xəta"}`
-              );
+              failedMessage = `#${firstFail.bina_id || "?"} render xətası: ${firstFail.error || "Naməlum xəta"}`;
+              setLastRenderError(failedMessage);
             } else {
               completedCleanly = true;
             }
@@ -697,10 +697,19 @@ export function DashboardClient({
         setJustCompletedRender(true);
       }
       router.refresh();
-      setFeedback({
-        type: "ok",
-        text: "Çatışmayan videoların yoxlanışı və hazırlığı tamamlandı — aşağıda AI raporuna baxa bilərsən.",
-      });
+      if (failedMessage) {
+        setFeedback({ type: "err", text: failedMessage });
+      } else if (completedCleanly) {
+        setFeedback({
+          type: "ok",
+          text: "Çatışmayan videoların yoxlanışı və hazırlığı tamamlandı — aşağıda AI raporuna baxa bilərsən.",
+        });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: "Hazırlıq arxa planda davam edir — canlı gedişatı aşağıdakı paneldən izləyə bilərsən.",
+        });
+      }
     } catch (err) {
       setLastRenderError(
         err instanceof Error ? err.message : "Növbə xətası"
