@@ -316,6 +316,16 @@ export async function POST(request: Request) {
           ? "render_report"
           : "daily";
   const nowBaku = new Date(Date.now() + 4 * 60 * 60 * 1000);
+  const bakuWeekdays = [
+    "Bazar",
+    "Bazar ertəsi",
+    "Çərşənbə axşamı",
+    "Çərşənbə",
+    "Cümə axşamı",
+    "Cümə",
+    "Şənbə",
+  ];
+  const bakuWeekdayName = bakuWeekdays[nowBaku.getUTCDay()] ?? "Bugün";
   const serverBakuTime = `${String(nowBaku.getUTCHours()).padStart(2, "0")}:${String(
     nowBaku.getUTCMinutes()
   ).padStart(2, "0")}`;
@@ -402,12 +412,12 @@ QAYDALAR:
 - Şablon və texniki sözlər ("SCRAPE_NEW", "RENDER_INITIAL", "pipeline", "draft", "niche") İŞLƏTMƏ.
 - Əgər bütün hesablar hazırdırsa (\`missingHandles\` boşdursa): de ki, bütün hesablar üçün hazır video tamdır (3/3) və əlavə işə ehtiyac yoxdur.
 - Əgər \`activeJobsCount > 0\` və \`missingHandles\` boş deyilsə: de ki, hazırda worker işləyir / video növbədə **hazırlanır** (hazır olanlar və hazırlanan hesablar qeyd olunsun).
-- Əgər **Çərşənbə (Məlumat Günü): Bəli** isə və \`missingHandles\` boş deyilsə: de ki, bu gün Çərşənbə — **Məlumat / Böyümə Videosu Günüdür**, ona görə avtomatik elan videosu yoxdur (${body.renderReport?.readyCount ?? 0}/${body.renderReport?.totalAccounts ?? 3}); hazırlanacaq məlumat videosu hələ bu hesablarda paylaşılmayıb (${JSON.stringify(body.renderReport?.missingHandles ?? [])}), və bugünkü mövzunu qısaca xatırlat.
+- Əgər **Məlumat Günü: Bəli** isə və \`missingHandles\` boş deyilsə: de ki, bu gün ${bakuWeekdayName} — **Məlumat / Böyümə Videosu Günüdür**, ona görə avtomatik elan videosu yoxdur (${body.renderReport?.readyCount ?? 0}/${body.renderReport?.totalAccounts ?? 3}); hazırlanacaq məlumat videosu hələ bu hesablarda paylaşılmayıb (${JSON.stringify(body.renderReport?.missingHandles ?? [])}), və bugünkü mövzunu qısaca xatırlat.
 - Əgər adi elan günündə hansısa hesab əksikdirsə (\`missingHandles\` boş deyilsə): konkret hansı hesabın (məsələn @baku.serfeli.evler) əksik olduğunu yaz, əgər \`lastError\` varsa səbəbini sadə dildə de, və yuxarıdakı "Çatışmayanı Düzəlt" düyməsi ilə və ya Kokpitdən "Elan Seç"lə düzəldə biləcəyimizi qeyd et.
 
 CARİ HAZIRLIQ FAKTLARI:
-- Bakı vaxtı: ${bakuTimeStr}
-- Çərşənbə (Məlumat Günü): ${body.renderReport?.isInfoDayToday ? "Bəli" : "Xeyr"}${body.renderReport?.infoTopicTitle ? ` (Mövzu: ${body.renderReport.infoTopicTitle})` : ""}
+- Bakı vaxtı: ${bakuWeekdayName}, ${bakuTimeStr}
+- Məlumat Günü: ${body.renderReport?.isInfoDayToday ? "Bəli" : "Xeyr"}${body.renderReport?.infoTopicTitle ? ` (Mövzu: ${body.renderReport.infoTopicTitle})` : ""}
 - Növbədə / icrada olan iş sayı: ${body.renderReport?.activeJobsCount ?? 0}
 - Hazır video sayı: ${body.renderReport?.readyCount ?? 0} / ${body.renderReport?.totalAccounts ?? 3}
 - Hazır olan hesablar: ${JSON.stringify(body.renderReport?.readyHandles ?? [])}
@@ -502,16 +512,16 @@ QƏTİ QAYDALAR:
      * Planlaşdırılmamış qalan videolar üçün: məsələn *"@hesab1-i saat 16:40-a, @hesab2-ni saat 18:40-a planlaşdır"*.
      * Əgər \`overflows_day: true\`-dursa: həmin videonu **sabaha saxlamağı** de.
    - Planlaşdırılmış (\`scheduled: true\`) videonu "gecikir / paylaşılmalıdır" kimi yazma — o artıq vaxtına planlaşdırılıb.
-7. ÇƏRŞƏNBƏ (MƏLUMAT GÜNÜ): Əgər "Çərşənbə (Məlumat Günü): Bəli" yazılıbsa, "tasks" (Xülasə & Tövsiyə) kartında mütləq qeyd et ki, bu gün adi elan günü yox, **Məlumat / Böyümə Videosu Günüdür** (hər 3 hesabda eyni video paylaşılır) və bugünkü mövzunu qısaca xatırlat.
+7. MƏLUMAT GÜNÜ: Əgər "Məlumat Günü: Bəli" yazılıbsa, "tasks" (Xülasə & Tövsiyə) kartında mütləq qeyd et ki, bu gün (${bakuWeekdayName}) adi elan günü yox, **Məlumat / Böyümə Videosu Günüdür** (hər 3 hesabda eyni video paylaşılır) və bugünkü mövzunu qısaca xatırlat.
 
 BU GÜNÜN VƏZİYYƏTİ:
-- Bakı vaxtı: ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})
+- Bakı vaxtı: ${bakuWeekdayName}, ${bakuTimeStr} (Gün ${body.daysSinceStart ?? 1})
 - Son paylaşım (bu gün): ${
           body.lastPublishedToday
             ? `${body.lastPublishedToday.account_handle} — saat ${body.lastPublishedToday.time_baku} (${body.lastPublishedToday.minutes_ago} dəq əvvəl)`
             : "Bu gün hələ qeydə alınmayıb"
         }
-- Çərşənbə (Məlumat Günü): ${body.isInfoDayToday ? "Bəli" : "Xeyr"}
+- Məlumat Günü: ${body.isInfoDayToday ? "Bəli" : "Xeyr"}
 - Bugünkü Məlumat Videosu mövzusu: ${body.infoTopic ? `${body.infoTopic.title} — ${body.infoTopic.hook_idea}` : "Yoxdur"}
 - Avtomatik rejim (09:00–10:00): ${body.autoRenderEnabled ? "Açıq" : "Bağlı"}
 - Worker: ${body.workerOnline ? "Onlayn" : "Oflayn"}

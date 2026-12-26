@@ -64,7 +64,7 @@ export default async function InfoVideosPage() {
       ? supabase
           .from("listings")
           .select(
-            "id, bina_id, title, status, created_at, photo_urls, render_versions(id, version_num, status, duration_seconds, video_cdn_url, platform_variant, arm_role, qa_status, qa_report_json, genome_id, ab_metadata, created_at)"
+            "id, bina_id, title, pipeline_status, editorial_status, created_at, photo_urls, render_versions(id, version_num, status, duration_seconds, video_cdn_url, platform_variant, arm_role, qa_status, qa_report_json, genome_id, ab_metadata, created_at)"
           )
           .eq("agency_id", agencyId)
           .like("bina_id", "INFO-%")
@@ -116,7 +116,8 @@ export default async function InfoVideosPage() {
     id: string;
     bina_id: string;
     title?: string | null;
-    status?: string | null;
+    pipeline_status?: string | null;
+    editorial_status?: string | null;
     created_at?: string | null;
     photo_urls?: string[] | null;
     render_versions?: RawRender | RawRender[] | null;
@@ -148,7 +149,7 @@ export default async function InfoVideosPage() {
       listing_id: l.id,
       bina_id: l.bina_id,
       title: l.title ?? l.bina_id,
-      listing_status: l.status ?? "UNKNOWN",
+      listing_status: l.pipeline_status ?? l.editorial_status ?? "UNKNOWN",
       created_at: rv?.created_at ?? l.created_at ?? null,
       render_id: rv?.id ?? null,
       version_num: rv?.version_num ?? null,

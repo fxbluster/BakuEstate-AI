@@ -2172,9 +2172,9 @@ export function AnalyticsClient({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#9CA29C]">
-                        {item.listing?.price_azn_normalized && (
+                        {Number(item.listing?.price_azn_normalized) > 0 && (
                           <span className="font-mono font-semibold text-[#F3D999]">
-                            {formatAzn(item.listing.price_azn_normalized)}
+                            {formatAzn(item.listing!.price_azn_normalized!)}
                           </span>
                         )}
                         {item.render?.hook_type && (

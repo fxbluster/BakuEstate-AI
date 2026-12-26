@@ -2038,20 +2038,30 @@ export function DashboardClient({
                     >
                       {/* Photo / Studio Frame */}
                       <div className="relative h-40 xl:h-44 w-full overflow-hidden bg-[#14171B] outline outline-1 -outline-offset-1 outline-white/10">
-                        <img
-                          src={
-                            draft?.thumbnail_url ||
-                            (slot.niche === "LUXURY"
-                              ? "/preview/port-baku.jpg"
-                              : slot.niche === "AFFORDABLE"
-                                ? "/preview/nerimanov.jpg"
-                                : "/preview/ag-seher.jpg")
-                          }
-                          alt={titleText}
-                          className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05] ${
-                            draft?.thumbnail_url ? "" : "opacity-80"
-                          }`}
-                        />
+                        {draft?.thumbnail_url ? (
+                          <img
+                            src={draft.thumbnail_url}
+                            alt={titleText}
+                            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_30%,rgba(229,185,104,0.14),transparent_68%),linear-gradient(180deg,#181C21_0%,#111418_100%)] text-[#8E969E]">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.04]">
+                              {slot.is_info_day ? (
+                                <Sparkles className="h-5 w-5 text-[#E5B968]/80" />
+                              ) : (
+                                <Building2 className="h-5 w-5 text-[#9CA29C]" />
+                              )}
+                            </div>
+                            <span className="max-w-[82%] truncate text-[11px] font-medium text-[#9CA29C]">
+                              {slot.is_info_day
+                                ? draft
+                                  ? "Məlumat Videosu Hazırdır"
+                                  : "Məlumat mövzusu hazırlanır"
+                                : "Video gözlənilir"}
+                            </span>
+                          </div>
+                        )}
                         <div className="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-black/60 to-transparent" />
 
                         <div className="absolute left-2.5 right-2.5 top-2.5 flex items-center justify-between gap-2">
