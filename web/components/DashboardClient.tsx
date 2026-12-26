@@ -2056,7 +2056,8 @@ export function DashboardClient({
                       : "border-amber-400/35 bg-amber-500/25 text-amber-200";
                   const titleText = slot.is_info_day
                     ? draft?.title || slot.info_topic || "Məlumat Günü Videosu"
-                    : draft?.title || "Yeni elan gözlənilir";
+                    : draft?.title ||
+                      (isTicked ? "Paylaşım tamamlandı" : "Yeni elan gözlənilir");
                   const staggerClass = idx === 0 ? "stagger-2" : idx === 1 ? "stagger-3" : "stagger-4";
 
                   return (
@@ -2079,20 +2080,40 @@ export function DashboardClient({
                             className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                           />
                         ) : (
-                          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[radial-gradient(circle_at_50%_30%,rgba(229,185,104,0.14),transparent_68%),linear-gradient(180deg,#181C21_0%,#111418_100%)] text-[#8E969E]">
-                            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.04]">
-                              {slot.is_info_day ? (
+                          <div
+                            className={`flex h-full w-full flex-col items-center justify-center gap-2 text-[#8E969E] ${
+                              isTicked
+                                ? "bg-[radial-gradient(circle_at_50%_30%,rgba(52,211,153,0.16),transparent_68%),linear-gradient(180deg,#161E1B_0%,#111418_100%)]"
+                                : "bg-[radial-gradient(circle_at_50%_30%,rgba(229,185,104,0.14),transparent_68%),linear-gradient(180deg,#181C21_0%,#111418_100%)]"
+                            }`}
+                          >
+                            <div
+                              className={`flex h-11 w-11 items-center justify-center rounded-xl border ${
+                                isTicked
+                                  ? "border-emerald-400/25 bg-emerald-400/[0.08]"
+                                  : "border-white/[0.10] bg-white/[0.04]"
+                              }`}
+                            >
+                              {isTicked ? (
+                                <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+                              ) : slot.is_info_day ? (
                                 <Sparkles className="h-5 w-5 text-[#E5B968]/80" />
                               ) : (
                                 <Building2 className="h-5 w-5 text-[#9CA29C]" />
                               )}
                             </div>
-                            <span className="max-w-[82%] truncate text-[11px] font-medium text-[#9CA29C]">
-                              {slot.is_info_day
-                                ? draft
-                                  ? "Məlumat Videosu Hazırdır"
-                                  : "Məlumat mövzusu hazırlanır"
-                                : "Video gözlənilir"}
+                            <span
+                              className={`max-w-[82%] truncate text-[11px] font-medium ${
+                                isTicked ? "text-emerald-200/90" : "text-[#9CA29C]"
+                              }`}
+                            >
+                              {isTicked
+                                ? "Bu gün üçün yayım bitib"
+                                : slot.is_info_day
+                                  ? draft
+                                    ? "Məlumat Videosu Hazırdır"
+                                    : "Məlumat mövzusu hazırlanır"
+                                  : "Video gözlənilir"}
                             </span>
                           </div>
                         )}
@@ -2137,7 +2158,9 @@ export function DashboardClient({
                                 ? `#${draft.bina_id}`
                                 : slot.is_info_day
                                   ? "Məlumat"
-                                  : "Boş"}
+                                  : isTicked
+                                    ? "Tamam"
+                                    : "Boş"}
                             </span>
                           </div>
                         </div>
@@ -2211,7 +2234,7 @@ export function DashboardClient({
                                 </button>
                               )}
                             </>
-                          ) : (
+                          ) : isTicked ? null : (
                             <>
                               <button
                                 type="button"
