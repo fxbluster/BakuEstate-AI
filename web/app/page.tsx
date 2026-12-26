@@ -120,7 +120,9 @@ export default async function DashboardPage() {
       .limit(10),
     supabase
       .from("publications")
-      .select("listing_id, channel, target_account_handle, post_url")
+      .select(
+        "listing_id, channel, target_account_handle, post_url, channel_niche, views_count, likes_count, saves_count, shares_count, avg_watch_sec"
+      )
       .eq("status", "PUBLISHED"),
     supabase
       .from("listings")
@@ -218,7 +220,68 @@ export default async function DashboardPage() {
       channel?: string | null;
       target_account_handle?: string | null;
       post_url?: string | null;
+      channel_niche?: string | null;
+      views_count?: number | null;
+      likes_count?: number | null;
+      saves_count?: number | null;
+      shares_count?: number | null;
+      avg_watch_sec?: number | null;
     }> | null) ?? [];
+
+  const nicheOrder: Array<{
+    niche: "AFFORDABLE" | "GENERAL" | "LUXURY";
+    label: string;
+    handle: string;
+  }> = [
+    { niche: "AFFORDABLE", label: "Sərfəli", handle: "@baku.serfeli.evler" },
+    { niche: "GENERAL", label: "Rəsmi", handle: "@bakuestate.official" },
+    { niche: "LUXURY", label: "Premium", handle: "@bakuestate.premium" },
+  ];
+  const nicheAgg = new Map<
+    string,
+    { videos: number; views: number; likes: number; saves: number; watchSum: number; watchCount: number }
+  >();
+  for (const r of pubRows) {
+    const key = String(r.channel_niche || "").toUpperCase();
+    if (!key) continue;
+    const cur = nicheAgg.get(key) ?? {
+      videos: 0,
+      views: 0,
+      likes: 0,
+      saves: 0,
+      watchSum: 0,
+      watchCount: 0,
+    };
+    cur.videos += 1;
+    cur.views += Math.max(0, Number(r.views_count || 0));
+    cur.likes += Math.max(0, Number(r.likes_count || 0));
+    cur.saves += Math.max(0, Number(r.saves_count || 0));
+    const ws = Number(r.avg_watch_sec || 0);
+    if (ws > 0) {
+      cur.watchSum += ws;
+      cur.watchCount += 1;
+    }
+    nicheAgg.set(key, cur);
+  }
+  const initialNicheEfficiency = nicheOrder
+    .map((meta) => {
+      const s = nicheAgg.get(meta.niche);
+      const videos = s?.videos ?? 0;
+      return {
+        niche: meta.niche,
+        label: meta.label,
+        handle: meta.handle,
+        videos,
+        avgViews: videos > 0 ? Math.round((s?.views ?? 0) / videos) : 0,
+        avgLikes: videos > 0 ? Math.round(((s?.likes ?? 0) / videos) * 10) / 10 : 0,
+        avgSaves: videos > 0 ? Math.round(((s?.saves ?? 0) / videos) * 10) / 10 : 0,
+        avgWatchSec:
+          s && s.watchCount > 0
+            ? Math.round((s.watchSum / s.watchCount) * 10) / 10
+            : null,
+      };
+    })
+    .sort((a, b) => b.avgViews - a.avgViews);
 
   const publishedListingIds = Array.from(
     new Set(pubRows.map((r) => r.listing_id).filter(Boolean))
@@ -353,6 +416,7 @@ export default async function DashboardPage() {
       initialHandledEventIds={Array.from(handledEventIdSet)}
       publishedListingIds={publishedListingIds}
       publishedLinksByListing={publishedLinksByListing}
+      initialNicheEfficiency={initialNicheEfficiency}
       initialShowcaseListings={initialShowcaseListings}
       initialSocialSeries={initialSocialSeries}
       initialRoadmap={initialRoadmap}

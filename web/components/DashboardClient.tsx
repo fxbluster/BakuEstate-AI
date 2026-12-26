@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   Bot,
   Building2,
   CalendarClock,
@@ -17,7 +18,6 @@ import {
   Cpu,
   ExternalLink,
   Film,
-  MessageSquare,
   Plus,
   RefreshCw,
   Sparkles,
@@ -109,6 +109,17 @@ export interface SocialSeriesPoint {
   ttViews: number;
 }
 
+export interface NicheEfficiencyItem {
+  niche: "AFFORDABLE" | "GENERAL" | "LUXURY";
+  label: string;
+  handle: string;
+  videos: number;
+  avgViews: number;
+  avgLikes: number;
+  avgSaves: number;
+  avgWatchSec: number | null;
+}
+
 interface DashboardClientProps {
   initialTasks: FollowUpTask[];
   initialPriceAlerts: ListingEvent[];
@@ -119,6 +130,7 @@ interface DashboardClientProps {
     string,
     Array<{ channel: string; account_handle: string | null; post_url: string | null }>
   >;
+  initialNicheEfficiency?: NicheEfficiencyItem[];
   initialShowcaseListings?: ShowcaseListingItem[];
   initialSocialSeries?: SocialSeriesPoint[];
   initialRoadmap?: GrowthRoadmapPayload | null;
@@ -149,6 +161,7 @@ const EMPTY_PUBLISHED_IDS: string[] = [];
 const EMPTY_PUBLISHED_LINKS: NonNullable<DashboardClientProps["publishedLinksByListing"]> = {};
 const EMPTY_SHOWCASE: ShowcaseListingItem[] = [];
 const EMPTY_SOCIAL_SERIES: SocialSeriesPoint[] = [];
+const EMPTY_NICHE_EFFICIENCY: NicheEfficiencyItem[] = [];
 
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
   if (points.length === 0) return "";
@@ -170,6 +183,7 @@ export function DashboardClient({
   initialHandledEventIds,
   publishedListingIds = EMPTY_PUBLISHED_IDS,
   publishedLinksByListing = EMPTY_PUBLISHED_LINKS,
+  initialNicheEfficiency = EMPTY_NICHE_EFFICIENCY,
   initialShowcaseListings = EMPTY_SHOWCASE,
   initialSocialSeries = EMPTY_SOCIAL_SERIES,
   initialRoadmap = null,
@@ -2427,119 +2441,92 @@ export function DashboardClient({
             </button>
           </section>
 
-          {/* Compact Studio Şərh və Broker Axını */}
-          <section className="exec-card exec-card-interactive studio-enter stagger-5 p-5 space-y-3 flex-1">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 min-w-0">
-                <MessageSquare className="h-4 w-4 text-[#8CC4FF] shrink-0" />
-                <h2 className="text-[15.5px] font-bold text-white truncate">
-                  Şərh və Broker Axını
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (typeof document !== "undefined") {
-                    document
-                      .getElementById("comment-tasks-panel")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }
-                }}
-                className="font-mono text-[11.5px] text-[#F3D999] hover:text-white transition-colors shrink-0"
-              >
-                Hamısı ↗
-              </button>
-            </div>
-
-            {(() => {
-              const recentCommented = (
-                liveStatsPulse.roadmap?.commented_recent_publications ?? []
-              ).slice(0, 2);
-              const recentLead = initialOpenLeads[0] ?? null;
-              if (recentCommented.length === 0 && !recentLead) {
-                return (
-                  <div className="rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-3 text-xs text-[#9CA29C]">
-                    Yeni şərh və ya aktiv broker sorğusu yoxdur.
-                  </div>
-                );
-              }
-              return (
-                <div className="divide-y divide-white/[0.06]">
-                  {recentCommented.map((c, i) => {
-                    const isTt = String(c.channel || "")
-                      .toUpperCase()
-                      .includes("TIKTOK");
-                    return (
-                      <button
-                        key={`sig-c-${c.account_handle}-${c.date_baku}-${i}`}
-                        type="button"
-                        onClick={() => {
-                          if (typeof document !== "undefined") {
-                            document
-                              .getElementById("comment-tasks-panel")
-                              ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                          }
-                        }}
-                        className="w-full text-left py-2.5 px-1.5 rounded-lg transition hover:bg-white/[0.04]"
-                      >
-                        <div className="flex items-center justify-between text-[11.5px]">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="font-semibold text-white truncate">
-                              {c.account_handle}
-                            </span>
-                            <span
-                              className={`font-medium shrink-0 ${
-                                isTt ? "text-[#8CC4FF]" : "text-[#F3D999]"
-                              }`}
-                            >
-                              · {isTt ? "TikTok" : "Instagram"}
-                            </span>
-                          </div>
-                          <span className="font-mono text-[11px] text-[#8E969E] shrink-0">
-                            {c.time_baku}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[12px] text-[#D2D7DC] leading-snug truncate">
-                          {c.comments} şərh · {c.listing_title || c.district || "Yeni video"}
-                        </p>
-                      </button>
-                    );
-                  })}
-                  {recentLead && (
-                    <Link
-                      href="/leads"
-                      className="block py-2.5 px-1.5 rounded-lg transition hover:bg-white/[0.04]"
-                    >
-                      <div className="flex items-center justify-between text-[11.5px]">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-semibold text-white truncate">
-                            {recentLead.client_name || recentLead.phone_normalized || "Alıcı"}
-                          </span>
-                          <span className="font-medium text-emerald-300 shrink-0">
-                            · WhatsApp
-                          </span>
-                        </div>
-                        <span className="font-mono text-[11px] text-[#F3D999] shrink-0 tabular-nums">
-                          {recentLead.budget_max_azn
-                            ? formatAzn(recentLead.budget_max_azn)
-                            : "CRM"}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[12px] text-[#D2D7DC] leading-snug truncate">
-                        {(recentLead.preferred_districts ?? []).join(", ") || "Bakı"} · Broker təqibi
-                      </p>
-                    </Link>
-                  )}
-                  <Link
-                    href="/leads"
-                    className="group/leads flex items-center justify-between pt-2.5 px-1.5 text-[11.5px] font-medium text-[#C8D0D8] transition-colors hover:text-[#F3D999]"
-                  >
-                    <span>Müştəri CRM &amp; bütün sorğular</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#F3D999] transition-transform duration-150 group-hover/leads:translate-x-0.5" />
-                  </Link>
+          {/* Compact Studio Hesab Səmərəliliyi */}
+          <section className="exec-card exec-card-interactive studio-enter stagger-5 p-5 space-y-3 flex-1 flex flex-col justify-between">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <BarChart3 className="h-4 w-4 text-[#8CC4FF] shrink-0" />
+                  <h2 className="text-[15.5px] font-bold text-white truncate">
+                    Hesab Səmərəliliyi
+                  </h2>
                 </div>
-              );
-            })()}
+                <Link
+                  href="/analytics"
+                  className="font-mono text-[11.5px] text-[#F3D999] hover:text-white transition-colors shrink-0"
+                >
+                  Analitika ↗
+                </Link>
+              </div>
+
+              {(() => {
+                const items = initialNicheEfficiency;
+                const totalVideos = items.reduce((sum, x) => sum + x.videos, 0);
+                if (items.length === 0 || totalVideos === 0) {
+                  return (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.045] px-3.5 py-3 text-xs text-[#9CA29C]">
+                      Paylaşılmış videolar üzrə statistika hələ toplanmayıb.
+                    </div>
+                  );
+                }
+                const maxAvgViews = Math.max(1, ...items.map((x) => x.avgViews));
+                const accentFor = (niche: NicheEfficiencyItem["niche"]) => {
+                  if (niche === "AFFORDABLE") return { bar: "bg-emerald-400", dot: "bg-emerald-400", text: "text-emerald-300" };
+                  if (niche === "GENERAL") return { bar: "bg-[#8CC4FF]", dot: "bg-[#8CC4FF]", text: "text-[#8CC4FF]" };
+                  return { bar: "bg-[#E5B968]", dot: "bg-[#E5B968]", text: "text-[#F3D999]" };
+                };
+                return (
+                  <>
+                    <div className="flex items-center justify-between text-[11px] text-[#8E969E]">
+                      <span>Ort. baxış · izləmə · save</span>
+                      <span className="font-mono tabular-nums">{totalVideos} video</span>
+                    </div>
+                    <div className="space-y-2.5">
+                      {items.map((item) => {
+                        const pct = Math.max(8, Math.round((item.avgViews / maxAvgViews) * 100));
+                        const accent = accentFor(item.niche);
+                        return (
+                          <div
+                            key={item.niche}
+                            className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[12px]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${accent.dot}`} />
+                                <span className="font-semibold text-white truncate">
+                                  {item.label}
+                                </span>
+                                <span className="text-[10.5px] text-[#8E969E] truncate hidden sm:inline">
+                                  {item.handle}
+                                </span>
+                              </div>
+                              <span className={`font-mono text-[12px] font-semibold tabular-nums shrink-0 ${accent.text}`}>
+                                {item.avgViews} baxış
+                              </span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${accent.bar}`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[10.5px] font-mono text-[#9CA29C] tabular-nums">
+                              <span>{item.videos} video</span>
+                              <span>
+                                {item.avgWatchSec !== null
+                                  ? `${item.avgWatchSec.toFixed(1)} san izləmə`
+                                  : "—"}
+                              </span>
+                              <span>{item.avgSaves.toFixed(1)} save</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
           </section>
         </div>
       </div>
