@@ -1858,6 +1858,17 @@ export function DashboardClient({
         </div>
       </section>
 
+      {/* AI Gündəlik Baxış — Unified 3-Column Editorial Strip */}
+      <div className="studio-enter stagger-2">
+        <AiBriefCards
+          scope="daily"
+          sectionTitle="AI Gündəlik Baxış"
+          requestPayload={dailyBriefPayload}
+          snapshotKey={snapshotFingerprint}
+          fallback={dailyFallback}
+        />
+      </div>
+
       {/* Row 2: Hero Broadcast Stage (8 cols) + AI Tövsiyə & Şərh Axını (4 cols) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-8 min-w-0 flex flex-col">
@@ -2531,17 +2542,6 @@ export function DashboardClient({
             })()}
           </section>
         </div>
-      </div>
-
-      {/* AI Gündəlik Baxış — Unified 3-Column Editorial Strip */}
-      <div className="studio-enter stagger-5">
-        <AiBriefCards
-          scope="daily"
-          sectionTitle="AI Gündəlik Baxış"
-          requestPayload={dailyBriefPayload}
-          snapshotKey={snapshotFingerprint}
-          fallback={dailyFallback}
-        />
       </div>
 
       {/* Row 3: 3-Column Balanced Full-Screen Bento (Elan Vitrini + Sosial Dinamika + Elan Axını) */}
