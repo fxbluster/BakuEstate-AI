@@ -50,6 +50,43 @@ export async function GET(request: Request) {
 
   const job = (data as InfoVideoJobRow | null) ?? null;
 
+  const binaIds = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(job?.topics_json) ? job.topics_json.map((t) => String(t?.bina_id || "")) : []),
+        ...(Array.isArray(job?.expected_variants_json)
+          ? job.expected_variants_json.map((v) => String(v?.bina_id || ""))
+          : []),
+      ].filter(Boolean)
+    )
+  );
+
+  let completedBinaIds: string[] = [];
+  let inProgressBinaIds: string[] = [];
+  if (binaIds.length > 0) {
+    const { data: lsRows } = await supabase
+      .from("listings")
+      .select("bina_id, pipeline_status, render_versions(status)")
+      .eq("agency_id", auth.operator.agencyId)
+      .in("bina_id", binaIds);
+
+    for (const row of lsRows ?? []) {
+      const bid = String(row.bina_id || "");
+      if (!bid) continue;
+      const rvs = Array.isArray(row.render_versions)
+        ? row.render_versions
+        : row.render_versions
+          ? [row.render_versions]
+          : [];
+      const hasCompleted = rvs.some((rv: { status?: string | null }) => rv?.status === "COMPLETED");
+      if (hasCompleted || row.pipeline_status === "DRAFT_READY" || row.pipeline_status === "DISPATCHED") {
+        completedBinaIds.push(bid);
+      } else {
+        inProgressBinaIds.push(bid);
+      }
+    }
+  }
+
   return NextResponse.json({
     ok: true,
     job,
@@ -59,5 +96,7 @@ export async function GET(request: Request) {
     expected_variants_json: Array.isArray(job?.expected_variants_json)
       ? job.expected_variants_json
       : [],
+    completed_bina_ids: completedBinaIds,
+    in_progress_bina_ids: inProgressBinaIds,
   });
 }

@@ -130,6 +130,7 @@ def build_structured_prompt(job: dict[str, Any]) -> str:
             "Requirements:\n"
             "- MULTI-STYLE ROUTING: For EACH item in Expected Variants JSON, read and follow its exact assigned `skill_name` / `renderer_version` (`reel-studio-v8`, `diorama-doc-25d`, or future registered style).\n"
             "- STRICT STYLE LOCK: Preserve the core visual language of the assigned skill. NEVER invent a different video style. Apply ONLY the bounded `creative_brief` parameters (`format_blueprint`, `hook_archetype`, `pacing_bucket`, `cta_style`, `scene_count_target`, `motion_profile`, `caption_style`, `tts_speed`, `script_angle`, `cta_prompt`).\n"
+            "- LIVE PROGRESS UPDATES: Update `public.info_video_jobs.stage` (and `stage_updated_at`) for `job_id` as you progress through each step: `TTS` -> `RENDER` -> `QA` -> `UPLOAD` -> `COMPLETED` (or `FAILED` on error) so the dashboard live stepper stays accurate.\n"
             "- AUTONOMOUS SCRIPTING: Write the complete Azerbaijani voiceover script yourself to match the topic + `script_angle` + `hook_archetype` + `cta_prompt`.\n"
             "- Reuse WAV/SFX cache under C:\\Users\\HP\\BakuEstate-AI\\data\\output\\info_cache\\<bina_id>\\<platform_variant>\\\n"
             f"- Check ElevenLabs remaining quota >= {min_quota} chars before batch TTS (variant_count={variant_count}).\n"

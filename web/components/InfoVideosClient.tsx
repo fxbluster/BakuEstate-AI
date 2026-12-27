@@ -1,19 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
   Clapperboard,
   Clock,
   Dna,
   ExternalLink,
+  Film,
   Layers,
+  Loader2,
+  Mic,
   Play,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
+  Upload,
 } from "lucide-react";
 import type {
   CreativePlaybook,
@@ -139,7 +148,11 @@ export function InfoVideosClient({
   registeredStyles?: RegisteredInfoStyleCard[];
   memberRole: string | null;
 }) {
+  const router = useRouter();
   const [jobs, setJobs] = useState<InfoVideoJobRow[]>(initialJobs);
+  const [completedBinaIds, setCompletedBinaIds] = useState<string[]>([]);
+  const [inProgressBinaIds, setInProgressBinaIds] = useState<string[]>([]);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [platformFilter, setPlatformFilter] = useState<string>("ALL");
   const [activeVersionId, setActiveVersionId] = useState<string>(
     initialActiveVersionId
@@ -160,6 +173,58 @@ export function InfoVideosClient({
   const quarantineCount = quarantinedMutations.length + quarantinedRefs.length;
 
   const latestJob = jobs[0] ?? null;
+  const activeBatchJob =
+    jobs.find((j) => j.status === "RUNNING" || j.status === "PENDING") ?? null;
+
+  // Live poll /api/info-videos/status every 8s while a batch is queued or running.
+  useEffect(() => {
+    if (!activeBatchJob) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch(
+          `/api/info-videos/status?date=${encodeURIComponent(activeBatchJob.target_date_baku)}`,
+          { cache: "no-store" }
+        );
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          job?: InfoVideoJobRow | null;
+          completed_bina_ids?: string[];
+          in_progress_bina_ids?: string[];
+        };
+        if (cancelled || !json.ok) return;
+        setNowMs(Date.now());
+        if (Array.isArray(json.completed_bina_ids)) {
+          setCompletedBinaIds(json.completed_bina_ids);
+        }
+        if (Array.isArray(json.in_progress_bina_ids)) {
+          setInProgressBinaIds(json.in_progress_bina_ids);
+        }
+        if (json.job) {
+          const updatedJob = json.job;
+          setJobs((prev) =>
+            prev.map((j) => (j.id === updatedJob.id ? updatedJob : j))
+          );
+          if (
+            updatedJob.status === "COMPLETED" &&
+            activeBatchJob.status !== "COMPLETED"
+          ) {
+            router.refresh();
+          }
+        }
+      } catch {
+        // Ignore transient network hiccups during polling.
+      }
+    };
+    void poll();
+    const id = window.setInterval(() => {
+      void poll();
+    }, 8_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [activeBatchJob?.id, activeBatchJob?.status, activeBatchJob?.target_date_baku, router]);
 
   const filteredVideos = useMemo(() => {
     if (platformFilter === "ALL") return videos;
@@ -502,6 +567,137 @@ export function InfoVideosClient({
           </div>
           <span className="font-mono text-xs text-[#9CA29C]">{jobs.length} job</span>
         </div>
+
+        {/* Live Stepper (mirrors dashboard LiveRenderPipeline) */}
+        {latestJob &&
+          (latestJob.status === "PENDING" ||
+            latestJob.status === "RUNNING" ||
+            latestJob.status === "COMPLETED") && (() => {
+            const rawStage = String(latestJob.stage || "QUEUED").toUpperCase();
+            const isDone = latestJob.status === "COMPLETED" || rawStage === "COMPLETED";
+            const isRunning = latestJob.status === "RUNNING" && !isDone;
+            const steps = [
+              { key: "QUEUED", label: "Növbədə", Icon: Clock },
+              { key: "TTS", label: "Ssenari və səs", Icon: Mic },
+              { key: "RENDER", label: "Montaj və render", Icon: Film },
+              { key: "QA", label: "QA yoxlama", Icon: ShieldCheck },
+              { key: "UPLOAD", label: "Yükləmə", Icon: Upload },
+              { key: "COMPLETED", label: "Hazırdır", Icon: CheckCircle2 },
+            ];
+            let activeIdx = 0;
+            if (isDone) activeIdx = 5;
+            else if (rawStage === "UPLOAD") activeIdx = 4;
+            else if (rawStage === "QA") activeIdx = 3;
+            else if (rawStage === "RENDER") activeIdx = 2;
+            else if (rawStage === "TTS" || rawStage === "REF_EXTRACT" || isRunning) activeIdx = 1;
+
+            const variants = Array.isArray(latestJob.expected_variants_json)
+              ? latestJob.expected_variants_json
+              : [];
+            const doneSet = new Set(completedBinaIds);
+            const progSet = new Set(inProgressBinaIds);
+            const hbMs = latestJob.heartbeat_at ? Date.parse(latestJob.heartbeat_at) : NaN;
+            const hbAgoSec = Number.isFinite(hbMs)
+              ? Math.max(0, Math.round((nowMs - hbMs) / 1000))
+              : null;
+
+            return (
+              <div
+                className="rounded-xl border border-white/[0.10] bg-black/25 p-4 space-y-3"
+                aria-live="polite"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {variants.map((v, idx) => {
+                      const bid = String(v.bina_id || "");
+                      const vDone = isDone || doneSet.has(bid);
+                      const vProg = !vDone && progSet.has(bid);
+                      const styleName =
+                        v.renderer_version ||
+                        v.creative_brief?.renderer_version ||
+                        "reel-studio-v8";
+                      return (
+                        <div key={`${bid}-${idx}`} className="flex items-center gap-2">
+                          {idx > 0 && (
+                            <ArrowRight
+                              className="h-3 w-3 shrink-0 text-white/25"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span
+                            className={`inline-flex items-center gap-1.5 border-b pb-1 font-mono text-[11px] ${
+                              vDone
+                                ? "border-emerald-500/60 text-emerald-300 font-medium"
+                                : vProg || (isRunning && idx === doneSet.size)
+                                  ? "border-[#E5B968] text-[#F3D999] font-semibold"
+                                  : "border-transparent text-[#8E969E]"
+                            }`}
+                          >
+                            {vDone ? (
+                              <Check className="h-3 w-3" />
+                            ) : vProg || (isRunning && idx === doneSet.size) ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : null}
+                            <span>{bid}</span>
+                            <span className="text-[10px] opacity-70">· {styleName}</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-2 font-mono text-[10.5px] text-[#9CA29C]">
+                    {isRunning && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-emerald-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span>
+                          Canlı{hbAgoSec !== null ? ` · ${hbAgoSec}s əvvəl` : ""}
+                        </span>
+                      </span>
+                    )}
+                    <span>
+                      {doneSet.size}/{variants.length || 3} hazır
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {steps.map((step, idx) => {
+                    const StepIcon = step.Icon;
+                    const stepDone = isDone || idx < activeIdx;
+                    const stepCurrent = !isDone && idx === activeIdx;
+                    return (
+                      <div key={step.key} className="flex items-center gap-2">
+                        {idx > 0 && (
+                          <ArrowRight
+                            className="h-3 w-3 shrink-0 text-white/25"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                            stepDone
+                              ? "border-emerald-400/30 bg-emerald-400/[0.10] text-emerald-300"
+                              : stepCurrent
+                                ? "border-[#E5B968]/50 bg-[#E5B968]/15 text-[#F3D999] font-semibold"
+                                : "border-white/[0.08] bg-white/[0.03] text-[#8E969E]"
+                          }`}
+                        >
+                          {stepDone ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          ) : stepCurrent && isRunning ? (
+                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                          ) : (
+                            <StepIcon className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span>{step.label}</span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
         {jobs.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.03] p-6 text-center text-xs text-[#AEB6BE]">
