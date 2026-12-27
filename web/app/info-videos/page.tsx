@@ -3,6 +3,10 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getDemoInfoVideosProps, isLocalDemoMode } from "@/lib/local-demo-data";
 import { getOperationalBakuDateParts } from "@/lib/growth-roadmap";
 import {
+  INFO_STYLE_REGISTRY,
+  summarizeInfoPerformance,
+} from "@/lib/info-style-director";
+import {
   InfoVideosClient,
   type InfoEngineHealth,
   type InfoVideoItem,
@@ -50,7 +54,8 @@ export default async function InfoVideosPage() {
 
   const agencyId = member?.agency_id ?? null;
 
-  const [jobsRes, listingsRes, genomesRes, settingsRes] = await Promise.all([
+  const [jobsRes, listingsRes, genomesRes, settingsRes, stylePerformance] =
+    await Promise.all([
     agencyId
       ? supabase
           .from("info_video_jobs")
@@ -88,6 +93,9 @@ export default async function InfoVideosPage() {
           .eq("agency_id", agencyId)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    agencyId
+      ? summarizeInfoPerformance(supabase, agencyId).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const jobs = (jobsRes.data as InfoVideoJobRow[] | null) ?? [];
@@ -218,6 +226,15 @@ export default async function InfoVideosPage() {
       infoQuarantine={infoQuarantine}
       infoMacroGenLift={infoMacroGenLift}
       infoEngineHealth={nicheRules.info_engine_health ?? null}
+      stylePerformance={stylePerformance}
+      registeredStyles={INFO_STYLE_REGISTRY.map((s) => ({
+        id: s.id,
+        label: s.label,
+        short_label: s.short_label,
+        description: s.description,
+        min_scenes: s.bounds.min_scenes,
+        max_scenes: s.bounds.max_scenes,
+      }))}
       memberRole={member?.role ?? null}
     />
   );

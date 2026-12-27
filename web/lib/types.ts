@@ -641,11 +641,34 @@ export type InfoVideoJobStage =
   | "COMPLETED"
   | "FAILED";
 
+export interface InfoCreativeBrief {
+  renderer_version: string;
+  skill_name: string;
+  style_label: string;
+  format_blueprint: InfoFormatBlueprint;
+  hook_archetype: InfoHookArchetype;
+  pacing_bucket: InfoPacingBucket;
+  cta_style: InfoCtaStyle;
+  scene_count_target: number;
+  motion_profile: string;
+  caption_style: string;
+  tts_speed: number;
+  script_angle?: string | null;
+  cta_prompt?: string | null;
+  director_reason?: string | null;
+  arm_role?: "CHAMPION" | "CHALLENGER" | "EXPLORE" | "BASELINE_FALLBACK";
+}
+
 export interface InfoExpectedVariantSpec {
   bina_id: string;
+  niche?: ActiveChannelNiche;
   platform_variant: InfoPlatformVariant;
+  renderer_version?: string;
+  skill_name?: string;
   genome_id?: string | null;
   genome_spec_hash?: string | null;
+  arm_role?: "CHAMPION" | "CHALLENGER" | "EXPLORE" | "BASELINE_FALLBACK";
+  creative_brief?: InfoCreativeBrief | null;
 }
 
 export interface VideoGenomeRow {

@@ -19,7 +19,17 @@ import type {
   CreativePlaybook,
   InfoMacroGenLiftRow,
 } from "./AdaptiveEvolutionPanel";
+import type { InfoPerformanceSummary } from "@/lib/info-style-director";
 import type { InfoQuarantineMap, InfoVideoJobRow } from "@/lib/types";
+
+export interface RegisteredInfoStyleCard {
+  id: string;
+  label: string;
+  short_label: string;
+  description: string;
+  min_scenes: number;
+  max_scenes: number;
+}
 
 export interface InfoVideoGenomeSummary {
   id: string;
@@ -112,6 +122,8 @@ export function InfoVideosClient({
   infoQuarantine,
   infoMacroGenLift,
   infoEngineHealth,
+  stylePerformance = null,
+  registeredStyles = [],
   memberRole,
 }: {
   todayBaku: string;
@@ -123,6 +135,8 @@ export function InfoVideosClient({
   infoQuarantine: InfoQuarantineMap;
   infoMacroGenLift: InfoMacroGenLiftRow[];
   infoEngineHealth: InfoEngineHealth | null;
+  stylePerformance?: InfoPerformanceSummary | null;
+  registeredStyles?: RegisteredInfoStyleCard[];
   memberRole: string | null;
 }) {
   const [jobs, setJobs] = useState<InfoVideoJobRow[]>(initialJobs);
@@ -357,6 +371,123 @@ export function InfoVideosClient({
           )}
         </div>
       </section>
+
+      {/* Registered Styles & TikTok vs Instagram Performance */}
+      {registeredStyles.length > 0 && (
+        <section className="exec-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-white">
+                AI Rejissor · Aktiv Tərzlər &amp; Platforma Nəticəsi
+              </h2>
+              <p className="text-xs text-[#AEB6BE]">
+                Tərzlər kilidli qalır — AI yalnız kadr sayı, animasiya, hook və CTA parametrlərini TikTok/Instagram nəticəsinə görə tənzimləyir.
+              </p>
+            </div>
+            <span className="font-mono text-xs text-[#9CA29C]">
+              {registeredStyles.length} tərz · {stylePerformance?.total_published_info_videos ?? 0} paylaşım
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {registeredStyles.map((st) => {
+              const tt = stylePerformance?.by_style_platform.find(
+                (r) => r.renderer_version === st.id && r.platform === "TIKTOK"
+              );
+              const ig = stylePerformance?.by_style_platform.find(
+                (r) => r.renderer_version === st.id && r.platform === "INSTAGRAM_REELS"
+              );
+              return (
+                <div
+                  key={st.id}
+                  className="rounded-xl border border-white/[0.09] bg-white/[0.03] p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-white">
+                          {st.label}
+                        </span>
+                        <span className="rounded-md border border-[#E5B968]/30 bg-[#E5B968]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#F3D999]">
+                          {st.id}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11.5px] text-[#AEB6BE] leading-snug">
+                        {st.description}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-[10.5px] text-[#8E969E]">
+                      {st.min_scenes}–{st.max_scenes} kadr
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
+                    <div className="rounded-lg border border-cyan-400/20 bg-cyan-500/[0.06] px-2.5 py-2">
+                      <div className="text-cyan-200 font-semibold">TikTok</div>
+                      {tt ? (
+                        <div className="mt-0.5 text-[#D2D7DC]">
+                          {tt.avg_views} baxış · {tt.avg_watch_sec ?? "—"}s · {tt.avg_comments} şərh
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 text-[#8E969E]">Hələ data yoxdur</div>
+                      )}
+                    </div>
+                    <div className="rounded-lg border border-fuchsia-400/20 bg-fuchsia-500/[0.06] px-2.5 py-2">
+                      <div className="text-fuchsia-200 font-semibold">Instagram</div>
+                      {ig ? (
+                        <div className="mt-0.5 text-[#D2D7DC]">
+                          {ig.avg_views} baxış · {ig.avg_saves} save · {ig.avg_comments} şərh
+                        </div>
+                      ) : (
+                        <div className="mt-0.5 text-[#8E969E]">Hələ data yoxdur</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {latestJob &&
+            Array.isArray(latestJob.expected_variants_json) &&
+            latestJob.expected_variants_json.some((v) => v.creative_brief) && (
+              <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#F3D999]">
+                  Son Batch AI Rejissor Qərarları ({latestJob.target_date_baku})
+                </div>
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                  {latestJob.expected_variants_json.map((v, idx) => {
+                    const cb = v.creative_brief;
+                    if (!cb) return null;
+                    return (
+                      <div
+                        key={`${v.bina_id}-${idx}`}
+                        className="rounded-lg border border-white/[0.08] bg-black/25 p-2.5 text-[11px] space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-mono font-semibold text-white">
+                            {v.bina_id}
+                          </span>
+                          <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-[#8CC4FF]">
+                            {cb.renderer_version}
+                          </span>
+                        </div>
+                        <div className="font-mono text-[10px] text-[#9CA29C]">
+                          {cb.scene_count_target} kadr · {cb.hook_archetype} · {cb.cta_style}
+                        </div>
+                        {cb.director_reason && (
+                          <p className="text-[11px] text-[#D2D7DC] leading-snug">
+                            {cb.director_reason}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+        </section>
+      )}
 
       {/* Jobs Queue */}
       <section className="exec-card p-5 space-y-4">

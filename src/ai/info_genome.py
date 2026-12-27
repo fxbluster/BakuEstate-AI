@@ -13,6 +13,10 @@ from typing import Any, Dict, List, Literal, Optional, Union
 from pydantic import BaseModel, Field
 
 PlatformVariant = Literal["SHARED", "INSTAGRAM_REELS", "TIKTOK"]
+REGISTERED_INFO_STYLES = (
+    "reel-studio-v8",
+    "diorama-doc-25d",
+)
 FormatBlueprint = Literal[
     "myth_bust",
     "price_breakdown",

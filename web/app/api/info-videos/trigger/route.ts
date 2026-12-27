@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireOperator } from "@/lib/auth/resolve-operator";
 import { getOperationalBakuDateParts } from "@/lib/growth-roadmap";
+import { decideInfoBatchPlan } from "@/lib/info-style-director";
 import { selectFreshInfoTopics } from "@/lib/info-topics";
 import { ACTIVE_CHANNEL_NICHES } from "@/lib/niche-router";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -144,12 +145,12 @@ export async function POST(request: Request) {
     recentUsage,
   });
 
-  const expectedVariants: InfoExpectedVariantSpec[] = topics.map((topic) => ({
-    bina_id: topic.bina_id,
-    platform_variant: "SHARED",
-    genome_id: null,
-    genome_spec_hash: null,
-  }));
+  const { expectedVariants } = await decideInfoBatchPlan({
+    supabase,
+    agencyId,
+    targetDateBaku,
+    topics,
+  });
 
   const nowIso = new Date().toISOString();
 

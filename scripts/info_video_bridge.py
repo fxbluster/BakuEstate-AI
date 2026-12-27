@@ -107,13 +107,30 @@ def build_structured_prompt(job: dict[str, Any]) -> str:
         expected_variants = job.get("expected_variants_json") or []
         variant_count = max(1, len(expected_variants) or len(safe_topics))
         min_quota = max(1600, variant_count * 600)
+        assigned_skills = sorted(
+            {
+                str(
+                    v.get("skill_name")
+                    or v.get("renderer_version")
+                    or (v.get("creative_brief") or {}).get("skill_name")
+                    or "reel-studio-v8"
+                )
+                for v in expected_variants
+                if isinstance(v, dict)
+            }
+            or {"reel-studio-v8"}
+        )
+        skills_str = ", ".join(f"`{s}`" for s in assigned_skills)
         return (
-            "Generate BakuEstate-AI Phase 2 Info Day videos using the `reel-studio-v8` skill.\n"
+            f"Generate BakuEstate-AI Phase 2 Info Day videos using the assigned style skill(s): {skills_str}.\n"
             f"contract_version: {contract_version}\n"
             f"job_id: {job.get('id')}\n"
             f"agency_id: {agency_id}\n"
             f"target_date_baku: {job.get('target_date_baku')}\n"
             "Requirements:\n"
+            "- MULTI-STYLE ROUTING: For EACH item in Expected Variants JSON, read and follow its exact assigned `skill_name` / `renderer_version` (`reel-studio-v8`, `diorama-doc-25d`, or future registered style).\n"
+            "- STRICT STYLE LOCK: Preserve the core visual language of the assigned skill. NEVER invent a different video style. Apply ONLY the bounded `creative_brief` parameters (`format_blueprint`, `hook_archetype`, `pacing_bucket`, `cta_style`, `scene_count_target`, `motion_profile`, `caption_style`, `tts_speed`, `script_angle`, `cta_prompt`).\n"
+            "- AUTONOMOUS SCRIPTING: Write the complete Azerbaijani voiceover script yourself to match the topic + `script_angle` + `hook_archetype` + `cta_prompt`.\n"
             "- Reuse WAV/SFX cache under C:\\Users\\HP\\BakuEstate-AI\\data\\output\\info_cache\\<bina_id>\\<platform_variant>\\\n"
             f"- Check ElevenLabs remaining quota >= {min_quota} chars before batch TTS (variant_count={variant_count}).\n"
             "- Run deterministic QA via critic_gate.py (--mode pre and --mode post); max 2 repair retries before BASELINE_FALLBACK.\n"
@@ -121,7 +138,7 @@ def build_structured_prompt(job: dict[str, Any]) -> str:
             "- Keep top bar below y=204px (or right margin >= 196px) to clear the watermark.\n"
             "- Upload via publish_info_bundle.py --agency-id "
             f"{agency_id} --variant-key <SHARED|INSTAGRAM_REELS|TIKTOK> --genome-json <path> --qa-report <path> "
-            f"--variant-count {variant_count}.\n"
+            f"--variant-count {variant_count} (include `renderer_version` and `genome_id` from Expected Variants JSON).\n"
             "Expected Variants JSON:\n"
             f"{json.dumps(expected_variants, ensure_ascii=False, indent=2)}\n"
             "Topics JSON:\n"
