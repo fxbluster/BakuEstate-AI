@@ -61,8 +61,8 @@ export async function GET(request: Request) {
     )
   );
 
-  let completedBinaIds: string[] = [];
-  let inProgressBinaIds: string[] = [];
+  const completedBinaIds: string[] = [];
+  const inProgressBinaIds: string[] = [];
   if (binaIds.length > 0) {
     const { data: lsRows } = await supabase
       .from("listings")
