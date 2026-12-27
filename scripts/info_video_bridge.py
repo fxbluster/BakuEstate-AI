@@ -292,6 +292,91 @@ def create_antigravity_conversation(
     return str(conv_id)
 
 
+def _detect_single_variant_stage(
+    bina_id: str,
+    platform_variant: str,
+    *,
+    is_db_completed: bool,
+    scratch_root: Path | None = None,
+) -> tuple[str, str]:
+    """Deterministically infer real pipeline stage from DB + disk artifacts (zero LLM reliance)."""
+    if is_db_completed:
+        return "COMPLETED", "Yükləndi və hazırdır"
+    var_dir = INFO_CACHE_ROOT / bina_id / platform_variant
+    if var_dir.is_dir():
+        if any(var_dir.glob("*.watermarked.mp4")) or any(var_dir.glob("*.done.json")):
+            return "UPLOAD", "Su nişanlı video hazırdır · yüklənir"
+        if (var_dir / "qa_report.json").is_file():
+            return "QA", "QA hesabatı yoxlanılır"
+        if (var_dir / f"{bina_id}.raw.mp4").is_file():
+            try:
+                mb = (var_dir / f"{bina_id}.raw.mp4").stat().st_size / (1024 * 1024)
+                return "RENDER", f"Render hazırdır ({mb:.1f} MB)"
+            except OSError:
+                return "RENDER", "Render edilir"
+        if (var_dir / "el" / "full_single.wav").is_file() or (var_dir / "align.json").is_file():
+            return "TTS", "Səs və sinxronizasiya hazırdır"
+    if scratch_root and scratch_root.is_dir():
+        idx_part = bina_id.rsplit("-", 1)[-1]
+        cand_dir = scratch_root / f"info_{idx_part}_build"
+        if cand_dir.is_dir():
+            if any(cand_dir.glob("qa_*sheet*.jpg")):
+                return "QA", "Vizual QA kadrları yoxlanılır"
+            if any(cand_dir.glob("*.raw.mp4")) or any(cand_dir.glob("chunk_*.mp4")):
+                return "RENDER", "Video kadrları render olunur"
+            if (cand_dir / "audio.wav").is_file() or (cand_dir / "audio_raw.wav").is_file():
+                return "TTS", "Ssenari və səs hazırdır"
+    return "QUEUED", "Hazırlıq başlayır"
+
+
+def _compute_variant_stages(
+    expected_variants: list[dict[str, Any]],
+    expected_bina_ids: list[str],
+    done_db_bina_ids: set[str],
+    conv_id: str | None = None,
+) -> dict[str, dict[str, str]]:
+    scratch_root: Path | None = None
+    if conv_id:
+        cand = Path.home() / ".gemini" / "antigravity" / "brain" / conv_id / "scratch"
+        if cand.is_dir():
+            scratch_root = cand
+    items = (
+        [
+            (str(v["bina_id"]), str(v.get("platform_variant") or "SHARED"))
+            for v in expected_variants
+            if isinstance(v, dict) and v.get("bina_id")
+        ]
+        if expected_variants
+        else [(bid, "SHARED") for bid in expected_bina_ids]
+    )
+    now_iso = utc_now_iso()
+    stages: dict[str, dict[str, str]] = {}
+    for bid, p_var in items:
+        st, note = _detect_single_variant_stage(
+            bid,
+            p_var,
+            is_db_completed=(bid in done_db_bina_ids),
+            scratch_root=scratch_root,
+        )
+        stages[bid] = {"stage": st, "updated_at": now_iso, "note": note}
+    return stages
+
+
+def _dominant_stage(stage_map: dict[str, dict[str, str]]) -> str:
+    order = ["QUEUED", "TTS", "RENDER", "QA", "UPLOAD", "COMPLETED"]
+    if not stage_map:
+        return "QUEUED"
+    vals = [str(v.get("stage") or "QUEUED").upper() for v in stage_map.values()]
+    if all(v == "COMPLETED" for v in vals):
+        return "COMPLETED"
+    best = max(
+        (v for v in vals if v in order),
+        key=lambda v: order.index(v),
+        default="QUEUED",
+    )
+    return best
+
+
 def _done_marker_exists(bina_id: str) -> bool:
     return (INFO_CACHE_ROOT / bina_id / f"{bina_id}.done.json").is_file()
 
@@ -365,6 +450,7 @@ def process_single_job(
 
     started_mono = time.monotonic()
     last_hb_mono = started_mono
+    last_stage_sig = ""
     warned_mismatches: set[tuple[str, str, str]] = set()
 
     expected_keys = [
@@ -420,6 +506,28 @@ def process_single_job(
                         p_var,
                     )
                     warned_mismatches.add(key)
+            done_db_bina_ids = {b for (b, _p, _g) in done_db_variants}
+            auto_stages = _compute_variant_stages(
+                expected_variants, expected_bina_ids, done_db_bina_ids, conv_id=conv_id
+            )
+            stage_sig = json.dumps(
+                {k: (v["stage"], v["note"]) for k, v in sorted(auto_stages.items())},
+                ensure_ascii=False,
+            )
+            if stage_sig != last_stage_sig:
+                dom_stage = _dominant_stage(auto_stages)
+                sb.update_job_fenced(
+                    job_id,
+                    worker_id,
+                    {
+                        "stage": dom_stage,
+                        "stage_updated_at": utc_now_iso(),
+                        "variant_stages_json": auto_stages,
+                        "heartbeat_at": utc_now_iso(),
+                    },
+                )
+                last_stage_sig = stage_sig
+                last_hb_mono = time.monotonic()
         elif is_v2:
             done_db = sb.completed_bina_ids(agency_id, expected_bina_ids)
             if all(bid in done_db for bid in expected_bina_ids):
