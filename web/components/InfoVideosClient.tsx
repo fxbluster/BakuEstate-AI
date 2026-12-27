@@ -152,6 +152,7 @@ export function InfoVideosClient({
   );
   const [triggerBusy, setTriggerBusy] = useState<string | null>(null);
   const [rollbackBusy, setRollbackBusy] = useState(false);
+  const [previewVideo, setPreviewVideo] = useState<InfoVideoItem | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
@@ -993,15 +994,14 @@ export function InfoVideosClient({
 
                   <div className="flex items-center gap-2 border-t border-white/[0.10] pt-3">
                     {video.video_cdn_url && (
-                      <a
-                        href={video.video_cdn_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => setPreviewVideo(video)}
                         className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E5B968]/35 bg-[#E5B968]/[0.12] px-3 py-1.5 text-xs font-semibold text-[#F3D999] hover:bg-[#E5B968]/22 transition"
                       >
                         <Play className="h-3.5 w-3.5" />
                         Videoya bax
-                      </a>
+                      </button>
                     )}
                     <Link
                       href={`/listings/${video.bina_id}`}
@@ -1101,6 +1101,65 @@ export function InfoVideosClient({
           )}
         </section>
       </div>
+      {previewVideo && previewVideo.video_cdn_url && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewVideo(null)}
+        >
+          <div
+            className="relative flex w-full max-w-[420px] flex-col gap-3 rounded-2xl border border-white/[0.14] bg-[#14171B] p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-white">
+                  {previewVideo.title}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-[#9CA29C]">
+                  {previewVideo.bina_id}
+                  {previewVideo.genome?.renderer_version
+                    ? ` · ${previewVideo.genome.renderer_version}`
+                    : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewVideo(null)}
+                className="rounded-lg border border-white/[0.12] bg-white/[0.06] px-2.5 py-1 text-xs font-semibold text-[#D2D7DC] hover:bg-white/[0.12]"
+              >
+                Bağla
+              </button>
+            </div>
+            <div className="overflow-hidden rounded-xl border border-white/[0.10] bg-black aspect-[9/16] max-h-[72vh] mx-auto w-full">
+              <video
+                src={previewVideo.video_cdn_url}
+                poster={previewVideo.cover_url ?? undefined}
+                controls
+                autoPlay
+                playsInline
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/listings/${previewVideo.bina_id}`}
+                className="exec-btn-primary flex-1 justify-center py-2 text-xs font-semibold"
+              >
+                Video Studiyasında aç
+              </Link>
+              <a
+                href={previewVideo.video_cdn_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="exec-btn-secondary py-2 px-3 text-xs font-semibold"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Yeni tab
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
