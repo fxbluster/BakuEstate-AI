@@ -96,6 +96,10 @@ export async function GET(request: Request) {
     expected_variants_json: Array.isArray(job?.expected_variants_json)
       ? job.expected_variants_json
       : [],
+    variant_stages_json:
+      job?.variant_stages_json && typeof job.variant_stages_json === "object"
+        ? job.variant_stages_json
+        : {},
     completed_bina_ids: completedBinaIds,
     in_progress_bina_ids: inProgressBinaIds,
   });

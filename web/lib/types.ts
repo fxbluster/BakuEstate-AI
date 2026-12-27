@@ -737,6 +737,10 @@ export interface InfoVideoJobRow {
   stage?: InfoVideoJobStage | string;
   stage_updated_at?: string | null;
   expected_variants_json?: InfoExpectedVariantSpec[];
+  variant_stages_json?: Record<
+    string,
+    { stage: string; updated_at?: string; note?: string }
+  >;
   error_code?: string | null;
   requested_niches: ActiveChannelNiche[];
   topics_json: InfoVideoTopicSpec[];

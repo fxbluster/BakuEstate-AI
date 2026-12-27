@@ -5,24 +5,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowRight,
-  Check,
   CheckCircle2,
   Clapperboard,
   Clock,
   Dna,
   ExternalLink,
-  Film,
-  Layers,
   Loader2,
-  Mic,
   Play,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
-  Upload,
 } from "lucide-react";
 import type {
   CreativePlaybook,
@@ -568,85 +561,87 @@ export function InfoVideosClient({
           <span className="font-mono text-xs text-[#9CA29C]">{jobs.length} job</span>
         </div>
 
-        {/* Live Stepper (mirrors dashboard LiveRenderPipeline) */}
+        {/* Parallel Per-Video Progress Cards (no misleading linear sequence) */}
         {latestJob &&
           (latestJob.status === "PENDING" ||
             latestJob.status === "RUNNING" ||
             latestJob.status === "COMPLETED") && (() => {
-            const rawStage = String(latestJob.stage || "QUEUED").toUpperCase();
-            const isDone = latestJob.status === "COMPLETED" || rawStage === "COMPLETED";
-            const isRunning = latestJob.status === "RUNNING" && !isDone;
-            const steps = [
-              { key: "QUEUED", label: "Növbədə", Icon: Clock },
-              { key: "TTS", label: "Ssenari və səs", Icon: Mic },
-              { key: "RENDER", label: "Montaj və render", Icon: Film },
-              { key: "QA", label: "QA yoxlama", Icon: ShieldCheck },
-              { key: "UPLOAD", label: "Yükləmə", Icon: Upload },
-              { key: "COMPLETED", label: "Hazırdır", Icon: CheckCircle2 },
-            ];
-            let activeIdx = 0;
-            if (isDone) activeIdx = 5;
-            else if (rawStage === "UPLOAD") activeIdx = 4;
-            else if (rawStage === "QA") activeIdx = 3;
-            else if (rawStage === "RENDER") activeIdx = 2;
-            else if (rawStage === "TTS" || rawStage === "REF_EXTRACT" || isRunning) activeIdx = 1;
-
+            const batchDone = latestJob.status === "COMPLETED";
+            const batchRunning = latestJob.status === "RUNNING" && !batchDone;
             const variants = Array.isArray(latestJob.expected_variants_json)
               ? latestJob.expected_variants_json
               : [];
             const doneSet = new Set(completedBinaIds);
             const progSet = new Set(inProgressBinaIds);
+            const stageMap =
+              latestJob.variant_stages_json &&
+              typeof latestJob.variant_stages_json === "object"
+                ? latestJob.variant_stages_json
+                : {};
             const hbMs = latestJob.heartbeat_at ? Date.parse(latestJob.heartbeat_at) : NaN;
             const hbAgoSec = Number.isFinite(hbMs)
               ? Math.max(0, Math.round((nowMs - hbMs) / 1000))
               : null;
 
+            const SEGMENTS = [
+              { key: "TTS", label: "Səs" },
+              { key: "RENDER", label: "Render" },
+              { key: "QA", label: "QA" },
+              { key: "UPLOAD", label: "Yükləmə" },
+              { key: "COMPLETED", label: "Hazır" },
+            ] as const;
+
+            const stageToIdx = (st: string | null): number => {
+              switch (st) {
+                case "TTS":
+                case "REF_EXTRACT":
+                  return 0;
+                case "RENDER":
+                  return 1;
+                case "QA":
+                  return 2;
+                case "UPLOAD":
+                  return 3;
+                case "COMPLETED":
+                  return 4;
+                default:
+                  return -1;
+              }
+            };
+
+            const stageLabel = (st: string | null, isFailed: boolean): string => {
+              if (isFailed) return "Xəta";
+              switch (st) {
+                case "COMPLETED":
+                  return "Hazır";
+                case "UPLOAD":
+                  return "Yüklənir";
+                case "QA":
+                  return "QA yoxlama";
+                case "RENDER":
+                  return "Render edilir";
+                case "TTS":
+                case "REF_EXTRACT":
+                  return "Ssenari & səs";
+                case "QUEUED":
+                  return "Növbədə";
+                default:
+                  return batchRunning ? "Paralel işlənir" : "Növbədə";
+              }
+            };
+
+            const doneCount = variants.filter((v) => {
+              const bid = String(v.bina_id || "");
+              const st = String(stageMap[bid]?.stage || "").toUpperCase();
+              return batchDone || doneSet.has(bid) || st === "COMPLETED";
+            }).length;
+
             return (
-              <div
-                className="rounded-xl border border-white/[0.10] bg-black/25 p-4 space-y-3"
-                aria-live="polite"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {variants.map((v, idx) => {
-                      const bid = String(v.bina_id || "");
-                      const vDone = isDone || doneSet.has(bid);
-                      const vProg = !vDone && progSet.has(bid);
-                      const styleName =
-                        v.renderer_version ||
-                        v.creative_brief?.renderer_version ||
-                        "reel-studio-v8";
-                      return (
-                        <div key={`${bid}-${idx}`} className="flex items-center gap-2">
-                          {idx > 0 && (
-                            <ArrowRight
-                              className="h-3 w-3 shrink-0 text-white/25"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span
-                            className={`inline-flex items-center gap-1.5 border-b pb-1 font-mono text-[11px] ${
-                              vDone
-                                ? "border-emerald-500/60 text-emerald-300 font-medium"
-                                : vProg || (isRunning && idx === doneSet.size)
-                                  ? "border-[#E5B968] text-[#F3D999] font-semibold"
-                                  : "border-transparent text-[#8E969E]"
-                            }`}
-                          >
-                            {vDone ? (
-                              <Check className="h-3 w-3" />
-                            ) : vProg || (isRunning && idx === doneSet.size) ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : null}
-                            <span>{bid}</span>
-                            <span className="text-[10px] opacity-70">· {styleName}</span>
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="flex items-center gap-2 font-mono text-[10.5px] text-[#9CA29C]">
-                    {isRunning && (
+              <div className="space-y-3" aria-live="polite">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                  <div className="flex items-center gap-2 text-[#AEB6BE]">
+                    <span>Paralel icra · {latestJob.target_date_baku}</span>
+                    {batchRunning && (
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2 py-0.5 text-emerald-300">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         <span>
@@ -654,43 +649,147 @@ export function InfoVideosClient({
                         </span>
                       </span>
                     )}
-                    <span>
-                      {doneSet.size}/{variants.length || 3} hazır
-                    </span>
                   </div>
+                  <span className="text-[#F3D999] font-semibold">
+                    {doneCount}/{variants.length || 3} video hazır
+                  </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {steps.map((step, idx) => {
-                    const StepIcon = step.Icon;
-                    const stepDone = isDone || idx < activeIdx;
-                    const stepCurrent = !isDone && idx === activeIdx;
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {variants.map((v, idx) => {
+                    const bid = String(v.bina_id || "");
+                    const entry = stageMap[bid];
+                    const rawStage = entry?.stage
+                      ? String(entry.stage).toUpperCase()
+                      : null;
+                    const vFailed = rawStage === "FAILED";
+                    const vDone =
+                      batchDone || doneSet.has(bid) || rawStage === "COMPLETED";
+                    const resolvedStage = vDone
+                      ? "COMPLETED"
+                      : rawStage && rawStage !== "QUEUED"
+                        ? rawStage
+                        : progSet.has(bid)
+                          ? "RENDER"
+                          : null;
+                    const activeIdx = stageToIdx(resolvedStage);
+                    const hasExactStage = activeIdx >= 0;
+                    const styleName =
+                      v.renderer_version ||
+                      v.creative_brief?.renderer_version ||
+                      "reel-studio-v8";
+
                     return (
-                      <div key={step.key} className="flex items-center gap-2">
-                        {idx > 0 && (
-                          <ArrowRight
-                            className="h-3 w-3 shrink-0 text-white/25"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
-                            stepDone
-                              ? "border-emerald-400/30 bg-emerald-400/[0.10] text-emerald-300"
-                              : stepCurrent
-                                ? "border-[#E5B968]/50 bg-[#E5B968]/15 text-[#F3D999] font-semibold"
-                                : "border-white/[0.08] bg-white/[0.03] text-[#8E969E]"
-                          }`}
-                        >
-                          {stepDone ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          ) : stepCurrent && isRunning ? (
-                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                          ) : (
-                            <StepIcon className="h-3.5 w-3.5 shrink-0" />
-                          )}
-                          <span>{step.label}</span>
-                        </span>
+                      <div
+                        key={`${bid}-${idx}`}
+                        className={`rounded-xl border p-3.5 space-y-2.5 transition-colors ${
+                          vDone
+                            ? "border-emerald-400/30 bg-emerald-400/[0.06]"
+                            : vFailed
+                              ? "border-rose-400/35 bg-rose-500/[0.08]"
+                              : batchRunning
+                                ? "border-[#E5B968]/30 bg-black/30"
+                                : "border-white/[0.09] bg-black/20"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-mono text-[12px] font-semibold text-white truncate">
+                              {bid}
+                            </div>
+                            <div className="mt-0.5 font-mono text-[10px] text-[#8CC4FF] truncate">
+                              {styleName}
+                            </div>
+                          </div>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                              vDone
+                                ? "border-emerald-400/35 bg-emerald-400/15 text-emerald-200"
+                                : vFailed
+                                  ? "border-rose-400/35 bg-rose-500/15 text-rose-200"
+                                  : batchRunning
+                                    ? "border-[#E5B968]/35 bg-[#E5B968]/15 text-[#F3D999]"
+                                    : "border-white/[0.12] bg-white/[0.05] text-[#9CA29C]"
+                            }`}
+                          >
+                            {vDone ? (
+                              <CheckCircle2 className="h-3 w-3" />
+                            ) : vFailed ? (
+                              <AlertTriangle className="h-3 w-3" />
+                            ) : batchRunning ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Clock className="h-3 w-3" />
+                            )}
+                            <span>{stageLabel(resolvedStage, vFailed)}</span>
+                          </span>
+                        </div>
+
+                        {/* 5-segment independent bar */}
+                        <div className="space-y-1">
+                          <div className="grid grid-cols-5 gap-1">
+                            {SEGMENTS.map((seg, sIdx) => {
+                              const segDone =
+                                vDone || (hasExactStage && sIdx < activeIdx);
+                              const segActive =
+                                !vDone &&
+                                !vFailed &&
+                                hasExactStage &&
+                                sIdx === activeIdx;
+                              return (
+                                <div
+                                  key={seg.key}
+                                  className={`h-1.5 rounded-full transition-all ${
+                                    vFailed
+                                      ? "bg-rose-400/40"
+                                      : segDone
+                                        ? "bg-emerald-400"
+                                        : segActive
+                                          ? "bg-[#E5B968] animate-pulse"
+                                          : !hasExactStage && batchRunning
+                                            ? "bg-white/[0.14] animate-pulse"
+                                            : "bg-white/[0.08]"
+                                  }`}
+                                />
+                              );
+                            })}
+                          </div>
+                          <div className="grid grid-cols-5 gap-1 text-[9.5px] font-mono text-center">
+                            {SEGMENTS.map((seg, sIdx) => {
+                              const segDone =
+                                vDone || (hasExactStage && sIdx < activeIdx);
+                              const segActive =
+                                !vDone &&
+                                !vFailed &&
+                                hasExactStage &&
+                                sIdx === activeIdx;
+                              return (
+                                <span
+                                  key={seg.key}
+                                  className={
+                                    segDone
+                                      ? "text-emerald-300"
+                                      : segActive
+                                        ? "text-[#F3D999] font-semibold"
+                                        : "text-[#7A828A]"
+                                  }
+                                >
+                                  {seg.label}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {entry?.note ? (
+                          <p className="text-[10.5px] text-[#C8D0D8] leading-snug truncate">
+                            {entry.note}
+                          </p>
+                        ) : !hasExactStage && batchRunning ? (
+                          <p className="text-[10.5px] text-[#8E969E] leading-snug">
+                            Cari mərhələ yeniləməsi gözlənilir...
+                          </p>
+                        ) : null}
                       </div>
                     );
                   })}
