@@ -143,9 +143,9 @@ def test_sample_gate_5_champ_3_chall_promotes_winner_with_median_outlier_resista
     )
     assert res["verdict"] == "PROMOTED"
     assert res["history"][-1]["outcome"] == "PROMOTED"
-    assert res["updated_state"]["GENERAL"]["champion"]["hook_type"] == "LOCATION_FIRST"
+    assert res["updated_state"]["GLOBAL"]["champion"]["hook_type"] == "LOCATION_FIRST"
     # Next test alternates to duration_bucket
-    assert res["updated_state"]["GENERAL"]["active_test"]["dimension"] == "duration_bucket"
+    assert res["updated_state"]["GLOBAL"]["active_test"]["dimension"] == "duration_bucket"
 
 
 def test_rejected_challenger_gets_21d_cooldown():
@@ -180,8 +180,8 @@ def test_rejected_challenger_gets_21d_cooldown():
     ]
     res = compute_adaptive_selection(pubs, channel_niche="GENERAL", prev_state=prev_state, now=now)
     assert res["verdict"] == "KEPT_CHAMPION"
-    assert res["updated_state"]["GENERAL"]["champion"]["hook_type"] == "PRICE_FIRST"
-    assert "hook_type:STORY_HOOK" in res["updated_state"]["GENERAL"]["cooldowns"]
+    assert res["updated_state"]["GLOBAL"]["champion"]["hook_type"] == "PRICE_FIRST"
+    assert "hook_type:STORY_HOOK" in res["updated_state"]["GLOBAL"]["cooldowns"]
 
 
 def test_tts_duration_bucket_and_hook_priority():
@@ -253,30 +253,31 @@ def test_replication_queue_explore_only_ttl_and_playbook_refresh():
                 "render_versions": {"ab_metadata": {"explore_mode": "EXPLOIT", "creative_tags": {"opener_type": "standard", "pacing_profile": "balanced", "concept_summary_az": "Base"}}},
             }
         )
-    # Winning EXPLORE video on AFFORDABLE (300 views vs 100 median = 3.0x)
-    pubs.append(
-        {
-            "channel": "TIKTOK",
-            "channel_niche": "AFFORDABLE",
-            "status": "PUBLISHED",
-            "published_at": (now - timedelta(hours=50)).isoformat(),
-            "views_count": 300,
-            "shares_count": 6,
-            "comments_count": 4,
-            "render_version_id": "rv-win-1",
-            "render_versions": {
-                "ab_metadata": {
-                    "explore_mode": "EXPLORE",
-                    "creative_tags": {
-                        "opener_type": "best_interior_question",
-                        "pacing_profile": "fast",
-                        "has_interactive_cta": True,
-                        "concept_summary_az": "Qonaq otağı + interaktiv sual",
-                    },
-                }
-            },
-        }
-    )
+    # 2 winning EXPLORE videos on AFFORDABLE sharing opener_type (300/280 views vs 100 median)
+    for j, views in enumerate((300, 280), start=1):
+        pubs.append(
+            {
+                "channel": "TIKTOK",
+                "channel_niche": "AFFORDABLE",
+                "status": "PUBLISHED",
+                "published_at": (now - timedelta(hours=50 + j)).isoformat(),
+                "views_count": views,
+                "shares_count": 6,
+                "comments_count": 4,
+                "render_version_id": f"rv-win-{j}",
+                "render_versions": {
+                    "ab_metadata": {
+                        "explore_mode": "EXPLORE",
+                        "creative_tags": {
+                            "opener_type": "best_interior_question",
+                            "pacing_profile": "fast",
+                            "has_interactive_cta": True,
+                            "concept_summary_az": "Qonaq otağı + interaktiv sual",
+                        },
+                    }
+                },
+            }
+        )
 
     prev_pb = {
         "version": 1,
@@ -298,10 +299,282 @@ def test_replication_queue_explore_only_ttl_and_playbook_refresh():
     # Expired IN_PROGRESS task marked EXPIRED
     expired_tasks = [t for t in pb["replication_queue"] if t["id"] == "expired-1"]
     assert expired_tasks and expired_tasks[0]["status"] == "EXPIRED"
-    # New replication tasks queued for GENERAL & LUXURY
+    # New replication tasks queued for GENERAL & LUXURY with 14d TTL
     pending_targets = {t["target_niche"] for t in pb["replication_queue"] if t["status"] == "PENDING"}
     assert pending_targets == {"GENERAL", "LUXURY"}
-    assert "rv-win-1" in pb["replicated_source_ids"]
-    # 15 matured videos triggered Playbook refresh
-    assert pb["matured_videos_at_refresh"] == 15
-    assert len(pb["proven_rules"]) >= 1
+    assert "opener:best_interior_question" in pb["replicated_source_ids"]
+    # 16 matured videos triggered Playbook refresh
+    assert pb["matured_videos_at_refresh"] == 16
+    assert pb["version"] == 2
+
+
+def test_global_pool_seeds_from_general_and_skips_none_lifts():
+    t0 = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
+    # Legacy per-niche state (no GLOBAL key yet) with expired and unexpired cooldowns
+    prev_state = {
+        "GENERAL": {
+            "champion": {"hook_type": "LOCATION_FIRST", "duration_bucket": "SHORT_25_30"},
+            "render_count": 42,
+            "active_test": {
+                "started_at": t0.isoformat(),
+                "dimension": "hook_type",
+                "challenger_value": "STORY_HOOK",
+            },
+            "cooldowns": {
+                "hook_type:LUXURY_LIFESTYLE": (now + timedelta(days=5)).isoformat(),
+                "duration_bucket:LONG_40_50": (now - timedelta(days=1)).isoformat(),  # expired
+            },
+        },
+        "AFFORDABLE": {
+            "cooldowns": {
+                "hook_type:PRICE_FIRST": (now + timedelta(days=7)).isoformat(),
+            },
+        },
+    }
+
+    # Build cross-niche matured publications:
+    # - GENERAL TIKTOK (NULL saves_count / avg_watch_sec) -> 3 champ + 2 chall
+    # - AFFORDABLE INSTAGRAM_REELS -> 2 champ + 1 chall
+    # - LUXURY TIKTOK -> 1 lone row (no >=2 rows for 30d median -> lift is None, must be skipped)
+    pubs = []
+    # GENERAL TIKTOK (5 rows -> median views ~200)
+    for i in range(3):
+        pubs.append({
+            "id": f"gen-c-{i}",
+            "render_version_id": f"rv-gen-c-{i}",
+            "channel": "TIKTOK",
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (t0 + timedelta(days=i + 1)).isoformat(),
+            "views_count": 150,
+            "shares_count": 1,
+            "comments_count": 1,
+            "saves_count": None,
+            "avg_watch_sec": None,
+            "render_versions": {
+                "created_at": (t0 + timedelta(hours=1)).isoformat(),
+                "hook_type": "LOCATION_FIRST",
+                "duration_bucket": "SHORT_25_30",
+            },
+        })
+    for i in range(2):
+        pubs.append({
+            "id": f"gen-ch-{i}",
+            "render_version_id": f"rv-gen-ch-{i}",
+            "channel": "TIKTOK",
+            "channel_niche": "GENERAL",
+            "status": "PUBLISHED",
+            "published_at": (t0 + timedelta(days=i + 4)).isoformat(),
+            "views_count": 320,
+            "shares_count": 6,
+            "comments_count": 4,
+            "saves_count": None,
+            "avg_watch_sec": None,
+            "render_versions": {
+                "created_at": (t0 + timedelta(hours=1)).isoformat(),
+                "hook_type": "STORY_HOOK",
+                "duration_bucket": "SHORT_25_30",
+            },
+        })
+    # AFFORDABLE INSTAGRAM_REELS (3 rows -> median views 200)
+    for i in range(2):
+        pubs.append({
+            "id": f"aff-c-{i}",
+            "render_version_id": f"rv-aff-c-{i}",
+            "channel": "INSTAGRAM_REELS",
+            "channel_niche": "AFFORDABLE",
+            "status": "PUBLISHED",
+            "published_at": (t0 + timedelta(days=i + 6)).isoformat(),
+            "views_count": 160,
+            "shares_count": 1,
+            "comments_count": 1,
+            "saves_count": 2,
+            "render_versions": {
+                "created_at": (t0 + timedelta(hours=1)).isoformat(),
+                "hook_type": "LOCATION_FIRST",
+                "duration_bucket": "SHORT_25_30",
+            },
+        })
+    pubs.append({
+        "id": "aff-ch-0",
+        "render_version_id": "rv-aff-ch-0",
+        "channel": "INSTAGRAM_REELS",
+        "channel_niche": "AFFORDABLE",
+        "status": "PUBLISHED",
+        "published_at": (t0 + timedelta(days=9)).isoformat(),
+        "views_count": 400,
+        "shares_count": 8,
+        "comments_count": 6,
+        "saves_count": 16,
+        "render_versions": {
+            "created_at": (t0 + timedelta(hours=1)).isoformat(),
+            "hook_type": "STORY_HOOK",
+            "duration_bucket": "SHORT_25_30",
+        },
+    })
+    # Lone LUXURY TIKTOK row (no 30d median -> compute_creative_lift skipped)
+    pubs.append({
+        "id": "lux-lone",
+        "render_version_id": "rv-lux-lone",
+        "channel": "TIKTOK",
+        "channel_niche": "LUXURY",
+        "status": "PUBLISHED",
+        "published_at": (t0 + timedelta(days=10)).isoformat(),
+        "views_count": 9999,
+        "shares_count": 50,
+        "comments_count": 20,
+        "render_versions": {
+            "created_at": (t0 + timedelta(hours=1)).isoformat(),
+            "hook_type": "LOCATION_FIRST",
+            "duration_bucket": "SHORT_25_30",
+        },
+    })
+
+    res = compute_adaptive_selection(
+        pubs,
+        channel_niche="AFFORDABLE",
+        prev_state=prev_state,
+        now=now,
+    )
+    assert "GLOBAL" in res["updated_state"]
+    g = res["updated_state"]["GLOBAL"]
+    # Seeded render_count starts at 0 and increments to 1 on this call
+    assert g["render_count"] == 1
+    # Unexpired cooldowns from legacy niches were unioned; expired dropped
+    assert "hook_type:LUXURY_LIFESTYLE" in g["cooldowns"]
+    assert "hook_type:PRICE_FIRST" in g["cooldowns"]
+    assert "duration_bucket:LONG_40_50" not in g["cooldowns"]
+    # Cross-niche pool reached 5 champ / 3 chall (lone LUXURY row skipped) and promoted STORY_HOOK
+    assert res["verdict"] == "PROMOTED"
+    assert g["champion"]["hook_type"] == "STORY_HOOK"
+    assert res["history"][-1]["champion_samples"] == 5
+    assert res["history"][-1]["challenger_samples"] == 3
+
+
+def test_playbook_blocks_sub_threshold_proven_and_anti_patterns():
+    from src.worker.adaptive_optimizer import update_creative_playbook
+
+    now = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
+    pub_ts = (now - timedelta(days=4)).isoformat()
+
+    def _row(idx, niche, views, opener, mode="EXPLOIT", shares=1, comments=1):
+        return {
+            "channel": "TIKTOK",
+            "channel_niche": niche,
+            "status": "PUBLISHED",
+            "published_at": pub_ts,
+            "views_count": views,
+            "shares_count": shares,
+            "comments_count": comments,
+            "render_version_id": f"rv-{opener}-{idx}",
+            "render_versions": {
+                "ab_metadata": {
+                    "explore_mode": mode,
+                    "creative_tags": {"opener_type": opener, "pacing_profile": "fast", "concept_summary_az": opener},
+                }
+            },
+        }
+
+    pubs = []
+    # Baseline rows across GENERAL and AFFORDABLE (median = 100 views, 10 shares/1k, 10 comments/1k)
+    for i in range(6):
+        niche = "GENERAL" if i % 2 == 0 else "AFFORDABLE"
+        pubs.append(_row(i, niche, 100, "baseline", shares=1, comments=1))
+    # Sub-threshold opener: n=4 across 2 niches (must NOT promote)
+    for i in range(4):
+        niche = "GENERAL" if i % 2 == 0 else "AFFORDABLE"
+        pubs.append(_row(i, niche, 250, "sub_n4", shares=5, comments=5))
+    # Sub-threshold opener: n=6 in ONLY 1 niche (must NOT promote)
+    for i in range(6):
+        pubs.append(_row(i, "LUXURY", 250, "single_niche_high", shares=5, comments=5))
+    # Baseline rows for LUXURY so single_niche_high has a median (100 views)
+    for i in range(4):
+        pubs.append(_row(i + 20, "LUXURY", 100, "baseline_lux", shares=1, comments=1))
+    # Qualifying proven opener: n=5 across 2 niches, median lift >= 1.2
+    for i in range(5):
+        niche = "GENERAL" if i < 3 else "AFFORDABLE"
+        pubs.append(_row(i, niche, 250, "valid_proven", shares=5, comments=5))
+    # Qualifying anti-pattern opener: n=5 across 2 niches, median lift <= 0.75
+    for i in range(5):
+        niche = "GENERAL" if i < 3 else "AFFORDABLE"
+        pubs.append(_row(i, niche, 50, "valid_anti", shares=0, comments=0))
+    # Sub-threshold anti-pattern: n=3 across 2 niches (must NOT appear)
+    for i in range(3):
+        niche = "GENERAL" if i % 2 == 0 else "AFFORDABLE"
+        pubs.append(_row(i, niche, 50, "sub_anti", shares=0, comments=0))
+
+    pb = update_creative_playbook(pubs, prev_playbook={"version": 1, "matured_videos_at_refresh": 0}, now=now)
+    proven_openers = {r["opener_type"] for r in pb["proven_rules"]}
+    anti_texts = {r["rule_text"] for r in pb["anti_patterns"]}
+
+    assert "valid_proven" in proven_openers
+    assert "sub_n4" not in proven_openers
+    assert "single_niche_high" not in proven_openers
+    assert "valid_anti" in anti_texts
+    assert "sub_anti" not in anti_texts
+
+
+def test_replication_queue_14d_ttl_and_two_confirming_explore_videos():
+    from src.worker.adaptive_optimizer import update_creative_playbook
+
+    now = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
+    pub_ts = (now - timedelta(days=3)).isoformat()
+    pubs = []
+    # Baseline rows in AFFORDABLE (median = 100 views)
+    for i in range(6):
+        pubs.append({
+            "channel": "TIKTOK",
+            "channel_niche": "AFFORDABLE",
+            "status": "PUBLISHED",
+            "published_at": pub_ts,
+            "views_count": 100,
+            "shares_count": 1,
+            "comments_count": 1,
+            "render_version_id": f"rv-base-{i}",
+            "render_versions": {"ab_metadata": {"explore_mode": "EXPLOIT", "creative_tags": {"opener_type": "base"}}},
+        })
+    # Only 1 EXPLORE winner for opener "solo_winner" (must NOT enqueue)
+    pubs.append({
+        "channel": "TIKTOK",
+        "channel_niche": "AFFORDABLE",
+        "status": "PUBLISHED",
+        "published_at": pub_ts,
+        "views_count": 300,
+        "shares_count": 6,
+        "comments_count": 4,
+        "render_version_id": "rv-solo-1",
+        "render_versions": {"ab_metadata": {"explore_mode": "EXPLORE", "creative_tags": {"opener_type": "solo_winner"}}},
+    })
+    # 2 distinct EXPLORE winners for opener "dual_winner" (MUST enqueue with 14d TTL and dedup key opener:dual_winner)
+    for idx, (views, shares, comments) in enumerate(((250, 5, 4), (320, 10, 8)), start=1):
+        pubs.append({
+            "channel": "TIKTOK",
+            "channel_niche": "AFFORDABLE",
+            "status": "PUBLISHED",
+            "published_at": pub_ts,
+            "views_count": views,
+            "shares_count": shares,
+            "comments_count": comments,
+            "render_version_id": f"rv-dual-{idx}",
+            "render_versions": {
+                "ab_metadata": {
+                    "explore_mode": "EXPLORE",
+                    "creative_tags": {"opener_type": "dual_winner", "pacing_profile": "fast", "concept_summary_az": "Dual"},
+                }
+            },
+        })
+
+    pb = update_creative_playbook(pubs, prev_playbook={"version": 1, "matured_videos_at_refresh": 0}, now=now)
+    assert "opener:dual_winner" in pb["replicated_source_ids"]
+    assert "opener:solo_winner" not in pb["replicated_source_ids"]
+
+    pending = [t for t in pb["replication_queue"] if t["status"] == "PENDING"]
+    assert {t["target_niche"] for t in pending} == {"GENERAL", "LUXURY"}
+    for task in pending:
+        assert task["blueprint_tags"]["opener_type"] == "dual_winner"
+        assert task["source_render_id"] == "rv-dual-2"  # highest lift
+        created_dt = datetime.fromisoformat(task["created_at"])
+        expires_dt = datetime.fromisoformat(task["expires_at"])
+        assert (expires_dt - created_dt) == timedelta(days=14)
+

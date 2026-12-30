@@ -25,7 +25,7 @@ import logging
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 
 from config.settings import (
     VIDEO_WIDTH,
@@ -128,9 +128,179 @@ def sanitize_text(text: str) -> str:
     return sanitized.strip()
 
 
+_METRO_PREFIX_RE = re.compile(
+    r"(?:m\.|metrosu?|metro)\s*([A-ZƏĞŞÇİÖÜa-zəğşçıöü0-9\s-]{2,24})",
+    flags=re.IGNORECASE,
+)
+_METRO_SUFFIX_RE = re.compile(
+    r"([A-ZƏĞŞÇİÖÜa-zəğşçıöü0-9-]{2,24})\s+(?:m\.|metrosu?|metro)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _extract_metro_station(listing: Dict[str, Any]) -> Optional[str]:
+    """Extract clean metro station name from location or district_normalized."""
+    for field in ("location", "district_normalized", "address"):
+        raw = str(listing.get(field) or "").strip()
+        if not raw:
+            continue
+        m_pre = _METRO_PREFIX_RE.search(raw)
+        if m_pre:
+            station = re.split(r"[,.;/]", m_pre.group(1))[0].strip(" -–—")
+            if len(station) >= 2:
+                return station
+        m_suf = _METRO_SUFFIX_RE.search(raw)
+        if m_suf:
+            station = re.split(r"[,.;/]", m_suf.group(1))[-1].strip(" -–—")
+            if len(station) >= 2:
+                return station
+    return None
+
+
+def select_editorial_beats(
+    listing: Dict[str, Any],
+    w_start: float,
+    w_end: float,
+) -> List[Dict[str, Any]]:
+    """
+    Deterministically select up to 2 editorial 2-second data beats within [w_start, w_end]:
+      - < 2.2s -> 0 beats
+      - 2.2s..4.4s -> 1 beat at w_start + 0.2 (2.0s)
+      - >= 4.4s -> 2 beats at w_start + 0.2 and min(w_end - 2.0, w_start + 2.6)
+    """
+    window_dur = float(w_end) - float(w_start)
+    if window_dur < 2.2:
+        return []
+
+    candidates: List[Dict[str, Any]] = []
+
+    raw_price = listing.get("price_azn_normalized")
+    if raw_price is None:
+        raw_price = listing.get("price")
+    raw_area = listing.get("area")
+    try:
+        price_val = float(raw_price) if raw_price is not None else 0.0
+        area_val = float(raw_area) if raw_area is not None else 0.0
+    except (ValueError, TypeError):
+        price_val, area_val = 0.0, 0.0
+
+    if price_val > 0 and area_val > 0:
+        unit_price = f"{int(round(price_val / area_val)):,}".replace(",", " ") + " AZN/m²"
+        candidates.append({
+            "beat_id": "price_m2_beat",
+            "props": {"price_m2": unit_price},
+        })
+
+    if listing.get("has_bill_of_sale") is True:
+        candidates.append({
+            "beat_id": "kupca_seal_beat",
+            "props": {"label": "KUPÇALI"},
+        })
+
+    metro_name = _extract_metro_station(listing)
+    if metro_name:
+        candidates.append({
+            "beat_id": "metro_pin_beat",
+            "props": {"metro": metro_name},
+        })
+
+    if not candidates:
+        return []
+
+    max_beats = 1 if window_dur < 4.4 else 2
+    starts = [float(w_start) + 0.2]
+    if max_beats == 2:
+        starts.append(min(float(w_end) - 2.0, float(w_start) + 2.6))
+
+    beats: List[Dict[str, Any]] = []
+    for cand, t_start in zip(candidates[:max_beats], starts):
+        beats.append({
+            "beat_id": cand["beat_id"],
+            "props": cand["props"],
+            "start": round(t_start, 2),
+            "end": round(t_start + 2.0, 2),
+        })
+    return beats
+
+
+def _build_visual_pack_props(
+    listing: Dict[str, Any],
+    hero_cfg: Any = None,
+    pill_cfg: Any = None,
+    cta_cfg: Any = None,
+) -> Dict[str, Any]:
+    """Map listing fields and creative_plan badge overrides into visual pack props."""
+    price = listing.get("price")
+    curr = listing.get("currency") or "AZN"
+    try:
+        num_price = float(price) if price is not None else 0.0
+        formatted_price = f"{int(num_price):,}".replace(",", " ") if num_price > 0 else "Qiymət razılaşma"
+    except (ValueError, TypeError):
+        formatted_price = "Qiymət razılaşma"
+    price_str = f"{formatted_price} {curr}" if formatted_price != "Qiymət razılaşma" else formatted_price
+
+    raw_loc = str(listing.get("location") or listing.get("address") or "Bakı").strip()
+    loc_clean = re.sub(r"\bq\.(?=\s|$|[,\.!])", "qəs.", raw_loc, flags=re.IGNORECASE).strip()
+
+    spec_bits: List[str] = []
+    rooms = listing.get("rooms")
+    area = listing.get("area")
+    if rooms:
+        spec_bits.append(f"{rooms} otaq")
+    if area:
+        try:
+            spec_bits.append(f"{int(float(area))} m²")
+        except Exception:
+            spec_bits.append(f"{area} m²")
+    specs_str = " · ".join(spec_bits)
+
+    agency_phone = str(
+        listing.get("agency_public_phone") or listing.get("public_phone") or ""
+    ).strip()
+    if not agency_phone:
+        try:
+            from config.settings import AGENCY_WHATSAPP_PHONE
+            agency_phone = str(AGENCY_WHATSAPP_PHONE or "").strip()
+        except ImportError:
+            agency_phone = os.getenv("AGENCY_WHATSAPP_PHONE", "")
+    phone_raw = re.sub(r"\D", "", agency_phone)
+    if len(phone_raw) == 12 and phone_raw.startswith("994"):
+        phone_fmt = f"+994 {phone_raw[3:5]} {phone_raw[5:8]} {phone_raw[8:10]} {phone_raw[10:]}"
+    elif len(phone_raw) == 10 and phone_raw.startswith("0"):
+        phone_fmt = f"+994 {phone_raw[1:3]} {phone_raw[3:6]} {phone_raw[6:8]} {phone_raw[8:]}"
+    elif phone_raw:
+        phone_fmt = f"+{phone_raw}"
+    else:
+        phone_fmt = ""
+
+    props: Dict[str, Any] = {
+        "title": str(listing.get("title") or loc_clean),
+        "district": loc_clean,
+        "price": price_str,
+        "specs": str(getattr(pill_cfg, "text", None) or specs_str),
+        "hook_text": str(getattr(hero_cfg, "hook_text", None) or listing.get("hook_text") or ""),
+        "cta_top": str(getattr(cta_cfg, "line1", None) or "DƏQİQ ÜNVAN VƏ BAXIŞ ÜÇÜN"),
+        "cta_line": str(getattr(cta_cfg, "line2", None) or "ŞƏRHƏ 'EV' YAZIN VƏ YA DM GÖNDƏRİN"),
+        "phone": phone_fmt,
+        "has_bill_of_sale": bool(listing.get("has_bill_of_sale", False)),
+        "is_urgent": bool(listing.get("is_urgent", False)),
+        "is_owner": bool(listing.get("is_owner", False)),
+    }
+    metro = _extract_metro_station(listing)
+    if metro:
+        props["metro"] = metro
+    return props
+
+
 class VideoCompositor:
     def __init__(self, ffmpeg_path: Optional[str] = None):
         self.ffmpeg_exe = ffmpeg_path or get_ffmpeg_executable()
+        self.last_ai_video_usage: Optional[Dict[str, Any]] = None
+        self.last_contact_sheet_path: Optional[Path] = None
+        self.last_visual_pack_id: Optional[str] = None
+        self.last_veo_qa: Optional[Dict[str, Any]] = None
+        self.last_pack_fallback_events: List[Dict[str, str]] = []
+        self.last_pack_used_fallback: bool = False
         logger.info(f"Initialized VideoCompositor with FFmpeg: {self.ffmpeg_exe}")
 
     def create_single_slide(
@@ -478,6 +648,8 @@ class VideoCompositor:
         transition_duration: Optional[float] = None,
         ai_video_clips: Optional[Dict[int, Path]] = None,
         creative_plan: Optional[Any] = None,
+        active_pack_id: Optional[str] = None,
+        fallback_pack_id: Optional[str] = None,
     ) -> Path:
         """
         Next-generation cinematic video compositor:
@@ -510,6 +682,12 @@ class VideoCompositor:
 
         output_video_path.parent.mkdir(parents=True, exist_ok=True)
         temp_dir = Path(tempfile.mkdtemp(prefix="estate_cinematic_"))
+        self.last_ai_video_usage = None
+        self.last_contact_sheet_path = None
+        self.last_visual_pack_id = None
+        self.last_veo_qa = None
+        self.last_pack_fallback_events = []
+        self.last_pack_used_fallback = False
 
         try:
             total_duration = duration
@@ -527,7 +705,6 @@ class VideoCompositor:
             # 1. Optional ElevenLabs Veo 3.1 AI Image-to-Video intro clip (graceful fallback)
             ai_clips: Dict[int, Path] = dict(ai_video_clips) if ai_video_clips is not None else {}
             ai_usage: Dict[str, Any] = {}
-            self.last_ai_video_usage = None
             if ai_video_clips is None:
                 try:
                     from src.media.elevenlabs_video import generate_ai_intro_clips
@@ -535,18 +712,18 @@ class VideoCompositor:
                         image_paths,
                         temp_dir,
                         listing,
-                        max_clips=1,
                         creative_plan=creative_plan,
                         usage_out=ai_usage,
                     )
                     if ai_usage:
                         self.last_ai_video_usage = ai_usage
+                        self.last_veo_qa = ai_usage.get("veo_qa")
                     if ai_clips:
                         logger.info(
                             "Using %d ElevenLabs AI video clip(s) (spent=%s/%s credits).",
                             len(ai_clips),
                             ai_usage.get("credits_spent", 0),
-                            ai_usage.get("budget_credits", 10000),
+                            ai_usage.get("budget_credits", 16000),
                         )
                 except Exception as _ai_vid_exc:
                     logger.warning("AI intro video skipped (fallback to Ken Burns): %s", _ai_vid_exc)
@@ -589,41 +766,10 @@ class VideoCompositor:
             pill_enabled = bool(getattr(pill_cfg, "enabled", True))
             cta_enabled = bool(getattr(cta_cfg, "enabled", True))
 
-            # 2. Generate bottom gradient scrim for crisp subtitle readability over bright rooms
+            # 2. Generate bottom gradient scrim & logo watermark (always shared)
             bottom_scrim_path = temp_dir / "bottom_scrim.png"
             create_bottom_scrim_png(bottom_scrim_path)
 
-            # 3. Generate clean editorial intro card + persistent top pill
-            hero_badge_path = temp_dir / "hero_badge.png"
-            create_hero_badge(
-                listing,
-                hero_badge_path,
-                width=920,
-                height=220,
-                archetype=archetype,
-                hook_text=getattr(hero_cfg, "hook_text", None) or None,
-            )
-
-            top_pill_path = temp_dir / "top_info_pill.png"
-            create_persistent_top_pill(
-                listing,
-                top_pill_path,
-                width=840,
-                height=84,
-                archetype=archetype,
-                text_override=getattr(pill_cfg, "text", None) or None,
-            )
-
-            # 4. Generate safe-zone CTA badge
-            cta_badge_path = temp_dir / "cta_badge.png"
-            create_cta_badge(
-                listing,
-                cta_badge_path,
-                line1_override=getattr(cta_cfg, "line1", None) or None,
-                line2_override=getattr(cta_cfg, "line2", None) or None,
-            )
-
-            # 5. Generate large circular brand logo watermark (top-right, no side text)
             logo_watermark_path = temp_dir / "logo_watermark.png"
             create_logo_watermark(logo_watermark_path, width=128, height=128, opacity=0.95)
 
@@ -633,29 +779,47 @@ class VideoCompositor:
             raw_cta_before = float(getattr(cta_cfg, "start_sec_before_end", 6.5))
             cta_start_time = max(hero_end_time + 0.5, total_duration - raw_cta_before)
 
-            # Optional visual insert card (at_slide_index >= 1, y_pos in [220, 1150])
-            insert_overlays: List[Tuple[Path, float, float]] = []
-            raw_inserts = getattr(creative_plan, "visual_inserts", None) or []
-            if raw_inserts and slide_durations:
-                for ins in raw_inserts[:1]:
+            # 3-step visual pack fallback chain: active_pack_id -> fallback_pack_id -> glass_badge.py
+            rendered_pack: Optional[Dict[str, Any]] = None
+            first_insert_start: Optional[float] = None
+            if active_pack_id or fallback_pack_id:
+                from src.media.visual_pack_renderer import render_pack_overlays
+
+                pack_props = _build_visual_pack_props(listing, hero_cfg=hero_cfg, pill_cfg=pill_cfg, cta_cfg=cta_cfg)
+                planned_beats = select_editorial_beats(listing, hero_end_time + 0.2, cta_start_time - 0.2)
+
+                attempts: List[str] = []
+                if active_pack_id:
+                    attempts.append(active_pack_id)
+                if fallback_pack_id and fallback_pack_id not in attempts:
+                    attempts.append(fallback_pack_id)
+
+                for idx_a, cand_pack in enumerate(attempts):
                     try:
-                        ins_idx = max(1, min(len(slide_durations) - 1, int(ins.at_slide_index)))
-                        slide_start = sum(slide_durations[:ins_idx])
-                        slide_dur = float(slide_durations[ins_idx])
-                        t_start = max(hero_end_time + 0.2, slide_start)
-                        t_end = min(cta_start_time - 0.2, slide_start + min(slide_dur, 3.0))
-                        if t_end > t_start + 0.4:
-                            ins_path = temp_dir / f"visual_insert_{ins_idx}.png"
-                            create_info_insert_card(
-                                ins.title,
-                                ins.body,
-                                ins_path,
-                                card_type=ins.type,
-                                y_pos=ins.y_pos,
-                            )
-                            insert_overlays.append((ins_path, t_start, t_end))
-                    except Exception as _ins_exc:
-                        logger.warning("Visual insert skipped: %s", _ins_exc)
+                        rendered_pack = render_pack_overlays(
+                            cand_pack,
+                            pack_props,
+                            temp_dir / "pack_overlays",
+                            beats=planned_beats,
+                        )
+                        self.last_visual_pack_id = rendered_pack.get("pack_id") or cand_pack
+                        if planned_beats:
+                            first_insert_start = float(planned_beats[0]["start"])
+                        break
+                    except Exception as _pack_exc:
+                        next_target = attempts[idx_a + 1] if (idx_a + 1 < len(attempts)) else "glass_badge"
+                        logger.error(
+                            "Visual pack %r failed (fallback -> %r): %s",
+                            cand_pack,
+                            next_target,
+                            _pack_exc,
+                        )
+                        self.last_pack_fallback_events.append({
+                            "from_pack": cand_pack,
+                            "to_pack": next_target,
+                            "reason": str(_pack_exc)[:240],
+                        })
+                        self.last_pack_used_fallback = True
 
             # 6. Convert subtitles to kinetic ASS
             sub_cfg = getattr(creative_plan, "subtitle_style", None)
@@ -679,39 +843,157 @@ class VideoCompositor:
             )
             escaped_ass = escape_ffmpeg_path(ass_path)
 
-            v_filters = [
-                f"[0:v][1:v]overlay=0:0:format=auto[v_scrim]",
-                f"[v_scrim][4:v]overlay=x=W-w-36:y=36:format=auto[v_brand]",
-            ]
-            cur_v = "v_brand"
-            if hero_enabled:
-                v_filters.append(f"[2:v]fade=out:st={max(0.5, hero_end_time - 0.35):.2f}:d=0.35:alpha=1[v_hero_faded]")
-                v_filters.append(f"[{cur_v}][v_hero_faded]overlay=x=(W-w)/2:y=240:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]")
-                cur_v = "v_hero"
-            if pill_enabled:
-                v_filters.append(f"[{cur_v}][5:v]overlay=x=36:y=54:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]")
-                cur_v = "v_top"
-            if cta_enabled:
-                v_filters.append(f"[{cur_v}][3:v]overlay=x=(W-w)/2:y=1540:enable='gte(t,{cta_start_time:.2f})':format=auto[v_cta]")
-                cur_v = "v_cta"
+            if rendered_pack is not None:
+                # Use versioned HTML/CSS/SVG pack overlays + editorial beats (replaces visual_inserts)
+                pack_fps = int(rendered_pack.get("fps", 30))
+                intro_info = rendered_pack["intro_card"]
+                top_info = rendered_pack["top_header"]
+                cta_info = rendered_pack["cta_footer"]
+                intro_sz = intro_info["safe_zone"]
+                top_sz = top_info["safe_zone"]
+                cta_sz = cta_info["safe_zone"]
 
-            cmd = [
-                self.ffmpeg_exe, "-y",
-                "-i", str(walkthrough_raw),
-                "-i", str(bottom_scrim_path),
-                "-i", str(hero_badge_path),
-                "-i", str(cta_badge_path),
-                "-i", str(logo_watermark_path),
-                "-i", str(top_pill_path),
-            ]
-            next_in = 6
-            for idx_i, (ins_path, t_s, t_e) in enumerate(insert_overlays):
-                cmd.extend(["-i", str(ins_path)])
-                v_filters.append(
-                    f"[{cur_v}][{next_in}:v]overlay=0:0:enable='between(t,{t_s:.2f},{t_e:.2f})':format=auto[v_ins_{idx_i}]"
+                cmd = [
+                    self.ffmpeg_exe, "-y",
+                    "-i", str(walkthrough_raw),
+                    "-i", str(bottom_scrim_path),
+                    "-i", str(logo_watermark_path),
+                ]
+                v_filters = [
+                    "[0:v][1:v]overlay=0:0:format=auto[v_scrim]",
+                    "[v_scrim][2:v]overlay=x=W-w-36:y=36:format=auto[v_brand]",
+                ]
+                cur_v = "v_brand"
+                next_in = 3
+
+                if hero_enabled:
+                    cmd.extend(["-framerate", str(pack_fps), "-start_number", "1", "-i", str(intro_info["seq_pattern"])])
+                    v_filters.append(f"[{next_in}:v]setpts=PTS-STARTPTS[v_intro_seq]")
+                    v_filters.append(
+                        f"[{cur_v}][v_intro_seq]overlay=x={intro_sz['x']}:y={intro_sz['y']}:"
+                        f"enable='between(t,0,{hero_end_time:.2f})':eof_action=pass:format=auto[v_hero]"
+                    )
+                    cur_v = "v_hero"
+                    next_in += 1
+
+                if pill_enabled:
+                    cmd.extend(["-i", str(top_info["path"])])
+                    v_filters.append(
+                        f"[{cur_v}][{next_in}:v]overlay=x={top_sz['x']}:y={top_sz['y']}:"
+                        f"enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]"
+                    )
+                    cur_v = "v_top"
+                    next_in += 1
+
+                if cta_enabled:
+                    cmd.extend(["-i", str(cta_info["path"])])
+                    v_filters.append(
+                        f"[{cur_v}][{next_in}:v]overlay=x={cta_sz['x']}:y={cta_sz['y']}:"
+                        f"enable='gte(t,{cta_start_time:.2f})':format=auto[v_cta]"
+                    )
+                    cur_v = "v_cta"
+                    next_in += 1
+
+                for idx_b, beat_info in enumerate(rendered_pack.get("beats") or []):
+                    b_start = float(beat_info.get("start") or 0.0)
+                    b_end = float(beat_info.get("end") or (b_start + 2.0))
+                    b_sz = beat_info["safe_zone"]
+                    cmd.extend(["-framerate", str(pack_fps), "-start_number", "1", "-i", str(beat_info["seq_pattern"])])
+                    v_filters.append(f"[{next_in}:v]setpts=PTS-STARTPTS+{b_start:.2f}/TB[v_beat_in_{idx_b}]")
+                    v_filters.append(
+                        f"[{cur_v}][v_beat_in_{idx_b}]overlay=x={b_sz['x']}:y={b_sz['y']}:"
+                        f"enable='between(t,{b_start:.2f},{b_end:.2f})':eof_action=pass:format=auto[v_beat_{idx_b}]"
+                    )
+                    cur_v = f"v_beat_{idx_b}"
+                    next_in += 1
+            else:
+                # Legacy glass_badge.py path (default when no pack_id set or after fallback)
+                hero_badge_path = temp_dir / "hero_badge.png"
+                create_hero_badge(
+                    listing,
+                    hero_badge_path,
+                    width=920,
+                    height=220,
+                    archetype=archetype,
+                    hook_text=getattr(hero_cfg, "hook_text", None) or None,
                 )
-                cur_v = f"v_ins_{idx_i}"
-                next_in += 1
+
+                top_pill_path = temp_dir / "top_info_pill.png"
+                create_persistent_top_pill(
+                    listing,
+                    top_pill_path,
+                    width=840,
+                    height=84,
+                    archetype=archetype,
+                    text_override=getattr(pill_cfg, "text", None) or None,
+                )
+
+                cta_badge_path = temp_dir / "cta_badge.png"
+                create_cta_badge(
+                    listing,
+                    cta_badge_path,
+                    line1_override=getattr(cta_cfg, "line1", None) or None,
+                    line2_override=getattr(cta_cfg, "line2", None) or None,
+                )
+
+                insert_overlays: List[Tuple[Path, float, float]] = []
+                raw_inserts = getattr(creative_plan, "visual_inserts", None) or []
+                if raw_inserts and slide_durations:
+                    for ins in raw_inserts[:1]:
+                        try:
+                            ins_idx = max(1, min(len(slide_durations) - 1, int(ins.at_slide_index)))
+                            slide_start = sum(slide_durations[:ins_idx])
+                            slide_dur = float(slide_durations[ins_idx])
+                            t_start = max(hero_end_time + 0.2, slide_start)
+                            t_end = min(cta_start_time - 0.2, slide_start + min(slide_dur, 3.0))
+                            if t_end > t_start + 0.4:
+                                ins_path = temp_dir / f"visual_insert_{ins_idx}.png"
+                                create_info_insert_card(
+                                    ins.title,
+                                    ins.body,
+                                    ins_path,
+                                    card_type=ins.type,
+                                    y_pos=ins.y_pos,
+                                )
+                                insert_overlays.append((ins_path, t_start, t_end))
+                                if first_insert_start is None:
+                                    first_insert_start = t_start
+                        except Exception as _ins_exc:
+                            logger.warning("Visual insert skipped: %s", _ins_exc)
+
+                v_filters = [
+                    f"[0:v][1:v]overlay=0:0:format=auto[v_scrim]",
+                    f"[v_scrim][4:v]overlay=x=W-w-36:y=36:format=auto[v_brand]",
+                ]
+                cur_v = "v_brand"
+                if hero_enabled:
+                    v_filters.append(f"[2:v]fade=out:st={max(0.5, hero_end_time - 0.35):.2f}:d=0.35:alpha=1[v_hero_faded]")
+                    v_filters.append(f"[{cur_v}][v_hero_faded]overlay=x=(W-w)/2:y=240:enable='between(t,0,{hero_end_time:.2f})':format=auto[v_hero]")
+                    cur_v = "v_hero"
+                if pill_enabled:
+                    v_filters.append(f"[{cur_v}][5:v]overlay=x=36:y=54:enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]")
+                    cur_v = "v_top"
+                if cta_enabled:
+                    v_filters.append(f"[{cur_v}][3:v]overlay=x=(W-w)/2:y=1540:enable='gte(t,{cta_start_time:.2f})':format=auto[v_cta]")
+                    cur_v = "v_cta"
+
+                cmd = [
+                    self.ffmpeg_exe, "-y",
+                    "-i", str(walkthrough_raw),
+                    "-i", str(bottom_scrim_path),
+                    "-i", str(hero_badge_path),
+                    "-i", str(cta_badge_path),
+                    "-i", str(logo_watermark_path),
+                    "-i", str(top_pill_path),
+                ]
+                next_in = 6
+                for idx_i, (ins_path, t_s, t_e) in enumerate(insert_overlays):
+                    cmd.extend(["-i", str(ins_path)])
+                    v_filters.append(
+                        f"[{cur_v}][{next_in}:v]overlay=0:0:enable='between(t,{t_s:.2f},{t_e:.2f})':format=auto[v_ins_{idx_i}]"
+                    )
+                    cur_v = f"v_ins_{idx_i}"
+                    next_in += 1
 
             v_filters.append(f"[{cur_v}]subtitles='{escaped_ass}'[v_out]")
             filter_complex_v = ";".join(v_filters)
@@ -815,6 +1097,21 @@ class VideoCompositor:
                 raise RuntimeError(f"FFmpeg cinematic composite failed: {res.stderr[-300:]}")
 
             logger.info(f"Successfully rendered next-gen cinematic video: {output_video_path} ({output_video_path.stat().st_size} bytes)")
+
+            # Write 5-frame contact sheet OUTSIDE temp_dir so cleanup does not delete it
+            contact_sheet_path = output_video_path.with_suffix(".contact.jpg")
+            try:
+                from src.media.visual_pack_renderer import generate_contact_sheet
+                self.last_contact_sheet_path = generate_contact_sheet(
+                    output_video_path,
+                    contact_sheet_path,
+                    total_duration,
+                    insert_start_sec=first_insert_start,
+                )
+            except Exception as _cs_exc:
+                logger.warning("Contact sheet generation skipped: %s", _cs_exc)
+                self.last_contact_sheet_path = None
+
             return output_video_path
 
         finally:

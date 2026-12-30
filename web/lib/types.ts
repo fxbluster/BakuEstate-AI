@@ -116,6 +116,45 @@ export interface SocialChannelProfile {
   tiktok_url?: string;
 }
 
+export interface VisualPackState {
+  active_pack_id: string;
+  previous_pack_id: string | null;
+  last_known_good_pack_id: string | null;
+  promoted_at: string | null;
+  consecutive_clean_renders: number;
+  consecutive_fallbacks: number;
+  quarantined_packs: Record<string, string>;
+}
+
+export interface VeoQaSummary {
+  status: "PASS" | "FALLBACK" | "QA_UNAVAILABLE";
+  candidates: Array<{
+    slot: number;
+    candidate_index: number;
+    selected: boolean;
+    status: string;
+    stage_a: {
+      duration_sec: number;
+      yavg: number;
+      frame_diff: number;
+      passed: boolean;
+    };
+    sub_scores: Record<string, number> | null;
+    overall_score: number | null;
+    severe_artifacts: string[];
+    reason: string;
+  }>;
+}
+
+export interface WeeklyEditorProposal {
+  id: string;
+  target_pack_id: string;
+  change_type: "overlay_pack" | "editorial_beat";
+  summary_az: string;
+  hypothesis: string;
+  evidence_urls: string[];
+}
+
 export interface AgencySettings {
   agency_id: string;
   public_phone: string;
@@ -125,6 +164,7 @@ export interface AgencySettings {
     affordable_max_azn: number;
     viral_drop_pct: number;
     channels?: Partial<Record<ChannelNiche, SocialChannelProfile>>;
+    visual_pack_state?: VisualPackState;
     [key: string]: unknown;
   };
   social_api_mode: "OFFICIAL" | "TELEGRAM_FALLBACK";
@@ -360,7 +400,22 @@ export interface RenderVersion {
   duration_bucket: DurationBucket | null;
   rendered_price?: number | null;
   rendered_currency?: string | null;
-  ab_metadata?: Record<string, unknown> | null;
+  /**
+   * Structured render/A-B metadata. May include:
+   * - `contact_sheet_url`: public URL of the 5-frame QA contact sheet JPEG
+   * - `contact_sheet_object_path`: storage object path for the contact sheet
+   * - `visual_pack_id`: active visual pack rendered (e.g. "overlay_v2")
+   * - `ai_video_usage`: ElevenLabs/Veo credit usage payload
+   * - `veo_qa`: sibling `VeoQaSummary` object
+   */
+  ab_metadata?: {
+    contact_sheet_url?: string | null;
+    contact_sheet_object_path?: string | null;
+    visual_pack_id?: string | null;
+    ai_video_usage?: Record<string, unknown> | null;
+    veo_qa?: VeoQaSummary | null;
+    [key: string]: unknown;
+  } | null;
   telegram_message_id: string | null;
   storage_pruned_at: string | null;
   error_message: string | null;

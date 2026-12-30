@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+  <title>overlay_v2 cta_footer</title>
+  <style>
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeui.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeuib.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 920px;
+      height: 140px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "AZSans", sans-serif;
+    }
+    .cta {
+      width: 920px;
+      height: 140px;
+      border-radius: 26px;
+      background: linear-gradient(135deg, rgba(10, 14, 26, 0.94) 0%, rgba(16, 28, 34, 0.92) 100%);
+      border: 1.5px solid rgba(16, 185, 129, 0.62);
+      padding: 16px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      overflow: hidden;
+      text-align: center;
+    }
+    .cta-top {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #F5D791;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 840px;
+    }
+    .cta-main {
+      font-size: 24px;
+      font-weight: 700;
+      color: #FFFFFF;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 840px;
+    }
+    .cta-phone {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 21px;
+      font-weight: 700;
+      color: #34D399;
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="root" class="cta" data-safe-zone="cta_footer">
+    <div id="cta-top" class="cta-top"></div>
+    <div id="cta-line" class="cta-main"></div>
+    <div id="cta-phone" class="cta-phone hidden"></div>
+  </div>
+  <script>
+    window.__applyProps = function (props) {
+      var p = props || {};
+      document.getElementById("cta-top").textContent = p.cta_top || "DƏQİQ ÜNVAN VƏ BAXIŞ ÜÇÜN";
+      document.getElementById("cta-line").textContent = p.cta_line || "ŞƏRHƏ 'EV' YAZIN VƏ YA DM GÖNDƏRİN";
+      var phoneEl = document.getElementById("cta-phone");
+      if (p.phone && String(p.phone).trim()) {
+        phoneEl.textContent = "WHATSAPP: " + String(p.phone).trim();
+        phoneEl.classList.remove("hidden");
+      } else {
+        phoneEl.textContent = "";
+        phoneEl.classList.add("hidden");
+      }
+    };
+    window.__setFrame = function () {};
+  </script>
+</body>
+</html>

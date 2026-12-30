@@ -1,0 +1,66 @@
+{
+  "pack_id": "overlay_v2",
+  "schema_version": 1,
+  "display_name": "Editorial Dark-Gold v2",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "safe_zones": {
+    "intro_card": {
+      "x": 80,
+      "y": 240,
+      "w": 920,
+      "h": 260
+    },
+    "top_header": {
+      "x": 36,
+      "y": 54,
+      "w": 840,
+      "h": 84
+    },
+    "cta_footer": {
+      "x": 80,
+      "y": 1520,
+      "w": 920,
+      "h": 140
+    },
+    "editorial_beat": {
+      "x": 80,
+      "y": 360,
+      "w": 920,
+      "h": 260
+    }
+  },
+  "fonts": [
+    "segoeui.ttf",
+    "segoeuib.ttf"
+  ],
+  "required_glyphs": "əƏğĞşŞçÇıİöÖüÜ",
+  "props": {
+    "title": { "type": "string", "max_length": 64, "default": "" },
+    "district": { "type": "string", "max_length": 32, "default": "Bakı" },
+    "price": { "type": "string", "max_length": 24, "default": "Qiymət razılaşma" },
+    "specs": { "type": "string", "max_length": 48, "default": "" },
+    "hook_text": { "type": "string", "max_length": 60, "default": "" },
+    "cta_line": { "type": "string", "max_length": 48, "default": "ŞƏRHƏ 'EV' YAZIN VƏ YA DM GÖNDƏRİN" },
+    "cta_top": { "type": "string", "max_length": 48, "default": "DƏQİQ ÜNVAN VƏ BAXIŞ ÜÇÜN" },
+    "phone": { "type": "string", "max_length": 32, "default": "" },
+    "price_m2": { "type": "string", "max_length": 32, "default": "" },
+    "metro": { "type": "string", "max_length": 32, "default": "" },
+    "has_bill_of_sale": { "type": "boolean", "default": false },
+    "is_urgent": { "type": "boolean", "default": false },
+    "is_owner": { "type": "boolean", "default": false }
+  },
+  "templates": {
+    "intro_card": { "file": "intro_card.html", "frames": 66, "safe_zone": "intro_card" },
+    "top_header": { "file": "top_header.html", "frames": 1, "safe_zone": "top_header" },
+    "cta_footer": { "file": "cta_footer.html", "frames": 1, "safe_zone": "cta_footer" },
+    "beats": {
+      "price_m2_beat": { "file": "beats/price_m2_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "metro_pin_beat": { "file": "beats/metro_pin_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "kupca_seal_beat": { "file": "beats/kupca_seal_beat.html", "frames": 60, "safe_zone": "editorial_beat" }
+    }
+  }
+}

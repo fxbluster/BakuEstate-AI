@@ -1,12 +1,49 @@
 from pathlib import Path
 
+from src.ai import vision_analyzer
 from src.ai.creative_spec import validate_and_clamp_creative_spec
 from src.media import elevenlabs_video
 
 
-def test_mandatory_hero_and_strict_10k_budget_cap(tmp_path, monkeypatch):
+def _mock_passing_qa(monkeypatch):
+    monkeypatch.setattr(
+        elevenlabs_video,
+        "run_stage_a_ffmpeg_check",
+        lambda clip_path: {"duration_sec": 4.0, "yavg": 90.0, "frame_diff": 12.0, "passed": True},
+    )
+    monkeypatch.setattr(
+        elevenlabs_video,
+        "extract_four_frame_strip",
+        lambda clip_path, out_jpg: (Path(out_jpg).write_bytes(b"strip"), Path(out_jpg))[1],
+    )
+    monkeypatch.setattr(
+        vision_analyzer,
+        "evaluate_veo_clip_strip",
+        lambda strip_path, prompt, **kw: {
+            "status": "PASS",
+            "sub_scores": {
+                "warping": 9,
+                "hallucination": 9,
+                "garbled_text": 9,
+                "lighting": 8,
+                "stability": 9,
+            },
+            "overall_score": 8.5,
+            "severe_artifacts": [],
+            "reason": "clean",
+        },
+    )
+
+
+def test_default_daily_budget_is_16000():
+    assert elevenlabs_video.DEFAULT_DAILY_ACCOUNT_BUDGET == 16000
+    assert elevenlabs_video.DEFAULT_MIN_ACCOUNT_SPEND == 8000
+
+
+def test_best_of_n_slide0_and_slide1_within_16k_budget(tmp_path, monkeypatch):
     monkeypatch.setenv("ELEVENLABS_AI_VIDEO_ENABLED", "true")
-    monkeypatch.setenv("ELEVENLABS_AI_DAILY_BUDGET", "10000")
+    monkeypatch.setenv("ELEVENLABS_AI_DAILY_BUDGET", "16000")
+    _mock_passing_qa(monkeypatch)
 
     calls = []
 
@@ -39,8 +76,6 @@ def test_mandatory_hero_and_strict_10k_budget_cap(tmp_path, monkeypatch):
             "ai_video_requests": [
                 {"mode": "i2v", "slide_index": 0, "prompt": "Hero drone push-in."},
                 {"mode": "t2v", "slide_index": 2, "prompt": "Baku sunset aerial."},
-                # 3rd clip must be ignored (exceeds 10,000 budget and schema cap of 2)
-                {"mode": "i2v", "slide_index": 1, "prompt": "Should not run."},
             ],
         },
         num_candidate_images=3,
@@ -53,17 +88,21 @@ def test_mandatory_hero_and_strict_10k_budget_cap(tmp_path, monkeypatch):
         creative_plan=spec,
         usage_out=usage,
     )
+    # Slide 0 N=2 (8,000) + extra slide 2 N=1 (4,000) = 12,000 <= 16,000
     assert set(clips.keys()) == {0, 2}
-    assert calls[0] == ("i2v", "p0.jpg", "Hero drone push-in.")
-    assert calls[1] == ("t2v", None, "Baku sunset aerial.")
-    assert usage["credits_spent"] == 8000
-    assert usage["budget_credits"] == 10000
+    assert sum(1 for c in calls if c[0] == "i2v" and c[1] == "p0.jpg") == 2
+    assert sum(1 for c in calls if c[0] == "t2v") == 1
+    assert usage["credits_spent"] == 12000
+    assert usage["budget_credits"] == 16000
     assert usage["clips_count"] == 2
+    assert usage["veo_qa"]["status"] == "PASS"
+    assert len(usage["veo_qa"]["candidates"]) == 3
 
 
 def test_mandatory_hero_runs_even_without_ai_video_requests(tmp_path, monkeypatch):
     monkeypatch.setenv("ELEVENLABS_AI_VIDEO_ENABLED", "true")
-    monkeypatch.setenv("ELEVENLABS_AI_DAILY_BUDGET", "10000")
+    monkeypatch.setenv("ELEVENLABS_AI_DAILY_BUDGET", "16000")
+    _mock_passing_qa(monkeypatch)
 
     calls = []
 
@@ -77,21 +116,26 @@ def test_mandatory_hero_runs_even_without_ai_video_requests(tmp_path, monkeypatc
     p0 = tmp_path / "land.jpg"
     p0.write_bytes(b"jpg")
 
+    usage = {}
     clips = elevenlabs_video.generate_ai_intro_clips(
         [p0],
         tmp_path,
         {"title": "19 sot torpaq", "location": "Fatmayı"},
         creative_plan=None,
+        usage_out=usage,
     )
     assert 0 in clips
-    assert len(calls) == 1
-    assert "drone glide" in calls[0].lower()
+    assert len(calls) == 2  # Best-of-N N=2 on slide 0
+    assert all("drone glide" in c.lower() for c in calls)
+    assert usage["credits_spent"] == 8000
+    assert usage["veo_qa"]["status"] == "PASS"
 
 
-def test_min_8k_spend_fallback_adds_second_clip_when_ai_only_requests_hero(tmp_path, monkeypatch):
+def test_slide1_runs_when_ai_only_requests_hero(tmp_path, monkeypatch):
     monkeypatch.setenv("ELEVENLABS_AI_VIDEO_ENABLED", "true")
-    monkeypatch.setenv("ELEVENLABS_AI_DAILY_BUDGET", "10000")
+    monkeypatch.setenv("ELEVENLABS_AI_DAILY_BUDGET", "16000")
     monkeypatch.setenv("ELEVENLABS_AI_MIN_SPEND", "8000")
+    _mock_passing_qa(monkeypatch)
 
     calls = []
 
@@ -129,9 +173,9 @@ def test_min_8k_spend_fallback_adds_second_clip_when_ai_only_requests_hero(tmp_p
         usage_out=usage,
     )
     assert set(clips.keys()) == {0, 1}
-    assert calls[0] == ("i2v", "p0.jpg", "Hero drone push-in.")
-    assert calls[1][0] == "i2v" and calls[1][1] == "p1.jpg"
-    assert usage["credits_spent"] == 8000
-    assert usage["budget_credits"] == 10000
+    assert sum(1 for c in calls if c[1] == "p0.jpg") == 2
+    assert sum(1 for c in calls if c[1] == "p1.jpg") == 1
+    assert usage["credits_spent"] == 12000
+    assert usage["budget_credits"] == 16000
     assert usage["clips_count"] == 2
-    assert usage["clips"][1]["fallback_min_spend"] is True
+    assert usage["veo_qa"]["status"] == "PASS"

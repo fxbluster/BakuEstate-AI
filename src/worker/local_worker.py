@@ -38,6 +38,85 @@ from collections import deque
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
 
+
+def _parse_iso_utc(raw: Any) -> Optional[datetime]:
+    if not raw or not isinstance(raw, str):
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def resolve_visual_pack_ids(
+    state: Optional[Dict[str, Any]],
+    now: datetime,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Resolves ``(active_pack_id, fallback_pack_id)`` skipping unexpired quarantined packs."""
+    if not isinstance(state, dict) or not state:
+        return None, None
+    now_utc = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
+    quarantined_raw = state.get("quarantined_packs")
+    quarantined: Dict[str, Any] = quarantined_raw if isinstance(quarantined_raw, dict) else {}
+
+    def _is_quarantined(pack_id: Optional[str]) -> bool:
+        if not pack_id:
+            return True
+        exp = _parse_iso_utc(quarantined.get(pack_id))
+        return bool(exp is not None and exp > now_utc)
+
+    ordered: List[str] = []
+    for key in ("active_pack_id", "previous_pack_id", "last_known_good_pack_id"):
+        val = state.get(key)
+        pid = str(val).strip() if isinstance(val, str) and val.strip() else None
+        if pid and pid not in ordered and not _is_quarantined(pid):
+            ordered.append(pid)
+
+    active = ordered[0] if len(ordered) >= 1 else None
+    fallback = ordered[1] if len(ordered) >= 2 else None
+    return active, fallback
+
+
+def apply_visual_pack_render_outcome(
+    state: Dict[str, Any],
+    *,
+    active_pack_id: str,
+    used_fallback: bool,
+    now: datetime,
+) -> Dict[str, Any]:
+    """Computes the next ``visual_pack_state`` dict after a listing render."""
+    now_utc = now if now.tzinfo else now.replace(tzinfo=timezone.utc)
+    next_state: Dict[str, Any] = dict(state) if isinstance(state, dict) else {}
+    quarantined_raw = next_state.get("quarantined_packs")
+    quarantined: Dict[str, str] = dict(quarantined_raw) if isinstance(quarantined_raw, dict) else {}
+
+    clean_renders = int(next_state.get("consecutive_clean_renders") or 0)
+    fallbacks = int(next_state.get("consecutive_fallbacks") or 0)
+    last_good = next_state.get("last_known_good_pack_id")
+
+    if used_fallback:
+        clean_renders = 0
+        fallbacks += 1
+        if fallbacks >= 2:
+            quarantined[active_pack_id] = (now_utc + timedelta(days=14)).isoformat()
+            if last_good:
+                next_state["active_pack_id"] = last_good
+            fallbacks = 0
+    else:
+        fallbacks = 0
+        clean_renders += 1
+        if clean_renders >= 5:
+            last_good = active_pack_id
+
+    next_state["consecutive_clean_renders"] = clean_renders
+    next_state["consecutive_fallbacks"] = fallbacks
+    next_state["last_known_good_pack_id"] = last_good
+    next_state["quarantined_packs"] = quarantined
+    return next_state
+
 from config.settings import (
     AUTO_JOB_TTL_HOURS,
     AUTO_RENDER_COOLDOWN_HOURS,
@@ -1490,17 +1569,20 @@ class BakuLocalWorker:
                 prev_state=prev_evo,
                 prev_playbook=niche_rules.get("creative_playbook") if isinstance(niche_rules.get("creative_playbook"), dict) else None,
             )
-            if self.repo.is_configured() and agency_id and hasattr(self.repo, "upsert_agency_settings"):
-                fresh_settings = (
-                    self.repo.get_agency_settings(agency_id)
-                    if hasattr(self.repo, "get_agency_settings")
-                    else None
+            if self.repo.is_configured() and agency_id:
+                self._patch_niche_rules_key(
+                    agency_id,
+                    "adaptive_evolution",
+                    adaptive_sel["updated_state"],
+                    niche_rules,
                 )
-                merged_rules = dict((fresh_settings or {}).get("niche_rules_json") or niche_rules)
-                merged_rules["adaptive_evolution"] = adaptive_sel["updated_state"]
                 if isinstance(adaptive_sel.get("creative_playbook"), dict):
-                    merged_rules["creative_playbook"] = adaptive_sel["creative_playbook"]
-                self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": merged_rules})
+                    self._patch_niche_rules_key(
+                        agency_id,
+                        "creative_playbook",
+                        adaptive_sel["creative_playbook"],
+                        {**niche_rules, "adaptive_evolution": adaptive_sel["updated_state"]},
+                    )
             return adaptive_sel
         except Exception as exc:
             logger.warning(
@@ -1642,6 +1724,14 @@ class BakuLocalWorker:
             ab_metadata["replication_task_id"] = res.get("replication_task_id")
         if isinstance(res.get("ai_video_usage"), dict) and res.get("ai_video_usage"):
             ab_metadata["ai_video_usage"] = res.get("ai_video_usage")
+        if isinstance(res.get("veo_qa"), dict) and res.get("veo_qa"):
+            ab_metadata["veo_qa"] = res.get("veo_qa")
+        if res.get("visual_pack_id"):
+            ab_metadata["visual_pack_id"] = res.get("visual_pack_id")
+        if res.get("contact_sheet_url"):
+            ab_metadata["contact_sheet_url"] = res.get("contact_sheet_url")
+        if res.get("contact_sheet_object_path"):
+            ab_metadata["contact_sheet_object_path"] = res.get("contact_sheet_object_path")
 
         if render_version_id and self.repo.is_configured():
             try:
@@ -1799,6 +1889,8 @@ class BakuLocalWorker:
         self._set_live_flow("RENDERING", niche=niche_route, listing=listing)
         # Silent video staging: no automatic Telegram dispatch (do not call self.telegram.dispatch_video_lead)
         rep_task = (adaptive_sel or {}).get("replication_task") if isinstance(adaptive_sel, dict) else None
+        vp_state = (niche_rules or {}).get("visual_pack_state") if isinstance(niche_rules, dict) else None
+        active_pack_id, fallback_pack_id = resolve_visual_pack_ids(vp_state, datetime.now(timezone.utc))
         res = self.pipeline.process_listing_video_and_dispatch(
             listing,
             voice_engine=voice_engine,
@@ -1816,6 +1908,8 @@ class BakuLocalWorker:
             explore_mode=str((adaptive_sel or {}).get("explore_mode") or "EXPLOIT") if isinstance(adaptive_sel, dict) else "EXPLOIT",
             replication_blueprint=rep_task.get("blueprint_spec_summary") if isinstance(rep_task, dict) else None,
             replication_task_id=rep_task.get("id") if isinstance(rep_task, dict) else None,
+            active_pack_id=active_pack_id,
+            fallback_pack_id=fallback_pack_id,
         )
         rep_task_id = rep_task.get("id") if isinstance(rep_task, dict) else None
         if res.get("status") == "CANCELLED":
@@ -1827,6 +1921,7 @@ class BakuLocalWorker:
                 self._update_replication_task_status(agency_settings.get("agency_id") if isinstance(agency_settings, dict) else None, rep_task_id, "PENDING")
             raise RuntimeError(res.get("error") or res.get("reason") or "RENDER_INITIAL failed")
 
+        self._record_visual_pack_outcome(listing, agency_settings, active_pack_id, res)
         if rep_task_id:
             self._update_replication_task_status(agency_settings.get("agency_id") if isinstance(agency_settings, dict) else None, rep_task_id, "COMPLETED")
 
@@ -1916,6 +2011,8 @@ class BakuLocalWorker:
 
         # Silent video staging: no automatic Telegram dispatch (do not call self.telegram.dispatch_video_lead)
         rep_task = (adaptive_sel or {}).get("replication_task") if isinstance(adaptive_sel, dict) else None
+        vp_state = (niche_rules or {}).get("visual_pack_state") if isinstance(niche_rules, dict) else None
+        active_pack_id, fallback_pack_id = resolve_visual_pack_ids(vp_state, datetime.now(timezone.utc))
         res = self.pipeline.process_listing_video_and_dispatch(
             listing,
             voice_engine=voice_engine,
@@ -1934,11 +2031,15 @@ class BakuLocalWorker:
             explore_mode=str((adaptive_sel or {}).get("explore_mode") or "EXPLOIT") if isinstance(adaptive_sel, dict) else "EXPLOIT",
             replication_blueprint=rep_task.get("blueprint_spec_summary") if isinstance(rep_task, dict) else None,
             replication_task_id=rep_task.get("id") if isinstance(rep_task, dict) else None,
+            active_pack_id=active_pack_id,
+            fallback_pack_id=fallback_pack_id,
         )
         if res.get("status") == "CANCELLED":
             return res
         if res.get("status") == "FAILED":
             raise RuntimeError(res.get("error") or res.get("reason") or "RENDER_PRICE_DROP failed")
+
+        self._record_visual_pack_outcome(listing, agency_settings, active_pack_id, res)
 
         if render_version and not res.get("render_version_id"):
             res["render_version_id"] = render_version.get("id")
@@ -2004,6 +2105,8 @@ class BakuLocalWorker:
         tg_chat_id = params.get("telegram_chat_id") or params.get("chat_id")
         cancel_check_cb = self._build_cancel_check_cb(job)
 
+        vp_state = (niche_rules or {}).get("visual_pack_state") if isinstance(niche_rules, dict) else None
+        active_pack_id, fallback_pack_id = resolve_visual_pack_ids(vp_state, datetime.now(timezone.utc))
         res = self.pipeline.process_listing_video_and_dispatch(
             listing,
             voice_engine=voice_engine,
@@ -2018,12 +2121,94 @@ class BakuLocalWorker:
             custom_script_text=params.get("custom_script_text"),
             agency_settings=agency_settings,
             cancel_check_cb=cancel_check_cb,
+            active_pack_id=active_pack_id,
+            fallback_pack_id=fallback_pack_id,
         )
         if res.get("status") == "CANCELLED":
             return res
         if res.get("status") == "FAILED":
             raise RuntimeError(res.get("error") or res.get("reason") or "RERENDER failed")
+        self._record_visual_pack_outcome(listing, agency_settings, active_pack_id, res)
         return res
+
+    def _patch_niche_rules_key(
+        self,
+        agency_id: str,
+        key: str,
+        value: Any,
+        fallback_rules: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Atomically updates one key in ``agency_settings.niche_rules_json`` via RPC."""
+        try:
+            resp = self.repo.session.post(
+                self.repo._rest_url("rpc/patch_niche_rules_key"),
+                headers=self.repo._headers(),
+                json={"p_agency_id": agency_id, "p_key": key, "p_value": value},
+                timeout=self.repo.timeout,
+            )
+            if getattr(resp, "status_code", 0) in (200, 204):
+                return
+            logger.warning(
+                "patch_niche_rules_key(%s) returned HTTP %s; using upsert fallback",
+                key,
+                getattr(resp, "status_code", "unknown"),
+            )
+        except Exception as rpc_exc:
+            logger.warning(
+                "patch_niche_rules_key(%s) failed (%s); using upsert fallback",
+                key,
+                rpc_exc,
+            )
+        if hasattr(self.repo, "upsert_agency_settings"):
+            merged_rules = dict(fallback_rules or {})
+            merged_rules[key] = value
+            self.repo.upsert_agency_settings(agency_id, {"niche_rules_json": merged_rules})
+
+    def _record_visual_pack_outcome(
+        self,
+        listing: Dict[str, Any],
+        agency_settings: Optional[Dict[str, Any]],
+        active_pack_id: Optional[str],
+        res: Dict[str, Any],
+    ) -> None:
+        """Persists visual_pack_state transitions and emits RENDER_PACK_FALLBACK on fallback."""
+        if not active_pack_id or not self.repo.is_configured():
+            return
+        used_fallback = bool(res.get("pack_used_fallback", False))
+        listing_id = str(listing.get("id") or "").strip()
+        if used_fallback and listing_id and hasattr(self.repo, "insert_listing_event"):
+            try:
+                self.repo.insert_listing_event(
+                    listing_id,
+                    "RENDER_PACK_FALLBACK",
+                    old_value={"active_pack_id": active_pack_id},
+                    new_value={
+                        "visual_pack_id": res.get("visual_pack_id"),
+                        "fallback_events": list(res.get("pack_fallback_events") or []),
+                    },
+                    actor="local_worker",
+                )
+            except Exception as ev_exc:
+                logger.warning("Failed to emit RENDER_PACK_FALLBACK event: %s", ev_exc)
+
+        agency_id = str(
+            (agency_settings or {}).get("agency_id") or listing.get("agency_id") or ""
+        ).strip()
+        if not agency_id:
+            return
+        rules = (
+            dict((agency_settings or {}).get("niche_rules_json") or {})
+            if isinstance(agency_settings, dict)
+            else {}
+        )
+        prev_state = rules.get("visual_pack_state") if isinstance(rules.get("visual_pack_state"), dict) else {}
+        next_state = apply_visual_pack_render_outcome(
+            prev_state,
+            active_pack_id=active_pack_id,
+            used_fallback=used_fallback,
+            now=datetime.now(timezone.utc),
+        )
+        self._patch_niche_rules_key(agency_id, "visual_pack_state", next_state, rules)
 
     def _handle_preflight_check(self, job: Dict[str, Any]) -> Dict[str, Any]:
         """

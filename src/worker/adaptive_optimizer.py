@@ -588,9 +588,9 @@ def update_creative_playbook(
     # 2. Collect matured publications & compute 30d medians per (niche, channel)
     matured_all, medians_map = _compute_30d_medians(publications, utc_now)
 
-    # 3. Score each matured publication & detect EXPLORE winners >= 1.5x
+    # 3. Score each matured publication & detect EXPLORE winners >= 1.5x grouped by opener_type
     scored_rows: List[Dict[str, Any]] = []
-    render_lifts: Dict[str, Dict[str, Any]] = {}
+    explore_by_opener: Dict[str, Dict[str, Any]] = {}
 
     for p in matured_all:
         ctype = _resolve_content_type(p)
@@ -607,18 +607,29 @@ def update_creative_playbook(
         mode = str(ab.get("explore_mode") or "EXPLOIT").upper()
         tags = ab.get("creative_tags") if isinstance(ab.get("creative_tags"), dict) else {}
         rv_id = str(p.get("render_version_id") or "")
+        opener_type = str(tags.get("opener_type") or "").strip()
 
         scored_rows.append({"row": p, "niche": niche, "lift": lift, "mode": mode, "tags": tags, "rv_id": rv_id})
-        if rv_id:
-            cur = render_lifts.setdefault(rv_id, {"max_lift": lift, "niche": niche, "mode": mode, "tags": tags})
-            if lift > cur["max_lift"]:
-                cur["max_lift"] = lift
+        if mode == "EXPLORE" and lift >= 1.5 and rv_id and opener_type:
+            grp = explore_by_opener.setdefault(
+                opener_type,
+                {"rv_ids": set(), "max_lift": lift, "best_rv_id": rv_id, "best_niche": niche, "best_tags": tags},
+            )
+            grp["rv_ids"].add(rv_id)
+            if lift > grp["max_lift"]:
+                grp["max_lift"] = lift
+                grp["best_rv_id"] = rv_id
+                grp["best_niche"] = niche
+                grp["best_tags"] = tags
 
-    # Enqueue cross-account ReplicationTasks only for EXPLORE winners >= 1.5x
-    for rv_id, info in render_lifts.items():
-        if info["mode"] != "EXPLORE" or info["max_lift"] < 1.5 or rv_id in replicated_ids:
+    # Enqueue cross-account ReplicationTasks only for EXPLORE openers with >= 2 confirming renders
+    for opener_type, info in explore_by_opener.items():
+        dedup_key = f"opener:{opener_type}"
+        if len(info["rv_ids"]) < 2 or dedup_key in replicated_ids:
             continue
-        src_niche = info["niche"]
+        src_niche = info["best_niche"]
+        best_rv_id = info["best_rv_id"]
+        best_tags = info["best_tags"]
         for tgt in ALL_NICHES:
             if tgt == src_niche:
                 continue
@@ -632,28 +643,29 @@ def update_creative_playbook(
                 continue
             rep_queue.append(
                 {
-                    "id": f"rep_{rv_id[:8]}_{tgt.lower()}",
-                    "source_render_id": rv_id,
+                    "id": f"rep_{best_rv_id[:8]}_{tgt.lower()}",
+                    "source_render_id": best_rv_id,
                     "source_niche": src_niche,
                     "target_niche": tgt,
                     "status": "PENDING",
-                    "blueprint_tags": info["tags"],
+                    "blueprint_tags": best_tags,
                     "blueprint_spec_summary": {
-                        "opener_type": info["tags"].get("opener_type"),
-                        "pacing_profile": info["tags"].get("pacing_profile"),
-                        "concept_summary_az": info["tags"].get("concept_summary_az"),
+                        "opener_type": opener_type,
+                        "pacing_profile": best_tags.get("pacing_profile"),
+                        "concept_summary_az": best_tags.get("concept_summary_az"),
                         "source_lift": info["max_lift"],
+                        "confirming_renders": len(info["rv_ids"]),
                     },
                     "created_at": utc_now.isoformat(),
-                    "expires_at": (utc_now + timedelta(days=3)).isoformat(),
+                    "expires_at": (utc_now + timedelta(days=14)).isoformat(),
                 }
             )
-        replicated_ids.append(rv_id)
+        replicated_ids.append(dedup_key)
 
     replicated_ids = replicated_ids[-50:]
     rep_queue = rep_queue[-30:]
 
-    # 4. Playbook refresh every >= 15 matured videos
+    # 4. Playbook refresh every >= 15 matured videos (strict n >= 5 & >= 2 niches median floor)
     if len(scored_rows) >= 15 and (len(scored_rows) - matured_at_refresh >= 15 or matured_at_refresh == 0):
         by_opener: Dict[str, Dict[str, Any]] = {}
         for item in scored_rows:
@@ -675,25 +687,37 @@ def update_creative_playbook(
         new_proven: List[Dict[str, Any]] = []
         new_anti: List[Dict[str, Any]] = []
         for opener, ent in by_opener.items():
-            avg_l = round(sum(ent["lifts"]) / len(ent["lifts"]), 2)
-            if avg_l >= 1.2:
+            if len(ent["lifts"]) < 5 or len(ent["niches"]) < 2:
+                continue
+            median_l = round(float(statistics.median(ent["lifts"])), 2)
+            if median_l >= 1.2:
                 new_proven.append(
                     {
                         "id": f"rule_{opener}",
                         "rule_text": str(ent["summary"]),
                         "opener_type": opener,
                         "pacing_profile": ent["pacing"],
-                        "avg_lift": avg_l,
+                        "median_lift": median_l,
+                        "avg_lift": median_l,
                         "accounts_validated": len(ent["niches"]),
                         "sample_count": len(ent["lifts"]),
                         "promoted_at": utc_now.isoformat(),
                     }
                 )
-            elif avg_l <= 0.75 and len(ent["lifts"]) >= 2:
-                new_anti.append({"rule_text": str(ent["summary"]), "avg_lift": avg_l})
+            elif median_l <= 0.75:
+                new_anti.append(
+                    {
+                        "rule_text": str(ent["summary"]),
+                        "opener_type": opener,
+                        "median_lift": median_l,
+                        "avg_lift": median_l,
+                        "accounts_validated": len(ent["niches"]),
+                        "sample_count": len(ent["lifts"]),
+                    }
+                )
 
-        new_proven.sort(key=lambda r: r.get("avg_lift", 0), reverse=True)
-        new_anti.sort(key=lambda r: r.get("avg_lift", 1))
+        new_proven.sort(key=lambda r: r.get("median_lift", r.get("avg_lift", 0)), reverse=True)
+        new_anti.sort(key=lambda r: r.get("median_lift", r.get("avg_lift", 1)))
         if new_proven:
             proven_rules = new_proven[:8]
         if new_anti:
@@ -730,52 +754,61 @@ def compute_adaptive_selection(
     utc_now = now or datetime.now(timezone.utc)
     niche = str(channel_niche or "GENERAL").upper()
     state = dict(prev_state or {})
-    niche_state = dict(state.get(niche) or {})
 
-    default_hook = "LUXURY_LIFESTYLE" if niche == "LUXURY" else "PRICE_FIRST"
-    raw_champ = niche_state.get("champion") if isinstance(niche_state.get("champion"), dict) else {}
+    # Pool active listing A/B test globally under state["GLOBAL"], seeding from legacy GENERAL if missing
+    if isinstance(state.get("GLOBAL"), dict):
+        pool_state = dict(state["GLOBAL"])
+    else:
+        legacy_general = state.get("GENERAL") if isinstance(state.get("GENERAL"), dict) else {}
+        legacy_champ = legacy_general.get("champion") if isinstance(legacy_general.get("champion"), dict) else {}
+        merged_cooldowns: Dict[str, str] = {}
+        for legacy_key in ALL_NICHES:
+            legacy_entry = state.get(legacy_key)
+            if not isinstance(legacy_entry, dict):
+                continue
+            for ck, cv in (legacy_entry.get("cooldowns") or {}).items():
+                if not isinstance(ck, str) or not isinstance(cv, str):
+                    continue
+                cd_dt = _parse_iso(cv)
+                if cd_dt is None or cd_dt <= utc_now:
+                    continue
+                existing_dt = _parse_iso(merged_cooldowns.get(ck))
+                if existing_dt is None or cd_dt > existing_dt:
+                    merged_cooldowns[ck] = cv
+        pool_state = {
+            "champion": {
+                "hook_type": str(legacy_champ.get("hook_type") or legacy_general.get("hook_type") or "PRICE_FIRST"),
+                "duration_bucket": str(legacy_champ.get("duration_bucket") or legacy_general.get("duration_bucket") or "SHORT_25_30"),
+            },
+            "active_test": dict(legacy_general["active_test"]) if isinstance(legacy_general.get("active_test"), dict) else None,
+            "cooldowns": merged_cooldowns,
+            "render_count": 0,
+            "history": [dict(h) for h in (legacy_general.get("history") or []) if isinstance(h, dict)],
+            "last_dimension": legacy_general.get("last_dimension"),
+        }
+
+    raw_champ = pool_state.get("champion") if isinstance(pool_state.get("champion"), dict) else {}
     champion = {
-        "hook_type": str(raw_champ.get("hook_type") or niche_state.get("hook_type") or default_hook),
-        "duration_bucket": str(raw_champ.get("duration_bucket") or niche_state.get("duration_bucket") or "SHORT_25_30"),
+        "hook_type": str(raw_champ.get("hook_type") or pool_state.get("hook_type") or "PRICE_FIRST"),
+        "duration_bucket": str(raw_champ.get("duration_bucket") or pool_state.get("duration_bucket") or "SHORT_25_30"),
     }
     cooldowns: Dict[str, str] = {
         str(k): str(v)
-        for k, v in (niche_state.get("cooldowns") or {}).items()
+        for k, v in (pool_state.get("cooldowns") or {}).items()
         if isinstance(k, str) and isinstance(v, str)
     }
     history: List[Dict[str, Any]] = [
-        dict(h) for h in (niche_state.get("history") or []) if isinstance(h, dict)
+        dict(h) for h in (pool_state.get("history") or []) if isinstance(h, dict)
     ]
-    render_count = int(niche_state.get("render_count") or 0) + 1
+    render_count = int(pool_state.get("render_count") or 0) + 1
 
-    # Filter to matured (>= 48h old) PUBLISHED rows for this niche
-    maturation_cutoff = utc_now - timedelta(hours=MATURATION_HOURS)
-    cutoff_30d = utc_now - timedelta(days=30)
-    matured_pubs: List[Dict[str, Any]] = []
-    channel_scores_30d: Dict[str, List[float]] = {}
-
-    for p in (publications or []):
-        if str(p.get("channel_niche") or "GENERAL").upper() != niche:
-            continue
-        if str(p.get("status") or "").upper() != "PUBLISHED":
-            continue
-        pub_dt = _parse_iso(p.get("published_at"))
-        if pub_dt is None or pub_dt > maturation_cutoff:
-            continue
-        matured_pubs.append(p)
-        if pub_dt >= cutoff_30d:
-            ch = str(p.get("channel") or "").upper()
-            channel_scores_30d.setdefault(ch, []).append(_row_score(p))
-
-    channel_medians: Dict[str, float] = {
-        ch: float(statistics.median(scores))
-        for ch, scores in channel_scores_30d.items()
-        if len(scores) >= 3
-    }
+    # Compute 30d medians per (content_type, channel_niche, channel) and score via compute_creative_lift()
+    matured_all, medians_map = _compute_30d_medians(publications, utc_now)
+    matured_pubs = [p for p in matured_all if _resolve_content_type(p) == "LISTING"]
 
     active_test = (
-        dict(niche_state["active_test"])
-        if isinstance(niche_state.get("active_test"), dict)
+        dict(pool_state["active_test"])
+        if isinstance(pool_state.get("active_test"), dict)
         else None
     )
 
@@ -789,8 +822,8 @@ def compute_adaptive_selection(
         chall_val = str(active_test.get("challenger_value") or "")
         champ_val = str(champion.get(test_dim) or "")
 
-        champ_pubs: List[Dict[str, Any]] = []
-        chall_pubs: List[Dict[str, Any]] = []
+        champ_lifts: List[float] = []
+        chall_lifts: List[float] = []
         seen_champ_keys: set[str] = set()
         seen_chall_keys: set[str] = set()
 
@@ -805,6 +838,15 @@ def compute_adaptive_selection(
                 rv_created = _parse_iso(rv.get("created_at"))
                 if rv_created is not None and rv_created < (exp_start - timedelta(minutes=5)):
                     continue
+                p_ctype = _resolve_content_type(p)
+                p_niche = str(p.get("channel_niche") or "GENERAL").upper()
+                p_ch = str(p.get("channel") or "TIKTOK").upper()
+                meds = medians_map.get((p_ctype, p_niche, p_ch))
+                if not meds:
+                    continue
+                lift = compute_creative_lift(p, meds)
+                if lift is None:
+                    continue
                 dedup_key = str(
                     p.get("render_version_id")
                     or p.get("listing_id")
@@ -816,22 +858,22 @@ def compute_adaptive_selection(
                     if not dedup_key or dedup_key not in seen_chall_keys:
                         if dedup_key:
                             seen_chall_keys.add(dedup_key)
-                        chall_pubs.append(p)
+                        chall_lifts.append(lift)
                 elif arm_val == champ_val:
                     if not dedup_key or dedup_key not in seen_champ_keys:
                         if dedup_key:
                             seen_champ_keys.add(dedup_key)
-                        champ_pubs.append(p)
+                        champ_lifts.append(lift)
 
-        champ_n = len(champ_pubs)
-        chall_n = len(chall_pubs)
+        champ_n = len(champ_lifts)
+        chall_n = len(chall_lifts)
         needs_challenger_rebalance = (
             champ_n >= MIN_CHAMPION_SAMPLES and chall_n < MIN_CHALLENGER_SAMPLES
         )
 
         if champ_n >= MIN_CHAMPION_SAMPLES and chall_n >= MIN_CHALLENGER_SAMPLES:
-            champ_score = round(_channel_normalized_median(champ_pubs, channel_medians), 2)
-            chall_score = round(_channel_normalized_median(chall_pubs, channel_medians), 2)
+            champ_score = round(float(statistics.median(champ_lifts)), 3)
+            chall_score = round(float(statistics.median(chall_lifts)), 3)
             delta_pct = (
                 round(((chall_score - champ_score) / champ_score) * 100.0, 1)
                 if champ_score > 0
@@ -885,7 +927,7 @@ def compute_adaptive_selection(
             )
             history = history[-20:]
             active_test = None
-            niche_state["last_dimension"] = test_dim
+            pool_state["last_dimension"] = test_dim
         else:
             verdict = "TESTING"
             rationale = (
@@ -898,7 +940,7 @@ def compute_adaptive_selection(
     if active_test is None:
         nxt = _pick_next_challenger(
             champion=champion,
-            last_dimension=niche_state.get("last_dimension"),
+            last_dimension=pool_state.get("last_dimension"),
             cooldowns=cooldowns,
             utc_now=utc_now,
         )
@@ -914,7 +956,7 @@ def compute_adaptive_selection(
                 f"Qalib {champion[nxt['dimension']]} vs Rəqib {nxt['challenger_value']}."
             )
 
-    # Interleaved 70/30 assignment: every 3rd render in the niche gets the Challenger,
+    # Interleaved 70/30 assignment: every 3rd render in the global pool gets the Challenger,
     # or auto-rebalance when Champion has already filled its quota and Challenger lags.
     is_challenger = (
         (render_count % 3 == 0) or bool(locals().get("needs_challenger_rebalance", False))
@@ -930,7 +972,7 @@ def compute_adaptive_selection(
     arm_role = "CHALLENGER" if is_challenger else "CHAMPION"
     ctx = _derive_deterministic_context(niche=niche, hook_type=selected_hook)
 
-    niche_state.update(
+    pool_state.update(
         {
             "champion": champion,
             "hook_type": champion["hook_type"],
@@ -948,7 +990,7 @@ def compute_adaptive_selection(
             "updated_at": utc_now.isoformat(),
         }
     )
-    state[niche] = niche_state
+    state["GLOBAL"] = pool_state
 
     updated_playbook = update_creative_playbook(
         publications,

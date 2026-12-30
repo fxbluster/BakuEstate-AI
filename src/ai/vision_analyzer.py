@@ -713,3 +713,283 @@ def score_candidate_photos(
     except Exception as exc:  # noqa: BLE001
         logger.warning("score_candidate_photos failed (no retry): %s", exc)
         return None
+
+
+VEO_QA_SUB_SCORE_KEYS = ("warping", "hallucination", "garbled_text", "lighting", "stability")
+VEO_QA_PASS_THRESHOLD = 7.0
+
+
+def evaluate_veo_clip_strip(
+    strip_path: Path | str,
+    prompt: str,
+    *,
+    api_key: str | None = None,
+    timeout: float = 25.0,
+) -> dict[str, Any]:
+    """Evaluates a 4-frame horizontal JPEG strip of a generated Veo clip.
+
+    Reuses the Gemini Vision REST endpoint and DEFAULT_VISION_MODEL.
+    - Retries malformed JSON once (2 total attempts). Persistent malformed JSON -> FAIL.
+    - HTTP / timeout / network outage or missing API key -> QA_UNAVAILABLE.
+    - overall_score = round(min(sub) * 0.4 + mean(sub) * 0.6, 1)
+    - PASS iff overall_score >= 7.0 and severe_artifacts == [].
+    """
+    key = (api_key or os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")).strip()
+    if not key:
+        logger.warning("GEMINI_API_KEY unset; Veo Vision QA returning QA_UNAVAILABLE.")
+        return {
+            "status": "QA_UNAVAILABLE",
+            "sub_scores": None,
+            "overall_score": None,
+            "severe_artifacts": [],
+            "reason": "missing_api_key",
+        }
+
+    b64 = encode_image_to_base64_jpeg(strip_path, max_dimension=1280)
+    if not b64:
+        return {
+            "status": "QA_UNAVAILABLE",
+            "sub_scores": None,
+            "overall_score": None,
+            "severe_artifacts": [],
+            "reason": "strip_encode_failed",
+        }
+
+    eval_prompt = (
+        "You are a strict real-estate video QA inspector.\n"
+        "You are given a 4-frame horizontal contact strip (0.2s, 1.2s, 2.5s, 3.7s) from a 4-second AI-generated clip.\n"
+        f"Original motion prompt: {str(prompt or '').strip()[:400]}\n"
+        "Score each criterion from 0 (terrible) to 10 (perfect) and list any severe visual artifacts "
+        "(e.g. melting walls, hallucinated furniture/people, garbled text, severe flicker, warping).\n"
+        "Return ONLY valid JSON matching this schema:\n"
+        '{"sub_scores": {"warping": 0-10, "hallucination": 0-10, "garbled_text": 0-10, '
+        '"lighting": 0-10, "stability": 0-10}, "overall_score": 0-10, '
+        '"severe_artifacts": [], "reason": "short concise summary"}'
+    )
+
+    model_name = (os.getenv("GEMINI_VISION_MODEL") or DEFAULT_VISION_MODEL).strip()
+    endpoint = f"{GEMINI_API_BASE_URL}/{model_name}:generateContent"
+    headers = {
+        "x-goog-api-key": key,
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {"text": eval_prompt},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": b64}},
+                ],
+            }
+        ],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.1,
+            "maxOutputTokens": 512,
+            "thinkingConfig": {"thinkingBudget": 0},
+        },
+    }
+
+    last_parse_error = ""
+    for attempt in range(2):
+        try:
+            resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
+        except requests.exceptions.Timeout as exc:
+            logger.warning("Veo Vision QA timed out after %.1fs: %s", timeout, exc)
+            return {
+                "status": "QA_UNAVAILABLE",
+                "sub_scores": None,
+                "overall_score": None,
+                "severe_artifacts": [],
+                "reason": "timeout",
+            }
+        except requests.exceptions.RequestException as exc:
+            logger.warning("Veo Vision QA network error: %s", exc)
+            return {
+                "status": "QA_UNAVAILABLE",
+                "sub_scores": None,
+                "overall_score": None,
+                "severe_artifacts": [],
+                "reason": "network_error",
+            }
+
+        if resp.status_code != 200:
+            logger.warning("Veo Vision QA HTTP %s: %s", resp.status_code, str(resp.text)[:200])
+            return {
+                "status": "QA_UNAVAILABLE",
+                "sub_scores": None,
+                "overall_score": None,
+                "severe_artifacts": [],
+                "reason": f"http_{resp.status_code}",
+            }
+
+        try:
+            data = resp.json()
+            resp_parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            raw_text = "".join(
+                str(part.get("text", "")) for part in resp_parts if isinstance(part, dict)
+            )
+            parsed = _clean_and_parse_json(raw_text)
+            if not isinstance(parsed, dict):
+                raise ValueError("QA response is not a JSON object")
+
+            raw_sub = parsed.get("sub_scores")
+            if not isinstance(raw_sub, dict):
+                raise ValueError("QA response missing sub_scores dict")
+
+            sub_scores: dict[str, float] = {}
+            for k in VEO_QA_SUB_SCORE_KEYS:
+                if k not in raw_sub:
+                    raise ValueError(f"QA response missing sub_score '{k}'")
+                val = float(raw_sub[k])
+                sub_scores[k] = round(max(0.0, min(10.0, val)), 1)
+
+            vals = list(sub_scores.values())
+            overall_score = round(min(vals) * 0.4 + (sum(vals) / len(vals)) * 0.6, 1)
+
+            raw_artifacts = parsed.get("severe_artifacts")
+            if isinstance(raw_artifacts, list):
+                severe_artifacts = [str(a).strip() for a in raw_artifacts if str(a).strip()]
+            else:
+                severe_artifacts = []
+
+            reason = str(parsed.get("reason") or "").strip()[:240]
+            passed = overall_score >= VEO_QA_PASS_THRESHOLD and len(severe_artifacts) == 0
+            return {
+                "status": "PASS" if passed else "FAIL",
+                "sub_scores": sub_scores,
+                "overall_score": overall_score,
+                "severe_artifacts": severe_artifacts,
+                "reason": reason,
+            }
+        except Exception as exc:  # noqa: BLE001
+            last_parse_error = str(exc)
+            logger.warning("Veo Vision QA malformed JSON (attempt %d/2): %s", attempt + 1, exc)
+            continue
+
+    return {
+        "status": "FAIL",
+        "sub_scores": None,
+        "overall_score": None,
+        "severe_artifacts": ["malformed_qa_json"],
+        "reason": f"malformed_json_after_retry: {last_parse_error}"[:240],
+    }
+
+
+def critique_weekly_contact_sheets(
+    top_items: list[dict[str, Any]],
+    bottom_items: list[dict[str, Any]],
+    *,
+    api_key: str | None = None,
+    timeout: float = 45.0,
+) -> dict[str, Any]:
+    """Compares top vs. bottom weekly listing videos and returns max 2 structural proposals.
+
+    Output schema:
+    {"proposals": [{"id", "target_pack_id", "change_type", "summary_az", "hypothesis", "evidence_urls"}]}
+    """
+    key = (api_key or os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")).strip()
+    if not key:
+        logger.warning("GEMINI_API_KEY unset; critique_weekly_contact_sheets returning empty proposals.")
+        return {"proposals": []}
+
+    def _summarize_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        summary: list[dict[str, Any]] = []
+        for it in items[:5]:
+            if not isinstance(it, dict):
+                continue
+            summary.append({
+                "listing_id": it.get("listing_id") or it.get("bina_id") or "",
+                "visual_pack_id": it.get("visual_pack_id") or "",
+                "creative_lift": it.get("creative_lift"),
+                "avg_watch_sec": it.get("avg_watch_sec"),
+                "views_count": it.get("views_count"),
+                "saves_count": it.get("saves_count"),
+                "shares_count": it.get("shares_count"),
+                "comments_count": it.get("comments_count"),
+                "veo_qa_status": it.get("veo_qa_status") or "",
+                "contact_sheet_url": it.get("contact_sheet_url") or "",
+            })
+        return summary
+
+    top_summary = _summarize_items(top_items)
+    bottom_summary = _summarize_items(bottom_items)
+
+    prompt_text = (
+        "Sən BakuEstate-AI-ın həftəlik AI Video Redaktorusan.\n"
+        "Aşağıda son 7 günün ən yaxşı (top) və ən zəif (bottom) əmlak videolarının metrikaları və əlaqə vərəqləri (contact sheets) verilib.\n"
+        f"TOP: {json.dumps(top_summary, ensure_ascii=False)}\n"
+        f"BOTTOM: {json.dumps(bottom_summary, ensure_ascii=False)}\n"
+        "Vizual struktura əsasən MAKSİMUM 2 konkret, sınanabilir təkmilləşdirmə təklifi qaytar.\n"
+        "YALNIZ bu JSON sxemində cavab ver:\n"
+        '{"proposals": [{"id": "prop_1", "target_pack_id": "overlay_v3", '
+        '"change_type": "overlay_pack" | "editorial_beat", '
+        '"summary_az": "qısa Azərbaycan izahı", '
+        '"hypothesis": "ölçülə bilən retention/save hipotezi", '
+        '"evidence_urls": ["..."]}]}'
+    )
+
+    parts: list[dict[str, Any]] = [{"text": prompt_text}]
+    for group_items in (top_items[:5], bottom_items[:5]):
+        for it in group_items:
+            if not isinstance(it, dict):
+                continue
+            local_path = it.get("contact_sheet_path")
+            if local_path and Path(str(local_path)).is_file():
+                b64 = encode_image_to_base64_jpeg(Path(str(local_path)), max_dimension=1080)
+                if b64:
+                    parts.append({"inline_data": {"mime_type": "image/jpeg", "data": b64}})
+
+    model_name = (os.getenv("GEMINI_VISION_MODEL") or DEFAULT_VISION_MODEL).strip()
+    endpoint = f"{GEMINI_API_BASE_URL}/{model_name}:generateContent"
+    headers = {
+        "x-goog-api-key": key,
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "contents": [{"role": "user", "parts": parts}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.3,
+            "maxOutputTokens": 1536,
+            "thinkingConfig": {"thinkingBudget": 0},
+        },
+    }
+
+    try:
+        resp = requests.post(endpoint, headers=headers, json=payload, timeout=timeout)
+        if resp.status_code != 200:
+            logger.warning("critique_weekly_contact_sheets HTTP %s: %s", resp.status_code, str(resp.text)[:200])
+            return {"proposals": []}
+        data = resp.json()
+        resp_parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        raw_text = "".join(
+            str(part.get("text", "")) for part in resp_parts if isinstance(part, dict)
+        )
+        parsed = _clean_and_parse_json(raw_text)
+        raw_proposals = parsed.get("proposals") if isinstance(parsed, dict) else None
+        if not isinstance(raw_proposals, list):
+            return {"proposals": []}
+
+        proposals: list[dict[str, Any]] = []
+        for idx, item in enumerate(raw_proposals[:2]):
+            if not isinstance(item, dict):
+                continue
+            change_type = str(item.get("change_type") or "overlay_pack").strip().lower()
+            if change_type not in ("overlay_pack", "editorial_beat"):
+                change_type = "overlay_pack"
+            ev_urls = item.get("evidence_urls")
+            evidence_urls = [str(u).strip() for u in ev_urls if str(u).strip()] if isinstance(ev_urls, list) else []
+            proposals.append({
+                "id": str(item.get("id") or f"prop_{idx + 1}").strip()[:64],
+                "target_pack_id": str(item.get("target_pack_id") or "overlay_v3").strip()[:64],
+                "change_type": change_type,
+                "summary_az": str(item.get("summary_az") or "").strip()[:400],
+                "hypothesis": str(item.get("hypothesis") or "").strip()[:400],
+                "evidence_urls": evidence_urls[:10],
+            })
+        return {"proposals": proposals}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("critique_weekly_contact_sheets failed: %s", exc)
+        return {"proposals": []}

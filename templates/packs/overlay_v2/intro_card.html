@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+  <title>overlay_v2 intro_card</title>
+  <style>
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeui.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeuib.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 920px;
+      height: 260px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "AZSans", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card {
+      position: relative;
+      width: 920px;
+      height: 260px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, rgba(10, 14, 26, 0.92) 0%, rgba(18, 24, 42, 0.88) 100%);
+      border: 1.5px solid rgba(240, 198, 116, 0.42);
+      padding: 24px 36px 22px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      will-change: transform, opacity;
+      transform-origin: center top;
+    }
+    .accent-bar {
+      position: absolute;
+      left: 0;
+      top: 22px;
+      bottom: 22px;
+      width: 6px;
+      border-radius: 0 4px 4px 0;
+      background: linear-gradient(180deg, #F5D791 0%, #D99B38 100%);
+    }
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 30px;
+    }
+    .pills {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #FFFFFF;
+      line-height: 1.1;
+    }
+    .pill-urgent { background: rgba(220, 38, 38, 0.92); }
+    .pill-owner { background: rgba(185, 28, 28, 0.90); }
+    .pill-kupca { background: rgba(16, 185, 129, 0.90); }
+    .district {
+      font-size: 19px;
+      font-weight: 700;
+      color: rgba(245, 215, 145, 0.92);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 420px;
+    }
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      overflow: hidden;
+    }
+    .price {
+      font-size: 62px;
+      font-weight: 700;
+      line-height: 1.05;
+      color: #FFFFFF;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .specs {
+      font-size: 24px;
+      font-weight: 700;
+      color: #F5D791;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+    .hook {
+      font-size: 20px;
+      font-weight: 400;
+      color: rgba(226, 232, 240, 0.94);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      padding-top: 10px;
+    }
+    .hidden { display: none; }
+    .shimmer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 240px;
+      height: 100%;
+      background: linear-gradient(110deg, transparent 0%, rgba(245, 215, 145, 0.10) 50%, transparent 100%);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" class="card" data-safe-zone="intro_card">
+    <div class="accent-bar"></div>
+    <div id="shimmer" class="shimmer"></div>
+    <div class="top-row">
+      <div class="pills">
+        <span id="pill-urgent" class="pill pill-urgent hidden"></span>
+        <span id="pill-kupca" class="pill pill-kupca hidden"></span>
+      </div>
+      <div id="district" class="district"></div>
+    </div>
+    <div class="price-row">
+      <div id="price" class="price"></div>
+    </div>
+    <div id="specs" class="specs"></div>
+    <div id="hook" class="hook hidden"></div>
+  </div>
+  <script>
+    window.__applyProps = function (props) {
+      var p = props || {};
+      document.getElementById("price").textContent = p.price || "Qiymət razılaşma";
+      document.getElementById("district").textContent = p.district || "Bakı";
+      document.getElementById("specs").textContent = p.specs || p.title || "";
+
+      var hookEl = document.getElementById("hook");
+      if (p.hook_text && String(p.hook_text).trim()) {
+        hookEl.textContent = String(p.hook_text).trim();
+        hookEl.classList.remove("hidden");
+      } else {
+        hookEl.textContent = "";
+        hookEl.classList.add("hidden");
+      }
+
+      var urgentEl = document.getElementById("pill-urgent");
+      if (p.is_urgent) {
+        urgentEl.textContent = "TƏCİLİ";
+        urgentEl.className = "pill pill-urgent";
+      } else if (p.is_owner) {
+        urgentEl.textContent = "SAHİBİNDƏN";
+        urgentEl.className = "pill pill-owner";
+      } else {
+        urgentEl.textContent = "";
+        urgentEl.className = "pill hidden";
+      }
+
+      var kupcaEl = document.getElementById("pill-kupca");
+      if (p.has_bill_of_sale) {
+        kupcaEl.textContent = "KUPÇALI";
+        kupcaEl.className = "pill pill-kupca";
+      } else {
+        kupcaEl.textContent = "";
+        kupcaEl.className = "pill hidden";
+      }
+    };
+
+    window.__setFrame = function (frame, totalFrames) {
+      var root = document.getElementById("root");
+      var shimmer = document.getElementById("shimmer");
+      var total = Math.max(1, totalFrames || 66);
+      var f = Math.max(0, frame || 0);
+      var enterFrames = 10;
+      var exitFrames = 10;
+      var opacity = 1;
+      var ty = 0;
+      var sc = 1;
+
+      if (f < enterFrames) {
+        var t = f / enterFrames;
+        var ease = 1 - Math.pow(1 - t, 3);
+        opacity = ease;
+        ty = (1 - ease) * -28;
+        sc = 0.96 + 0.04 * ease;
+      } else if (f >= total - exitFrames) {
+        var te = (f - (total - exitFrames)) / exitFrames;
+        var easeOut = Math.min(1, Math.max(0, te));
+        opacity = 1 - easeOut;
+        ty = easeOut * -12;
+      }
+
+      root.style.opacity = opacity.toFixed(3);
+      root.style.transform = "translateY(" + ty.toFixed(1) + "px) scale(" + sc.toFixed(4) + ")";
+      var sx = -260 + (f / total) * 1400;
+      shimmer.style.transform = "translateX(" + sx.toFixed(1) + "px)";
+    };
+  </script>
+</body>
+</html>

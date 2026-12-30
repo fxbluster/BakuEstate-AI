@@ -948,6 +948,8 @@ class BakuEstatePipeline:
         explore_mode: str = "EXPLOIT",
         replication_blueprint: Optional[Dict[str, Any]] = None,
         replication_task_id: Optional[str] = None,
+        active_pack_id: Optional[str] = None,
+        fallback_pack_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Runs the full pipeline for a single listing:
@@ -1327,8 +1329,15 @@ class BakuEstatePipeline:
                 duration=duration,
                 slide_durations=slide_durations,
                 creative_plan=creative_plan,
+                active_pack_id=active_pack_id,
+                fallback_pack_id=fallback_pack_id,
             )
             ai_video_usage = getattr(self.compositor, "last_ai_video_usage", None)
+            veo_qa = getattr(self.compositor, "last_veo_qa", None)
+            visual_pack_id = getattr(self.compositor, "last_visual_pack_id", None)
+            contact_sheet_path = getattr(self.compositor, "last_contact_sheet_path", None)
+            pack_fallback_events = list(getattr(self.compositor, "last_pack_fallback_events", None) or [])
+            pack_used_fallback = bool(getattr(self.compositor, "last_pack_used_fallback", False))
 
             # Phase boundary 5: After FFmpeg render / before <= 18 MB 2-pass cap
             _check_cancelled("before_size_cap")
@@ -1377,6 +1386,8 @@ class BakuEstatePipeline:
             supabase_res: Optional[Dict[str, Any]] = None
             cover_object_path: Optional[str] = None
             cover_cdn_url: Optional[str] = None
+            contact_sheet_object_path: Optional[str] = None
+            contact_sheet_url: Optional[str] = None
 
             if self.use_cloud_backend:
                 logger.info(
@@ -1423,6 +1434,50 @@ class BakuEstatePipeline:
                         except Exception as _cov_up_exc:
                             logger.warning("Instagram cover R2 upload skipped: %s", _cov_up_exc)
 
+                # Upload 5-frame QA contact sheet (R2-first dual-path, Supabase Storage fallback)
+                if contact_sheet_path and Path(contact_sheet_path).is_file():
+                    cs_file = Path(contact_sheet_path)
+                    if agency_uuid and listing_uuid:
+                        cs_key = f"contact_sheets/{agency_uuid}/{listing_uuid}/v{resolved_version_num}.jpg"
+                    else:
+                        cs_key = f"contact_sheets/{bina_id}/v{resolved_version_num}.jpg"
+                    r2_client = getattr(self.supabase_repo, "r2_storage", None)
+                    uploaded_cs = False
+                    if r2_client and r2_client.is_configured():
+                        try:
+                            cs_res = r2_client.upload_video(cs_file, cs_key, content_type="image/jpeg")
+                            contact_sheet_object_path = cs_res.object_path
+                            contact_sheet_url = cs_res.cdn_url
+                            uploaded_cs = True
+                        except Exception as _cs_r2_exc:
+                            logger.warning("Contact sheet R2 upload failed, trying Supabase Storage fallback: %s", _cs_r2_exc)
+                    if not uploaded_cs and hasattr(self.supabase_repo, "session") and hasattr(self.supabase_repo, "supabase_url"):
+                        try:
+                            bucket = getattr(self.supabase_repo, "storage_bucket", "baku-estate-media")
+                            sb_url = f"{self.supabase_repo.supabase_url}/storage/v1/object/{bucket}/{cs_key}"
+                            headers = self.supabase_repo._headers(content_type="image/jpeg")
+                            headers["x-upsert"] = "true"
+                            with cs_file.open("rb") as _fh:
+                                sb_resp = self.supabase_repo.session.post(
+                                    sb_url,
+                                    headers=headers,
+                                    data=_fh.read(),
+                                    timeout=30,
+                                )
+                            if getattr(sb_resp, "status_code", 0) in (200, 201):
+                                contact_sheet_object_path = cs_key
+                                contact_sheet_url = (
+                                    f"{self.supabase_repo.supabase_url}/storage/v1/object/public/{bucket}/{cs_key}"
+                                )
+                                uploaded_cs = True
+                        except Exception as _cs_sb_exc:
+                            logger.warning("Contact sheet Supabase Storage upload skipped: %s", _cs_sb_exc)
+                    if uploaded_cs:
+                        try:
+                            cs_file.unlink(missing_ok=True)
+                        except Exception as _cs_rm_exc:
+                            logger.warning("Failed to delete local contact sheet %s: %s", cs_file, _cs_rm_exc)
+
                 if render_version_id:
                     _ab_meta: dict = {}
                     if visual_profile is not None and not getattr(visual_profile, "is_fallback", True):
@@ -1438,6 +1493,14 @@ class BakuEstatePipeline:
                         _ab_meta["replication_task_id"] = replication_task_id
                     if isinstance(ai_video_usage, dict) and ai_video_usage:
                         _ab_meta["ai_video_usage"] = ai_video_usage
+                    if isinstance(veo_qa, dict) and veo_qa:
+                        _ab_meta["veo_qa"] = veo_qa
+                    if visual_pack_id:
+                        _ab_meta["visual_pack_id"] = visual_pack_id
+                    if contact_sheet_url:
+                        _ab_meta["contact_sheet_url"] = contact_sheet_url
+                    if contact_sheet_object_path:
+                        _ab_meta["contact_sheet_object_path"] = contact_sheet_object_path
                     if cover_object_path or cover_cdn_url:
                         _ab_meta["cover_object_path"] = cover_object_path
                         _ab_meta["cover_cdn_url"] = cover_cdn_url
@@ -1653,6 +1716,12 @@ class BakuEstatePipeline:
                 "explore_mode": explore_mode,
                 "replication_task_id": replication_task_id,
                 "ai_video_usage": ai_video_usage,
+                "veo_qa": veo_qa,
+                "visual_pack_id": visual_pack_id,
+                "contact_sheet_url": contact_sheet_url,
+                "contact_sheet_object_path": contact_sheet_object_path,
+                "pack_fallback_events": pack_fallback_events,
+                "pack_used_fallback": pack_used_fallback,
             }
         except PipelineCancelledError as cancel_exc:
             logger.info("Pipeline cancelled cooperatively for listing %s: %s", bina_id, cancel_exc)

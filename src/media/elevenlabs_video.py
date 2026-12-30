@@ -11,9 +11,12 @@ Gracefully falls back to FFmpeg Ken Burns motion on any API/permission/timeout e
 from __future__ import annotations
 
 import base64
+import concurrent.futures
 import io
 import logging
 import os
+import re
+import subprocess
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -21,6 +24,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 from PIL import Image
+
+from src.ai import vision_analyzer
+from src.media.ffmpeg_compositor import get_ffmpeg_executable
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +42,15 @@ MAX_INPUT_DIMENSION = 1280
 # Verified live costs (2026-12-20):
 # - 4s silent 720p veo-3.1-fast-generate-001 = 4,000 credits
 CREDIT_COST_VIDEO_4S = 4000
-DEFAULT_DAILY_ACCOUNT_BUDGET = 10000
+DEFAULT_DAILY_ACCOUNT_BUDGET = 16000
 DEFAULT_MIN_ACCOUNT_SPEND = 8000
+DEFAULT_VEO_TOTAL_BUDGET_SECS = 240.0
+DEFAULT_VEO_CANDIDATE_POLL_TIMEOUT = 90.0
+STAGE_A_MIN_DURATION_SEC = 3.5
+STAGE_A_MAX_DURATION_SEC = 4.5
+STAGE_A_MIN_YAVG = 12.0
+STAGE_A_MIN_FRAME_DIFF = 1.0
+STRIP_TIMESTAMPS_SEC = (0.2, 1.2, 2.5, 3.7)
 
 
 def _encode_photo_base64(image_path: Path, max_dimension: int = MAX_INPUT_DIMENSION) -> Optional[str]:
@@ -321,23 +334,314 @@ def get_min_account_spend(budget: Optional[int] = None) -> int:
     return max(0, min(raw, cap))
 
 
+def run_stage_a_ffmpeg_check(clip_path: str | Path) -> Dict[str, Any]:
+    """Deterministic FFmpeg Stage A health check (NO ffprobe dependency).
+
+    Checks:
+    - Duration parsed from `ffmpeg -i` stderr is within [3.5, 4.5] seconds
+    - Mean luma via `signalstats,metadata=print` (`lavfi.signalstats.YAVG > 12.0`)
+    - Freeze check comparing raw grayscale frames at 0.5s and 3.5s (`mean(|f2 - f1|) >= 1.0`)
+    """
+    path = Path(clip_path)
+    if not path.is_file():
+        return {"duration_sec": 0.0, "yavg": 0.0, "frame_diff": 0.0, "passed": False}
+
+    try:
+        ffmpeg_exe = get_ffmpeg_executable()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("FFmpeg unavailable for Stage A check: %s", exc)
+        return {"duration_sec": 0.0, "yavg": 0.0, "frame_diff": 0.0, "passed": False}
+
+    duration_sec = 0.0
+    yavg = 0.0
+    frame_diff = 0.0
+
+    # 1. Duration via `ffmpeg -i` stderr regex
+    try:
+        dur_proc = subprocess.run(
+            [ffmpeg_exe, "-i", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        stderr_txt = dur_proc.stderr or ""
+        if isinstance(stderr_txt, bytes):
+            stderr_txt = stderr_txt.decode("utf-8", errors="ignore")
+        m_dur = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.\d+)", stderr_txt)
+        if m_dur:
+            hh, mm, ss = int(m_dur.group(1)), int(m_dur.group(2)), float(m_dur.group(3))
+            duration_sec = round(hh * 3600.0 + mm * 60.0 + ss, 3)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Stage A duration probe failed for %s: %s", path.name, exc)
+
+    # 2. Mean luma via signalstats
+    try:
+        luma_proc = subprocess.run(
+            [
+                ffmpeg_exe,
+                "-v",
+                "info",
+                "-i",
+                str(path),
+                "-vf",
+                "signalstats,metadata=print",
+                "-f",
+                "null",
+                "-",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        combined = f"{luma_proc.stdout or ''}\n{luma_proc.stderr or ''}"
+        matches = [float(v) for v in re.findall(r"lavfi\.signalstats\.YAVG=([\d.]+)", combined)]
+        if matches:
+            yavg = round(sum(matches) / len(matches), 2)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Stage A signalstats check failed for %s: %s", path.name, exc)
+
+    # 3. Freeze check comparing raw grayscale frames at 0.5s and 3.5s
+    try:
+        f1_proc = subprocess.run(
+            [
+                ffmpeg_exe,
+                "-ss",
+                "0.5",
+                "-i",
+                str(path),
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ],
+            capture_output=True,
+            timeout=20,
+        )
+        f2_proc = subprocess.run(
+            [
+                ffmpeg_exe,
+                "-ss",
+                "3.5",
+                "-i",
+                str(path),
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ],
+            capture_output=True,
+            timeout=20,
+        )
+        b1 = f1_proc.stdout or b""
+        b2 = f2_proc.stdout or b""
+        n = min(len(b1), len(b2))
+        if n > 0:
+            total_diff = sum(abs(b2[i] - b1[i]) for i in range(n))
+            frame_diff = round(total_diff / float(n), 3)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Stage A freeze check failed for %s: %s", path.name, exc)
+
+    passed = (
+        STAGE_A_MIN_DURATION_SEC <= duration_sec <= STAGE_A_MAX_DURATION_SEC
+        and yavg > STAGE_A_MIN_YAVG
+        and frame_diff >= STAGE_A_MIN_FRAME_DIFF
+    )
+    return {
+        "duration_sec": duration_sec,
+        "yavg": yavg,
+        "frame_diff": frame_diff,
+        "passed": passed,
+    }
+
+
+def extract_four_frame_strip(clip_path: str | Path, out_jpg: str | Path) -> Optional[Path]:
+    """Extracts 4 frames (0.2s, 1.2s, 2.5s, 3.7s) and stitches them into a horizontal JPEG strip."""
+    src = Path(clip_path)
+    out = Path(out_jpg)
+    if not src.is_file():
+        return None
+
+    try:
+        ffmpeg_exe = get_ffmpeg_executable()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("FFmpeg unavailable for 4-frame strip extraction: %s", exc)
+        return None
+
+    frames: List[Image.Image] = []
+    out.parent.mkdir(parents=True, exist_ok=True)
+    for idx, ts in enumerate(STRIP_TIMESTAMPS_SEC):
+        tmp_frame = out.parent / f".tmp_{out.stem}_f{idx}.jpg"
+        try:
+            proc = subprocess.run(
+                [
+                    ffmpeg_exe,
+                    "-y",
+                    "-ss",
+                    f"{ts:.2f}",
+                    "-i",
+                    str(src),
+                    "-frames:v",
+                    "1",
+                    "-q:v",
+                    "4",
+                    str(tmp_frame),
+                ],
+                capture_output=True,
+                timeout=15,
+            )
+            if proc.returncode == 0 and tmp_frame.is_file():
+                with Image.open(tmp_frame) as im:
+                    rgb = im.convert("RGB")
+                    rgb.thumbnail((480, 480))
+                    frames.append(rgb.copy())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Failed extracting strip frame %.2fs from %s: %s", ts, src.name, exc)
+        finally:
+            try:
+                tmp_frame.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    if not frames:
+        return None
+
+    target_h = min(f.height for f in frames)
+    resized: List[Image.Image] = []
+    for f in frames:
+        if f.height != target_h:
+            ratio = target_h / float(f.height)
+            resized.append(f.resize((max(1, int(f.width * ratio)), target_h)))
+        else:
+            resized.append(f)
+
+    total_w = sum(f.width for f in resized)
+    strip = Image.new("RGB", (total_w, target_h))
+    cursor_x = 0
+    for f in resized:
+        strip.paste(f, (cursor_x, 0))
+        cursor_x += f.width
+    strip.save(out, format="JPEG", quality=85)
+    return out
+
+
+def _evaluate_candidate_clip(
+    clip_path: Path,
+    slot: int,
+    candidate_index: int,
+    prompt: str,
+    output_dir: Path,
+    deadline: float,
+) -> Dict[str, Any]:
+    """Runs Stage A FFmpeg health check + Stage B Vision QA on a single downloaded clip."""
+    stage_a = run_stage_a_ffmpeg_check(clip_path)
+    if not stage_a.get("passed"):
+        return {
+            "slot": slot,
+            "candidate_index": candidate_index,
+            "path": clip_path,
+            "selected": False,
+            "status": "FAIL",
+            "stage_a": stage_a,
+            "sub_scores": None,
+            "overall_score": None,
+            "severe_artifacts": ["stage_a_failed"],
+            "reason": "stage_a_failed",
+        }
+
+    remaining = max(1.0, deadline - time.monotonic())
+    strip_path = output_dir / f"{clip_path.stem}.jpg"
+    extracted = extract_four_frame_strip(clip_path, strip_path)
+    if not extracted or not Path(extracted).is_file():
+        return {
+            "slot": slot,
+            "candidate_index": candidate_index,
+            "path": clip_path,
+            "selected": False,
+            "status": "QA_UNAVAILABLE",
+            "stage_a": stage_a,
+            "sub_scores": None,
+            "overall_score": None,
+            "severe_artifacts": [],
+            "reason": "strip_extraction_failed",
+        }
+
+    qa_res = vision_analyzer.evaluate_veo_clip_strip(
+        Path(extracted),
+        prompt,
+        timeout=min(25.0, remaining),
+    )
+    status = str(qa_res.get("status") or "QA_UNAVAILABLE").upper()
+    if status not in ("PASS", "FAIL", "QA_UNAVAILABLE"):
+        status = "QA_UNAVAILABLE"
+
+    return {
+        "slot": slot,
+        "candidate_index": candidate_index,
+        "path": clip_path,
+        "selected": False,
+        "status": status,
+        "stage_a": stage_a,
+        "sub_scores": qa_res.get("sub_scores"),
+        "overall_score": qa_res.get("overall_score"),
+        "severe_artifacts": list(qa_res.get("severe_artifacts") or []),
+        "reason": str(qa_res.get("reason") or ""),
+    }
+
+
+def _strip_internal_fields(entry: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in entry.items() if k != "path"}
+
+
+def _pick_best_candidate(candidates: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Selects highest-scoring PASS candidate, else first QA_UNAVAILABLE (Stage A passed), else None."""
+    passing = [c for c in candidates if c["status"] == "PASS"]
+    if passing:
+        passing.sort(
+            key=lambda c: (
+                float(c["overall_score"]) if c["overall_score"] is not None else -1.0,
+                -int(c["candidate_index"]),
+            ),
+            reverse=True,
+        )
+        return passing[0]
+    outage_ok = [c for c in candidates if c["status"] == "QA_UNAVAILABLE" and c["stage_a"].get("passed")]
+    if outage_ok:
+        return outage_ok[0]
+    return None
+
+
+def _clamped_timeouts(deadline: float) -> Tuple[float, float]:
+    remaining = max(0.0, deadline - time.monotonic())
+    submit_to = min(DEFAULT_SUBMIT_TIMEOUT, remaining)
+    poll_to = min(DEFAULT_VEO_CANDIDATE_POLL_TIMEOUT, remaining)
+    return submit_to, poll_to
+
+
 def generate_ai_intro_clips(
     image_paths: Sequence[str | Path],
     output_dir: Path,
     listing: Dict[str, Any],
-    max_clips: int = 1,
     creative_plan: Optional[Any] = None,
     budget_credits: Optional[int] = None,
     usage_out: Optional[Dict[str, Any]] = None,
+    veo_total_budget_secs: float = DEFAULT_VEO_TOTAL_BUDGET_SECS,
 ) -> Dict[int, Path]:
-    """Generates AI video clips under a strict per-account daily credit budget.
+    """Generates Best-of-N AI video clips with Stage A FFmpeg + Stage B Vision QA.
 
     Rule:
-    1. Slide 0 (opening hero) is MANDATORY (4,000 credits, Image-to-Video, 4s silent 720p).
-       Uses Gemini's custom prompt for slide 0 if present in `creative_plan.ai_video_requests`.
-    2. Remaining budget (default 10,000 - 4,000 = 6,000 credits) may fund optional extra
-       AI-requested clip(s) (I2V on another real slide or T2V b-roll, 4,000 credits each).
-       Never exceeds `budget_credits`.
+    1. Slide 0 (opening hero): N=2 concurrent candidates via ThreadPoolExecutor(max_workers=2)
+       within `veo_total_budget_secs` (default 240s) and clamped timeouts <= 90s.
+    2. Slide 1 (or first extra AI request): N=1 candidate, allowing max 1 retry if Stage A/B fails
+       and `spent + 4000 <= budget` and time remains.
+    3. Every completed/downloaded clip ALWAYS increments `spent += CREDIT_COST_VIDEO_4S`,
+       regardless of QA pass/fail.
+    4. Stores `usage_out["veo_qa"] = {"status": "PASS"|"FALLBACK"|"QA_UNAVAILABLE", "candidates": [...]}`.
     """
     budget = get_daily_account_budget() if budget_credits is None else max(0, int(budget_credits))
     if usage_out is not None:
@@ -347,6 +651,7 @@ def generate_ai_intro_clips(
             "budget_credits": budget,
             "clips_count": 0,
             "clips": [],
+            "veo_qa": {"status": "FALLBACK", "candidates": []},
         })
     if not is_ai_video_enabled() or not image_paths:
         return {}
@@ -355,9 +660,10 @@ def generate_ai_intro_clips(
         logger.info("AI video budget %d < %d credits; skipping AI video.", budget, CREDIT_COST_VIDEO_4S)
         return {}
 
+    veo_deadline = time.monotonic() + max(0.0, float(veo_total_budget_secs))
     requests_list: List[Any] = list(getattr(creative_plan, "ai_video_requests", None) or [])
     hero_prompt = build_real_estate_motion_prompt(listing, slide_index=0)
-    extra_requests: List[Any] = []
+    extra_requests: List[Tuple[str, int, str]] = []
 
     for req in requests_list:
         r_idx = int(getattr(req, "slide_index", 0) if not isinstance(req, dict) else req.get("slide_index", 0))
@@ -370,71 +676,174 @@ def generate_ai_intro_clips(
 
     clips: Dict[int, Path] = {}
     clip_meta: List[Dict[str, Any]] = []
+    all_qa_candidates: List[Dict[str, Any]] = []
     spent = 0
 
-    # 1. MANDATORY Clip #0 (opening hero photo, Image-to-Video)
-    out0 = output_dir / "ai_intro_00.mp4"
-    res0 = animate_photo_to_video(
-        image_path=image_paths[0],
-        output_path=out0,
-        prompt=hero_prompt,
-    )
-    if res0 and res0.is_file():
-        clips[0] = res0
-        spent += CREDIT_COST_VIDEO_4S
-        clip_meta.append({"slide_index": 0, "mode": "i2v", "credits": CREDIT_COST_VIDEO_4S})
-        logger.info("AI video hero clip ready (spent=%d/%d credits).", spent, budget)
+    # 1. Slide 0 Best-of-N (N=2 concurrent when budget >= 8000, else N=1)
+    n_hero = 2 if budget >= 2 * CREDIT_COST_VIDEO_4S else 1
+    remaining_hero = veo_deadline - time.monotonic()
+    hero_eval_candidates: List[Dict[str, Any]] = []
 
-    # 2. OPTIONAL extra AI-chosen clips within remaining budget (strict hard cap)
-    for r_mode, r_idx, r_prompt in extra_requests:
-        if spent + CREDIT_COST_VIDEO_4S > budget:
-            logger.info("AI video budget cap reached (%d/%d); skipping extra request.", spent, budget)
-            break
-        if r_idx in clips or r_idx < 0 or r_idx >= len(image_paths):
-            continue
-        out_p = output_dir / f"ai_clip_{r_idx:02d}.mp4"
-        if r_mode == "t2v" and r_prompt:
-            res_x = generate_text_to_video(output_path=out_p, prompt=r_prompt)
-        else:
-            use_prompt = r_prompt or build_real_estate_motion_prompt(listing, slide_index=r_idx)
-            res_x = animate_photo_to_video(image_path=image_paths[r_idx], output_path=out_p, prompt=use_prompt)
-        if res_x and res_x.is_file():
-            clips[r_idx] = res_x
-            spent += CREDIT_COST_VIDEO_4S
-            clip_meta.append({"slide_index": r_idx, "mode": r_mode, "credits": CREDIT_COST_VIDEO_4S})
-            logger.info("AI extra clip #%d ready (mode=%s, spent=%d/%d credits).", r_idx, r_mode, spent, budget)
-
-    # 3. MINIMUM SPEND FLOOR (default: 8,000 credits = at least 2 clips per video)
-    min_spend = get_min_account_spend(budget)
-    if spent < min_spend and spent + CREDIT_COST_VIDEO_4S <= budget:
-        for fallback_idx in range(1, len(image_paths)):
-            if spent >= min_spend or spent + CREDIT_COST_VIDEO_4S > budget:
-                break
-            if fallback_idx in clips:
-                continue
-            out_fb = output_dir / f"ai_clip_{fallback_idx:02d}.mp4"
-            fb_prompt = build_real_estate_motion_prompt(listing, slide_index=fallback_idx)
-            res_fb = animate_photo_to_video(
-                image_path=image_paths[fallback_idx],
-                output_path=out_fb,
-                prompt=fb_prompt,
+    if remaining_hero > 0:
+        def _gen_hero_candidate(cand_idx: int) -> Tuple[int, Optional[Path]]:
+            out_c = output_dir / f"ai_intro_00_c{cand_idx}.mp4"
+            s_to, p_to = _clamped_timeouts(veo_deadline)
+            if p_to <= 0:
+                return cand_idx, None
+            res = animate_photo_to_video(
+                image_path=image_paths[0],
+                output_path=out_c,
+                prompt=hero_prompt,
+                submit_timeout=s_to,
+                poll_timeout=p_to,
             )
-            if res_fb and res_fb.is_file():
-                clips[fallback_idx] = res_fb
-                spent += CREDIT_COST_VIDEO_4S
-                clip_meta.append({
-                    "slide_index": fallback_idx,
-                    "mode": "i2v",
-                    "credits": CREDIT_COST_VIDEO_4S,
-                    "fallback_min_spend": True,
-                })
-                logger.info(
-                    "AI min-spend fallback clip #%d ready (spent=%d/%d credits, min=%d).",
-                    fallback_idx,
-                    spent,
-                    budget,
-                    min_spend,
+            return cand_idx, res
+
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+        try:
+            futures = [executor.submit(_gen_hero_candidate, i) for i in range(n_hero)]
+            done, not_done = concurrent.futures.wait(
+                futures,
+                timeout=max(0.0, veo_deadline - time.monotonic()),
+            )
+            if not_done:
+                logger.warning(
+                    "Veo deadline (%.1fs) reached with %d slide-0 candidate(s) still pending.",
+                    veo_total_budget_secs,
+                    len(not_done),
                 )
+            for fut in sorted(done, key=lambda f: futures.index(f)):
+                try:
+                    cand_idx, res_path = fut.result()
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Slide-0 Veo candidate failed: %s", exc)
+                    continue
+                if res_path and Path(res_path).is_file():
+                    spent += CREDIT_COST_VIDEO_4S
+                    ev = _evaluate_candidate_clip(
+                        Path(res_path),
+                        slot=0,
+                        candidate_index=cand_idx,
+                        prompt=hero_prompt,
+                        output_dir=output_dir,
+                        deadline=veo_deadline,
+                    )
+                    hero_eval_candidates.append(ev)
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
+
+    best_hero = _pick_best_candidate(hero_eval_candidates)
+    if best_hero is not None:
+        best_hero["selected"] = True
+        clips[0] = best_hero["path"]
+        clip_meta.append({
+            "slide_index": 0,
+            "mode": "i2v",
+            "credits": CREDIT_COST_VIDEO_4S,
+            "qa_status": best_hero["status"],
+            "overall_score": best_hero["overall_score"],
+        })
+        logger.info(
+            "AI hero clip selected (cand=%d, status=%s, score=%s, spent=%d/%d).",
+            best_hero["candidate_index"],
+            best_hero["status"],
+            best_hero["overall_score"],
+            spent,
+            budget,
+        )
+    all_qa_candidates.extend(hero_eval_candidates)
+
+    # 2. Slide 1 (or first valid extra AI request): N=1, max 1 retry if budget & deadline allow
+    target_extra: Optional[Tuple[str, int, str]] = None
+    for r_mode, r_idx, r_prompt in extra_requests:
+        if r_idx == 0:
+            continue
+        if r_mode == "t2v" and r_prompt and 0 <= r_idx < len(image_paths):
+            target_extra = (r_mode, r_idx, r_prompt)
+            break
+        if 0 <= r_idx < len(image_paths):
+            target_extra = (
+                r_mode,
+                r_idx,
+                r_prompt or build_real_estate_motion_prompt(listing, slide_index=r_idx),
+            )
+            break
+
+    if target_extra is None and len(image_paths) > 1:
+        target_extra = ("i2v", 1, build_real_estate_motion_prompt(listing, slide_index=1))
+
+    if target_extra is not None:
+        r_mode, r_idx, r_prompt = target_extra
+        extra_eval_candidates: List[Dict[str, Any]] = []
+        for attempt_idx in range(2):  # N=1 + max 1 retry
+            if spent + CREDIT_COST_VIDEO_4S > budget:
+                logger.info("AI video budget cap reached (%d/%d); stopping slot %d.", spent, budget, r_idx)
+                break
+            s_to, p_to = _clamped_timeouts(veo_deadline)
+            if p_to <= 0:
+                logger.warning("Veo deadline expired before slot %d attempt %d.", r_idx, attempt_idx)
+                break
+            out_x = output_dir / f"ai_clip_{r_idx:02d}_c{attempt_idx}.mp4"
+            if r_mode == "t2v":
+                res_x = generate_text_to_video(
+                    output_path=out_x,
+                    prompt=r_prompt,
+                    submit_timeout=s_to,
+                    poll_timeout=p_to,
+                )
+            else:
+                res_x = animate_photo_to_video(
+                    image_path=image_paths[r_idx],
+                    output_path=out_x,
+                    prompt=r_prompt,
+                    submit_timeout=s_to,
+                    poll_timeout=p_to,
+                )
+            if not res_x or not Path(res_x).is_file():
+                continue
+
+            spent += CREDIT_COST_VIDEO_4S
+            ev = _evaluate_candidate_clip(
+                Path(res_x),
+                slot=r_idx,
+                candidate_index=attempt_idx,
+                prompt=r_prompt,
+                output_dir=output_dir,
+                deadline=veo_deadline,
+            )
+            extra_eval_candidates.append(ev)
+            if ev["status"] in ("PASS", "QA_UNAVAILABLE"):
+                break
+
+        best_extra = _pick_best_candidate(extra_eval_candidates)
+        if best_extra is not None:
+            best_extra["selected"] = True
+            clips[r_idx] = best_extra["path"]
+            clip_meta.append({
+                "slide_index": r_idx,
+                "mode": r_mode,
+                "credits": CREDIT_COST_VIDEO_4S,
+                "qa_status": best_extra["status"],
+                "overall_score": best_extra["overall_score"],
+            })
+            logger.info(
+                "AI extra clip #%d selected (cand=%d, mode=%s, status=%s, spent=%d/%d).",
+                r_idx,
+                best_extra["candidate_index"],
+                r_mode,
+                best_extra["status"],
+                spent,
+                budget,
+            )
+        all_qa_candidates.extend(extra_eval_candidates)
+
+    selected_candidates = [c for c in all_qa_candidates if c.get("selected")]
+    if not clips or not selected_candidates:
+        overall_qa_status = "FALLBACK"
+    elif any(c["status"] == "QA_UNAVAILABLE" for c in selected_candidates):
+        overall_qa_status = "QA_UNAVAILABLE"
+    else:
+        overall_qa_status = "PASS"
 
     if usage_out is not None:
         usage_out.update({
@@ -442,6 +851,10 @@ def generate_ai_intro_clips(
             "budget_credits": budget,
             "clips_count": len(clips),
             "clips": clip_meta,
+            "veo_qa": {
+                "status": overall_qa_status,
+                "candidates": [_strip_internal_fields(c) for c in all_qa_candidates],
+            },
         })
 
     return clips

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+  <title>overlay_v2 top_header</title>
+  <style>
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeui.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeuib.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 840px;
+      height: 84px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "AZSans", sans-serif;
+    }
+    .bar {
+      width: 840px;
+      height: 84px;
+      border-radius: 999px;
+      background: rgba(10, 14, 26, 0.88);
+      border: 1.5px solid rgba(245, 215, 145, 0.55);
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      overflow: hidden;
+    }
+    .price-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #F5D791;
+      flex-shrink: 0;
+    }
+    .price {
+      font-size: 30px;
+      font-weight: 700;
+      color: #FFFFFF;
+      white-space: nowrap;
+      line-height: 1.1;
+    }
+    .divider {
+      width: 1.5px;
+      height: 30px;
+      background: rgba(245, 215, 145, 0.35);
+      flex-shrink: 0;
+    }
+    .meta {
+      font-size: 22px;
+      font-weight: 700;
+      color: #F5D791;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.1;
+      min-width: 0;
+      flex: 1;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" class="bar" data-safe-zone="top_header">
+    <div class="price-wrap">
+      <span class="dot"></span>
+      <span id="price" class="price"></span>
+    </div>
+    <span class="divider"></span>
+    <div id="meta" class="meta"></div>
+  </div>
+  <script>
+    window.__applyProps = function (props) {
+      var p = props || {};
+      document.getElementById("price").textContent = p.price || "Qiymət razılaşma";
+      var parts = [];
+      if (p.district) parts.push(String(p.district).trim());
+      if (p.specs) parts.push(String(p.specs).trim());
+      document.getElementById("meta").textContent = parts.filter(Boolean).join("  ·  ") || (p.title || "Bakı");
+    };
+    window.__setFrame = function () {};
+  </script>
+</body>
+</html>
