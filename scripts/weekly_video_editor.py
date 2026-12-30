@@ -161,7 +161,7 @@ def _fetch_publications_and_renders(repo: Any, agency_id: str, days: int = 30) -
             "status": "eq.PUBLISHED",
             "published_at": f"gte.{cutoff}",
             "select": (
-                "id,listing_id,render_version_id,channel,channel_niche,post_url,"
+                "id,listing_id,render_version_id,status,channel,channel_niche,post_url,"
                 "published_at,views_count,likes_count,comments_count,shares_count,"
                 "saves_count,avg_watch_sec,reach_count,"
                 "render_versions(id,version_num,hook_type,duration_bucket,ab_metadata,video_cdn_url)"
@@ -297,6 +297,7 @@ def _run_weekly_review(agency_id: str) -> int:
         lift = compute_creative_lift(row, medians)
         if lift is None:
             continue
+        veo_qa = row.get("veo_qa")
         scored.append(
             {
                 "id": row.get("id"),
@@ -316,18 +317,83 @@ def _run_weekly_review(agency_id: str) -> int:
                 "duration_bucket": row.get("duration_bucket"),
                 "visual_pack_id": row.get("visual_pack_id"),
                 "contact_sheet_url": row.get("contact_sheet_url"),
-                "veo_qa": row.get("veo_qa"),
+                "veo_qa": veo_qa,
+                "veo_qa_status": (
+                    str(veo_qa.get("status") or "") if isinstance(veo_qa, dict) else ""
+                ),
                 "lift": round(float(lift), 3),
             }
         )
 
     scored.sort(key=lambda r: r["lift"], reverse=True)
-    top_5 = scored[:5]
-    bottom_5 = list(reversed(scored[-5:])) if len(scored) > 5 else []
 
-    critique_raw = critique_weekly_contact_sheets(top_5, bottom_5) or {}
-    raw_proposals = critique_raw.get("proposals") if isinstance(critique_raw, dict) else []
-    proposals = [p for p in (raw_proposals or []) if isinstance(p, dict)][:MAX_PROPOSALS]
+    def _dedup_key(item: dict[str, Any]) -> str:
+        return str(item.get("render_version_id") or item.get("listing_id") or item.get("id") or "")
+
+    top_5: list[dict[str, Any]] = []
+    seen_top: set[str] = set()
+    for item in scored:
+        dk = _dedup_key(item)
+        if dk and dk in seen_top:
+            continue
+        if dk:
+            seen_top.add(dk)
+        top_5.append(item)
+        if len(top_5) >= 5:
+            break
+
+    bottom_5: list[dict[str, Any]] = []
+    seen_bottom: set[str] = set()
+    for item in reversed(scored):
+        dk = _dedup_key(item)
+        if dk and (dk in seen_top or dk in seen_bottom):
+            continue
+        if dk:
+            seen_bottom.add(dk)
+        bottom_5.append(item)
+        if len(bottom_5) >= 5:
+            break
+
+    def _attach_downloaded_contact_sheets(
+        items: list[dict[str, Any]],
+        tmp_root: Path,
+        prefix: str,
+    ) -> list[dict[str, Any]]:
+        import requests
+
+        out: list[dict[str, Any]] = []
+        for idx, item in enumerate(items):
+            copy = dict(item)
+            url = str(copy.get("contact_sheet_url") or "").strip()
+            if url:
+                try:
+                    resp = requests.get(url, timeout=10)
+                    if resp.status_code == 200 and resp.content:
+                        dest = tmp_root / f"{prefix}_{idx}.jpg"
+                        dest.write_bytes(resp.content)
+                        copy["contact_sheet_path"] = str(dest)
+                    else:
+                        logger.warning(
+                            "Contact sheet download returned HTTP %s for %s",
+                            resp.status_code,
+                            url,
+                        )
+                except Exception as dl_exc:
+                    logger.warning("Contact sheet download failed for %s: %s", url, dl_exc)
+            out.append(copy)
+        return out
+
+    if top_5 or bottom_5:
+        with tempfile.TemporaryDirectory(prefix="weekly_editor_cs_") as cs_tmp:
+            cs_root = Path(cs_tmp)
+            top_for_ai = _attach_downloaded_contact_sheets(top_5, cs_root, "top")
+            bottom_for_ai = _attach_downloaded_contact_sheets(bottom_5, cs_root, "bottom")
+            critique_raw = critique_weekly_contact_sheets(top_for_ai, bottom_for_ai) or {}
+        raw_proposals = critique_raw.get("proposals") if isinstance(critique_raw, dict) else []
+        proposals = [p for p in (raw_proposals or []) if isinstance(p, dict)][:MAX_PROPOSALS]
+    else:
+        critique_raw = {"skipped_reason": "no_matured_publications"}
+        proposals = []
 
     date_str = now.strftime("%Y-%m-%d")
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)

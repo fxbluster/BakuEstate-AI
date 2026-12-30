@@ -845,13 +845,20 @@ class VideoCompositor:
 
             if rendered_pack is not None:
                 # Use versioned HTML/CSS/SVG pack overlays + editorial beats (replaces visual_inserts)
-                pack_fps = int(rendered_pack.get("fps", 30))
+                pack_fps = max(1, int(rendered_pack.get("fps", 30)))
                 intro_info = rendered_pack["intro_card"]
                 top_info = rendered_pack["top_header"]
                 cta_info = rendered_pack["cta_footer"]
                 intro_sz = intro_info["safe_zone"]
                 top_sz = top_info["safe_zone"]
                 cta_sz = cta_info["safe_zone"]
+
+                # Sync top_header start with intro_card sequence end so there is no dead gap
+                intro_frames = int(intro_info.get("frames") or 0)
+                if intro_frames > 0:
+                    pack_hero_end = min(hero_end_time, intro_frames / float(pack_fps))
+                else:
+                    pack_hero_end = hero_end_time
 
                 cmd = [
                     self.ffmpeg_exe, "-y",
@@ -871,7 +878,7 @@ class VideoCompositor:
                     v_filters.append(f"[{next_in}:v]setpts=PTS-STARTPTS[v_intro_seq]")
                     v_filters.append(
                         f"[{cur_v}][v_intro_seq]overlay=x={intro_sz['x']}:y={intro_sz['y']}:"
-                        f"enable='between(t,0,{hero_end_time:.2f})':eof_action=pass:format=auto[v_hero]"
+                        f"enable='between(t,0,{pack_hero_end:.2f})':eof_action=pass:format=auto[v_hero]"
                     )
                     cur_v = "v_hero"
                     next_in += 1
@@ -880,7 +887,7 @@ class VideoCompositor:
                     cmd.extend(["-i", str(top_info["path"])])
                     v_filters.append(
                         f"[{cur_v}][{next_in}:v]overlay=x={top_sz['x']}:y={top_sz['y']}:"
-                        f"enable='gte(t,{hero_end_time:.2f})':format=auto[v_top]"
+                        f"enable='gte(t,{pack_hero_end:.2f})':format=auto[v_top]"
                     )
                     cur_v = "v_top"
                     next_in += 1
