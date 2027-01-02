@@ -320,7 +320,11 @@ def is_ai_video_enabled() -> bool:
 
 def get_daily_account_budget() -> int:
     try:
-        return max(0, int(os.getenv("ELEVENLABS_AI_DAILY_BUDGET", str(DEFAULT_DAILY_ACCOUNT_BUDGET))))
+        raw = max(0, int(os.getenv("ELEVENLABS_AI_DAILY_BUDGET", str(DEFAULT_DAILY_ACCOUNT_BUDGET))))
+        # 0 explicitly disables AI video; otherwise ensure stale 10k env doesn't block slide 1 under Best-of-N
+        if raw == 0:
+            return 0
+        return max(raw, DEFAULT_DAILY_ACCOUNT_BUDGET)
     except ValueError:
         return DEFAULT_DAILY_ACCOUNT_BUDGET
 

@@ -32,15 +32,7 @@
       overflow: hidden;
     }
     .scrim {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        180deg,
-        rgba(5, 8, 15, 0.92) 0%,
-        rgba(5, 8, 15, 0.72) 48%,
-        rgba(5, 8, 15, 0.24) 78%,
-        rgba(5, 8, 15, 0) 100%
-      );
+      display: none;
     }
     .wrap {
       position: relative;
@@ -63,7 +55,10 @@
       line-height: 0.94;
       letter-spacing: -0.03em;
       white-space: nowrap;
-      text-shadow: 0 6px 28px rgba(0, 0, 0, 0.80);
+      text-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.98),
+        0 6px 22px rgba(0, 0, 0, 0.95),
+        0 0 32px rgba(0, 0, 0, 0.80);
     }
     .right {
       display: flex;
@@ -82,7 +77,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
-      text-shadow: 0 3px 18px rgba(0, 0, 0, 0.88);
+      text-shadow:
+        0 2px 5px rgba(0, 0, 0, 0.98),
+        0 4px 16px rgba(0, 0, 0, 0.95),
+        0 0 24px rgba(0, 0, 0, 0.82);
     }
     .badges {
       font-size: 24px;
@@ -94,7 +92,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
-      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.90);
+      text-shadow:
+        0 2px 5px rgba(0, 0, 0, 0.98),
+        0 4px 14px rgba(0, 0, 0, 0.95),
+        0 0 20px rgba(0, 0, 0, 0.82);
     }
     .badges.hidden { display: none; }
     .full-rule {
