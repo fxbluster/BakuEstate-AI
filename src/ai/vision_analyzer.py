@@ -25,8 +25,9 @@ logger = logging.getLogger(__name__)
 
 GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_VISION_MODEL = os.getenv("GEMINI_VISION_MODEL", "gemini-3.8-flash")
-DEFAULT_VISION_TIMEOUT = 15.0
+DEFAULT_VISION_TIMEOUT = 45.0
 MAX_IMAGE_DIMENSION = 1080
+MAX_VISION_OUTPUT_TOKENS = 3072
 
 VALID_RENOVATION_QUALITIES = {
     "euro",
@@ -38,15 +39,15 @@ VALID_RENOVATION_QUALITIES = {
 }
 
 ROOM_TOUR_ORDER: dict[str, int] = {
-    "exterior": 0,
-    "yard": 1,
-    "living_room": 2,
-    "kitchen": 3,
-    "bedroom": 4,
-    "hallway": 5,
-    "bathroom": 6,
-    "balcony": 7,
-    "commercial": 8,
+    "living_room": 0,
+    "kitchen": 1,
+    "bedroom": 2,
+    "balcony": 3,
+    "commercial": 4,
+    "yard": 5,
+    "hallway": 6,
+    "bathroom": 7,
+    "exterior": 8,
     "other": 9,
     "floorplan": 10,
 }
@@ -387,6 +388,105 @@ def order_photos_from_visual_profile(
     return [str(p) for p in deduped], []
 
 
+def fallback_order_photos(
+    photo_paths: Sequence[Path | str],
+    max_slides: int = 8,
+) -> list[dict[str, Any]]:
+    """Deterministic local fallback photo orderer when Gemini Vision is unavailable.
+
+    Uses Pillow brightness, contrast (stddev), and top-third sky-blue heuristic so
+    outdoor/sky-heavy exterior shots are demoted and bright, rich interior shots
+    lead as slide 0.
+    """
+    from PIL import ImageStat
+
+    if not photo_paths:
+        return []
+
+    deduped = deduplicate_similar_photos(photo_paths, max_photos=max(max_slides, 8))
+    scored: list[dict[str, Any]] = []
+
+    for orig_idx, path in enumerate(deduped):
+        p = Path(path)
+        score = 5.0
+        sky_ratio = 0.0
+        brightness = 128.0
+        contrast = 40.0
+        room_type = "other"
+
+        if p.is_file():
+            try:
+                with Image.open(p) as im:
+                    rgb = im.convert("RGB")
+                    rgb.thumbnail((256, 256))
+                    w, h = rgb.size
+                    gray = rgb.convert("L")
+                    g_stat = ImageStat.Stat(gray)
+                    brightness = float(g_stat.mean[0])
+                    contrast = float(g_stat.stddev[0])
+
+                    # Top-third sky-blue detection (high B, B > R + 18, B >= G - 6, bright)
+                    top_h = max(1, h // 3)
+                    top_crop = rgb.crop((0, 0, w, top_h))
+                    pixels = top_crop.tobytes()
+                    total_px = max(1, len(pixels) // 3)
+                    sky_px = 0
+                    for i in range(0, total_px * 3, 3):
+                        r, g, b = pixels[i], pixels[i + 1], pixels[i + 2]
+                        if b >= 145 and (b - r) >= 18 and (b - g) >= -8 and r < 235:
+                            sky_px += 1
+                    sky_ratio = sky_px / float(total_px)
+
+                    # Bright interior heuristic: prefer balanced well-lit frames (115..205)
+                    # and rich contrast (35..85); penalize very dark or sky-heavy outdoor shots.
+                    bright_score = max(0.0, 1.0 - abs(brightness - 160.0) / 140.0)
+                    contrast_score = min(1.0, contrast / 65.0)
+                    sky_penalty = 0.0
+                    if sky_ratio >= 0.25:
+                        sky_penalty = 0.75 + min(0.5, sky_ratio)
+                        room_type = "exterior"
+                    elif sky_ratio >= 0.14:
+                        sky_penalty = 0.35
+                        room_type = "exterior"
+                    else:
+                        room_type = "living_room" if bright_score >= 0.55 and contrast_score >= 0.45 else "other"
+
+                    # Aspect preference: horizontal / 4:3 interior frames slightly preferred
+                    aspect_bonus = 0.12 if w >= h else -0.05
+                    score = max(1.0, min(10.0, 4.0 + bright_score * 3.0 + contrast_score * 2.2 + aspect_bonus * 2.0 - sky_penalty * 3.5))
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("fallback_order_photos Pillow inspection failed for %s: %s", p, exc)
+
+        scored.append({
+            "path": str(p),
+            "orig_index": orig_idx,
+            "room_type": room_type,
+            "quality_score": int(round(score)),
+            "caption_az": "",
+            "_sort_score": score,
+            "_sky_ratio": sky_ratio,
+        })
+
+    scored.sort(
+        key=lambda e: (
+            1 if e["_sky_ratio"] >= 0.25 else 0,
+            -e["_sort_score"],
+            e["orig_index"],
+        )
+    )
+
+    result: list[dict[str, Any]] = []
+    for entry in scored[:max_slides]:
+        result.append({
+            "path": entry["path"],
+            "orig_index": entry["orig_index"],
+            "room_type": entry["room_type"],
+            "quality_score": entry["quality_score"],
+            "caption_az": entry["caption_az"],
+        })
+    return result
+
+
 def analyze_listing_photos(
     image_paths: Sequence[Path | str],
     api_key: str | None = None,
@@ -402,18 +502,20 @@ def analyze_listing_photos(
     Performs local perceptual deduplication first, then asks Gemini Vision to
     classify each photo by room type, flag remaining duplicates, write a factual
     1-sentence Azerbaijani caption per photo, and order them as a real-estate tour.
-    Circuit Breaker: On timeout, 4xx, 5xx, or network exception, catches gracefully,
-    logs a warning, and returns PropertyVisualProfile(is_fallback=True).
+    Retries once on timeout / HTTP 429 / HTTP 5xx / JSON parse error.
+    When Gemini Vision fails or key is missing, populates `photo_plan` via
+    deterministic local `fallback_order_photos()` while keeping `is_fallback=True`.
     """
+    fallback_plan = fallback_order_photos(image_paths, max_slides=8)
     key = (api_key or os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")).strip()
     if not key:
-        logger.warning("GEMINI_API_KEY is not configured; returning fallback PropertyVisualProfile.")
-        return PropertyVisualProfile(is_fallback=True)
+        logger.warning("GEMINI_API_KEY is not configured; returning fallback PropertyVisualProfile with local photo ordering.")
+        return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
 
-    selected_paths = deduplicate_similar_photos(image_paths, max_photos=10)
+    selected_paths = deduplicate_similar_photos(image_paths, max_photos=8)
     if not selected_paths:
         logger.warning("No image paths provided for vision analysis; returning fallback PropertyVisualProfile.")
-        return PropertyVisualProfile(is_fallback=True)
+        return PropertyVisualProfile(photo_plan=[], is_fallback=True)
 
     # Encode selected local photos
     encoded_images: list[tuple[Path, str]] = []
@@ -424,7 +526,7 @@ def analyze_listing_photos(
 
     if not encoded_images:
         logger.warning("None of the selected images could be encoded; returning fallback PropertyVisualProfile.")
-        return PropertyVisualProfile(is_fallback=True)
+        return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
 
     listing_ctx = ""
     if isinstance(listing, dict) and listing:
@@ -503,6 +605,7 @@ def analyze_listing_photos(
 
     model_name = (os.getenv("GEMINI_VISION_MODEL") or DEFAULT_VISION_MODEL).strip()
     endpoint = f"{GEMINI_API_BASE_URL}/{model_name}:generateContent"
+    effective_timeout = max(45.0, float(timeout or DEFAULT_VISION_TIMEOUT))
 
     payload = {
         "contents": [
@@ -514,7 +617,7 @@ def analyze_listing_photos(
         "generationConfig": {
             "responseMimeType": "application/json",
             "temperature": 0.85 if mode_upper == "EXPLORE" else 0.65,
-            "maxOutputTokens": 2048,
+            "maxOutputTokens": MAX_VISION_OUTPUT_TOKENS,
             "thinkingConfig": {"thinkingBudget": 0},
         },
     }
@@ -524,64 +627,101 @@ def analyze_listing_photos(
         "Content-Type": "application/json",
     }
 
-    try:
-        response = requests.post(
-            endpoint,
-            headers=headers,
-            json=payload,
-            timeout=timeout,
-        )
+    candidate_list = [p for p, _ in encoded_images]
+    for attempt in range(2):
+        try:
+            response = requests.post(
+                endpoint,
+                headers=headers,
+                json=payload,
+                timeout=effective_timeout,
+            )
 
-        if response.status_code != 200:
+            if response.status_code != 200:
+                logger.warning(
+                    "Gemini Vision API returned HTTP %s (attempt %d/2): %s",
+                    response.status_code,
+                    attempt + 1,
+                    response.text[:250],
+                )
+                if attempt == 0 and (response.status_code == 429 or response.status_code >= 500):
+                    continue
+                return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
+
+            data = response.json()
+            candidates = data.get("candidates", [])
+            if not candidates:
+                logger.warning("Gemini Vision API response contained no candidates: %s", data)
+                return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
+
+            resp_parts = candidates[0].get("content", {}).get("parts", [])
+            message_content = "".join(
+                str(part.get("text", "")) for part in resp_parts if isinstance(part, dict)
+            )
+            try:
+                parsed_dict = _clean_and_parse_json(message_content)
+            except Exception as parse_exc:  # noqa: BLE001
+                logger.warning(
+                    "Gemini Vision JSON parse failed (attempt %d/2): %s",
+                    attempt + 1,
+                    parse_exc,
+                )
+                if attempt == 0:
+                    continue
+                return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
+
+            profile = PropertyVisualProfile.from_dict(parsed_dict)
+            profile.photo_plan = _build_ordered_photo_plan(
+                candidate_list,
+                parsed_dict.get("photos") if isinstance(parsed_dict, dict) else None,
+            )
+            if not profile.photo_plan:
+                profile.photo_plan = list(fallback_plan)
+            raw_creative = parsed_dict.get("creative_plan") if isinstance(parsed_dict, dict) else None
+            if isinstance(raw_creative, dict):
+                from src.ai.creative_spec import validate_and_clamp_creative_spec
+
+                validated_cp = validate_and_clamp_creative_spec(
+                    raw_creative,
+                    num_candidate_images=len(candidate_list),
+                )
+                if validated_cp is not None:
+                    for slide in validated_cp.slides:
+                        slide.photo_path = str(candidate_list[slide.photo_index])
+                    profile.creative_plan = validated_cp
+            profile.is_fallback = False
+            return profile
+
+        except requests.exceptions.Timeout as exc:
             logger.warning(
-                "Gemini Vision API returned HTTP %s: %s",
-                response.status_code,
-                response.text[:250],
+                "Gemini Vision API request timed out after %.1fs (attempt %d/2): %s",
+                effective_timeout,
+                attempt + 1,
+                exc,
             )
-            return PropertyVisualProfile(is_fallback=True)
+            if attempt == 0:
+                continue
+            return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
+        except requests.exceptions.RequestException as exc:
+            logger.warning("Gemini Vision API network error (attempt %d/2): %s", attempt + 1, exc)
+            if attempt == 0:
+                continue
+            return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Unexpected error during vision analysis: %s", exc)
+            return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
 
-        data = response.json()
-        candidates = data.get("candidates", [])
-        if not candidates:
-            logger.warning("Gemini Vision API response contained no candidates: %s", data)
-            return PropertyVisualProfile(is_fallback=True)
+    return PropertyVisualProfile(photo_plan=fallback_plan, is_fallback=True)
 
-        resp_parts = candidates[0].get("content", {}).get("parts", [])
-        message_content = "".join(
-            str(part.get("text", "")) for part in resp_parts if isinstance(part, dict)
-        )
-        parsed_dict = _clean_and_parse_json(message_content)
 
-        profile = PropertyVisualProfile.from_dict(parsed_dict)
-        candidate_list = [p for p, _ in encoded_images]
-        profile.photo_plan = _build_ordered_photo_plan(
-            candidate_list,
-            parsed_dict.get("photos") if isinstance(parsed_dict, dict) else None,
-        )
-        raw_creative = parsed_dict.get("creative_plan") if isinstance(parsed_dict, dict) else None
-        if isinstance(raw_creative, dict):
-            from src.ai.creative_spec import validate_and_clamp_creative_spec
-
-            validated_cp = validate_and_clamp_creative_spec(
-                raw_creative,
-                num_candidate_images=len(candidate_list),
-            )
-            if validated_cp is not None:
-                for slide in validated_cp.slides:
-                    slide.photo_path = str(candidate_list[slide.photo_index])
-                profile.creative_plan = validated_cp
-        profile.is_fallback = False
-        return profile
-
-    except requests.exceptions.Timeout as exc:
-        logger.warning("Gemini Vision API request timed out after %.1fs: %s", timeout, exc)
-        return PropertyVisualProfile(is_fallback=True)
-    except requests.exceptions.RequestException as exc:
-        logger.warning("Gemini Vision API network error: %s", exc)
-        return PropertyVisualProfile(is_fallback=True)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("Unexpected error during vision analysis: %s", exc)
-        return PropertyVisualProfile(is_fallback=True)
+def analyze_property_photos(
+    image_paths: Sequence[Path | str],
+    api_key: str | None = None,
+    timeout: float = DEFAULT_VISION_TIMEOUT,
+    **kwargs: Any,
+) -> PropertyVisualProfile:
+    """Alias for analyze_listing_photos()."""
+    return analyze_listing_photos(image_paths, api_key=api_key, timeout=timeout, **kwargs)
 
 
 def _pick_evenly_spaced_sources(sources: List[Any], max_images: int = 3) -> List[Any]:

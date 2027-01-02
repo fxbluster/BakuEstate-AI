@@ -1,0 +1,70 @@
+{
+  "pack_id": "overlay_v3",
+  "schema_version": 1,
+  "display_name": "Editorial Safe-Zone v3 (24 Voice-Synced Beats)",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "safe_zones": {
+    "top_header": { "x": 56, "y": 168, "w": 820, "h": 76 },
+    "intro_card": { "x": 64, "y": 260, "w": 952, "h": 280 },
+    "editorial_beat": { "x": 64, "y": 310, "w": 952, "h": 240 },
+    "cta_footer": { "x": 64, "y": 1490, "w": 952, "h": 146 }
+  },
+  "fonts": [
+    "segoeui.ttf",
+    "segoeuib.ttf"
+  ],
+  "required_glyphs": "əƏğĞşŞçÇıİöÖüÜ",
+  "props": {
+    "title": { "type": "string", "max_length": 64, "default": "" },
+    "district": { "type": "string", "max_length": 32, "default": "Bakı" },
+    "price": { "type": "string", "max_length": 24, "default": "Qiymət razılaşma" },
+    "specs": { "type": "string", "max_length": 48, "default": "" },
+    "hook_text": { "type": "string", "max_length": 60, "default": "" },
+    "cta_line": { "type": "string", "max_length": 48, "default": "ŞƏRHƏ 'EV' YAZIN VƏ YA DM GÖNDƏRİN" },
+    "cta_top": { "type": "string", "max_length": 48, "default": "DƏQİQ ÜNVAN VƏ BAXIŞ ÜÇÜN" },
+    "phone": { "type": "string", "max_length": 32, "default": "" },
+    "price_m2": { "type": "string", "max_length": 32, "default": "" },
+    "metro": { "type": "string", "max_length": 32, "default": "" },
+    "label": { "type": "string", "max_length": 32, "default": "" },
+    "value": { "type": "string", "max_length": 36, "default": "" },
+    "sub": { "type": "string", "max_length": 64, "default": "" },
+    "has_bill_of_sale": { "type": "boolean", "default": false },
+    "is_urgent": { "type": "boolean", "default": false },
+    "is_owner": { "type": "boolean", "default": false }
+  },
+  "templates": {
+    "intro_card": { "file": "intro_card.html", "frames": 66, "safe_zone": "intro_card" },
+    "top_header": { "file": "top_header.html", "frames": 1, "safe_zone": "top_header" },
+    "cta_footer": { "file": "cta_footer.html", "frames": 1, "safe_zone": "cta_footer" },
+    "beats": {
+      "price_m2_beat": { "file": "beats/price_m2_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "kupca_seal_beat": { "file": "beats/kupca_seal_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "metro_pin_beat": { "file": "beats/metro_pin_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "rooms_layout_beat": { "file": "beats/rooms_layout_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "area_space_beat": { "file": "beats/area_space_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "floor_height_beat": { "file": "beats/floor_height_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "mortgage_ready_beat": { "file": "beats/mortgage_ready_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "owner_direct_beat": { "file": "beats/owner_direct_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "urgent_sale_beat": { "file": "beats/urgent_sale_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "renovation_lux_beat": { "file": "beats/renovation_lux_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "new_building_beat": { "file": "beats/new_building_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "old_building_beat": { "file": "beats/old_building_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "balcony_view_beat": { "file": "beats/balcony_view_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "security_24_7_beat": { "file": "beats/security_24_7_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "parking_garage_beat": { "file": "beats/parking_garage_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "kitchen_modern_beat": { "file": "beats/kitchen_modern_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "heating_combi_beat": { "file": "beats/heating_combi_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "land_sot_beat": { "file": "beats/land_sot_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "villa_pool_beat": { "file": "beats/villa_pool_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "price_highlight_beat": { "file": "beats/price_highlight_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "district_zone_beat": { "file": "beats/district_zone_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "investment_roi_beat": { "file": "beats/investment_roi_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "school_infra_beat": { "file": "beats/school_infra_beat.html", "frames": 60, "safe_zone": "editorial_beat" },
+      "credit_installment_beat": { "file": "beats/credit_installment_beat.html", "frames": 60, "safe_zone": "editorial_beat" }
+    }
+  }
+}

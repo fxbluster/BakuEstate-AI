@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+  <title>overlay_v3 cta_footer</title>
+  <style>
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeui.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeuib.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 952px;
+      height: 146px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "AZSans", sans-serif;
+    }
+    .cta {
+      position: relative;
+      width: 952px;
+      height: 146px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(8, 12, 22, 0.95) 0%, rgba(10, 32, 26, 0.94) 100%);
+      border: 1.5px solid rgba(16, 185, 129, 0.72);
+      padding: 16px 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      overflow: hidden;
+    }
+    .cta-top {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #FDE68A;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 880px;
+    }
+    .cta-main {
+      font-size: 25px;
+      font-weight: 700;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 880px;
+    }
+    .cta-phone {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 16px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.20);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      font-size: 20px;
+      font-weight: 700;
+      color: #6EE7B7;
+      white-space: nowrap;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="root" class="cta" data-safe-zone="cta_footer">
+    <div id="cta-top" class="cta-top"></div>
+    <div id="cta-line" class="cta-main"></div>
+    <div id="cta-phone" class="cta-phone hidden"></div>
+  </div>
+  <script>
+    window.__applyProps = function (props) {
+      var p = props || {};
+      document.getElementById("cta-top").textContent = p.cta_top || "DƏQİQ ÜNVAN VƏ BAXIŞ ÜÇÜN";
+      document.getElementById("cta-line").textContent = p.cta_line || "ŞƏRHƏ 'EV' YAZIN VƏ YA DM GÖNDƏRİN";
+      var phoneEl = document.getElementById("cta-phone");
+      if (p.phone && String(p.phone).trim()) {
+        phoneEl.textContent = "WHATSAPP: " + String(p.phone).trim();
+        phoneEl.classList.remove("hidden");
+      } else {
+        phoneEl.textContent = "";
+        phoneEl.classList.add("hidden");
+      }
+    };
+    window.__setFrame = function () {};
+  </script>
+</body>
+</html>

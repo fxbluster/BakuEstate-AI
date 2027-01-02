@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+  <title>overlay_v3 price_highlight_beat</title>
+  <style>
+    @font-face {
+      font-family: "AZSans";
+      src: url("../fonts/segoeui.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "AZSans";
+      src: url("../fonts/segoeuib.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 952px;
+      height: 240px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "AZSans", sans-serif;
+    }
+    .beat {
+      position: relative;
+      width: 952px;
+      height: 240px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, rgba(12, 14, 22, 0.94) 0%, rgba(34, 24, 10, 0.92) 100%);
+      border: 1.5px solid rgba(245, 196, 81, 0.60);
+      border-left: 8px solid #F5C451;
+      padding: 28px 38px;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      overflow: hidden;
+    }
+    .icon-box {
+      width: 86px;
+      height: 86px;
+      border-radius: 20px;
+      background: rgba(245, 196, 81, 0.16);
+      border: 1.5px solid rgba(245, 196, 81, 0.60);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .eyebrow {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      color: #F5C451;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tag-pill {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(245, 196, 81, 0.16);
+      border: 1px solid rgba(245, 196, 81, 0.60);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #F5C451;
+      white-space: nowrap;
+    }
+    .value {
+      font-size: 54px;
+      font-weight: 700;
+      color: #FFFFFF;
+      line-height: 1.06;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sub {
+      font-size: 22px;
+      font-weight: 400;
+      color: rgba(226, 232, 240, 0.92);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" class="beat" data-safe-zone="editorial_beat">
+    <div class="icon-box">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#F5C451" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>
+      </svg>
+    </div>
+    <div class="content">
+      <div class="eyebrow">ƏSAS QİYMƏT</div>
+      <div id="val" class="value">Münasib təklif</div>
+      <div id="sub" class="sub"></div>
+    </div>
+  </div>
+  <script>
+    window.__applyProps = function (props) {
+      var p = props || {};
+      var primary = p.price || p.value || p.label || "Münasib təklif";
+      document.getElementById("val").textContent = String(primary).trim() || "Münasib təklif";
+      var subText = p.sub || p.district || p.specs || "";
+      document.getElementById("sub").textContent = String(subText).trim();
+    };
+    window.__setFrame = function (frame, totalFrames) {
+      var root = document.getElementById("root");
+      var total = Math.max(1, totalFrames || 60);
+      var f = Math.max(0, frame || 0);
+      var opacity = 1;
+      var tx = 0;
+      var ty = 0;
+      var sc = 1;
+      
+      if (f < 8) {
+        var t = f / 8;
+        var ease = 1 - Math.pow(1 - t, 3);
+        opacity = ease;
+        sc = 0.90 + 0.10 * ease;
+      } else if (f >= total - 9) {
+        var te = (f - (total - 9)) / 9;
+        opacity = 1 - Math.min(1, Math.max(0, te));
+        sc = 1 - 0.04 * te;
+      }
+      root.style.transform = "scale(" + sc.toFixed(4) + ")";
+      root.style.opacity = opacity.toFixed(3);
+    };
+  </script>
+</body>
+</html>

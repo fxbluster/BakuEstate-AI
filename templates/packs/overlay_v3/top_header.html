@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+  <title>overlay_v3 top_header</title>
+  <style>
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeui.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeuib.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 820px;
+      height: 76px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "AZSans", sans-serif;
+    }
+    .bar {
+      width: 820px;
+      height: 76px;
+      border-radius: 14px;
+      background: rgba(8, 12, 22, 0.92);
+      border: 1.5px solid rgba(245, 196, 81, 0.52);
+      border-left: 6px solid #F5C451;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      overflow: hidden;
+    }
+    .price {
+      font-size: 28px;
+      font-weight: 700;
+      color: #FFFFFF;
+      white-space: nowrap;
+      flex-shrink: 0;
+      letter-spacing: -0.01em;
+    }
+    .sep {
+      width: 1.5px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.22);
+      flex-shrink: 0;
+    }
+    .meta {
+      font-size: 20px;
+      font-weight: 700;
+      color: #FDE68A;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      min-width: 0;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" class="bar" data-safe-zone="top_header">
+    <span id="price" class="price"></span>
+    <span class="sep"></span>
+    <span id="meta" class="meta"></span>
+  </div>
+  <script>
+    window.__applyProps = function (props) {
+      var p = props || {};
+      document.getElementById("price").textContent = p.price || "Qiymət razılaşma";
+      var parts = [];
+      if (p.district) parts.push(String(p.district).trim());
+      if (p.specs) parts.push(String(p.specs).trim());
+      document.getElementById("meta").textContent = parts.filter(Boolean).join("  ·  ") || (p.title || "Bakı");
+    };
+    window.__setFrame = function () {};
+  </script>
+</body>
+</html>

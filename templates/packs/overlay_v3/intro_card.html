@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+  <title>overlay_v3 intro_card</title>
+  <style>
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeui.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: "AZSans";
+      src: url("./fonts/segoeuib.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 952px;
+      height: 280px;
+      background: transparent;
+      overflow: hidden;
+      font-family: "AZSans", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card {
+      position: relative;
+      width: 952px;
+      height: 280px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(8, 12, 22, 0.94) 0%, rgba(16, 22, 34, 0.90) 65%, rgba(12, 28, 24, 0.92) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: 22px 34px 20px 42px;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .accent-rail {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 10px;
+      background: linear-gradient(180deg, #F5C451 0%, #E0A32E 52%, #10B981 100%);
+    }
+    .corner-rule {
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 180px;
+      height: 4px;
+      background: linear-gradient(90deg, transparent 0%, #F5C451 100%);
+    }
+    .top-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 32px;
+    }
+    .pills {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 14px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #FFFFFF;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .pill-urgent { background: #DC2626; }
+    .pill-owner { background: #B91C1C; }
+    .pill-kupca { background: #059669; }
+    .district-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 6px;
+      background: rgba(245, 196, 81, 0.14);
+      border: 1px solid rgba(245, 196, 81, 0.40);
+      font-size: 17px;
+      font-weight: 700;
+      color: #FDE68A;
+      max-width: 440px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .main-band {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      overflow: hidden;
+    }
+    .price-line {
+      font-size: 66px;
+      font-weight: 700;
+      line-height: 1.02;
+      color: #FFFFFF;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .specs-line {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 25px;
+      font-weight: 700;
+      color: #34D399;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+    .specs-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #F5C451;
+      flex-shrink: 0;
+    }
+    .hook-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border-left: 4px solid #F5C451;
+      font-size: 20px;
+      font-weight: 700;
+      color: #F1F5F9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="root" class="card" data-safe-zone="intro_card">
+    <div class="accent-rail"></div>
+    <div class="corner-rule"></div>
+    <div class="top-strip">
+      <div class="pills">
+        <span id="pill-primary" class="pill hidden"></span>
+        <span id="pill-kupca" class="pill pill-kupca hidden"></span>
+      </div>
+      <div id="district" class="district-chip"></div>
+    </div>
+    <div class="main-band">
+      <div id="price" class="price-line"></div>
+      <div class="specs-line">
+        <span class="specs-dot"></span>
+        <span id="specs"></span>
+      </div>
+    </div>
+    <div id="hook" class="hook-bar hidden"></div>
+  </div>
+  <script>
+    window.__applyProps = function (props) {
+      var p = props || {};
+      document.getElementById("price").textContent = p.price || "Qiymət razılaşma";
+      document.getElementById("district").textContent = p.district || "Bakı";
+      document.getElementById("specs").textContent = p.specs || p.title || "";
+
+      var primaryEl = document.getElementById("pill-primary");
+      if (p.is_urgent) {
+        primaryEl.textContent = "TƏCİLİ";
+        primaryEl.className = "pill pill-urgent";
+      } else if (p.is_owner) {
+        primaryEl.textContent = "SAHİBİNDƏN";
+        primaryEl.className = "pill pill-owner";
+      } else {
+        primaryEl.textContent = "";
+        primaryEl.className = "pill hidden";
+      }
+
+      var kupcaEl = document.getElementById("pill-kupca");
+      if (p.has_bill_of_sale) {
+        kupcaEl.textContent = "KUPÇALI";
+        kupcaEl.className = "pill pill-kupca";
+      } else {
+        kupcaEl.textContent = "";
+        kupcaEl.className = "pill hidden";
+      }
+
+      var hookEl = document.getElementById("hook");
+      var hookVal = p.hook_text ? String(p.hook_text).trim() : "";
+      if (hookVal) {
+        hookEl.textContent = hookVal;
+        hookEl.classList.remove("hidden");
+      } else {
+        hookEl.textContent = "";
+        hookEl.classList.add("hidden");
+      }
+    };
+
+    window.__setFrame = function (frame, totalFrames) {
+      var root = document.getElementById("root");
+      var total = Math.max(1, totalFrames || 66);
+      var f = Math.max(0, frame || 0);
+      var opacity = 1;
+      var ty = 0;
+
+      // Frame 0 MUST be opacity: 1 so video thumbnail / first frame is crisp and never blank.
+      // Only smooth fade-out during the final 10 frames (56..65).
+      var exitStart = Math.max(1, total - 10);
+      if (f >= exitStart) {
+        var t = (f - exitStart) / Math.max(1, total - exitStart);
+        var clamped = Math.min(1, Math.max(0, t));
+        opacity = 1 - clamped;
+        ty = clamped * -14;
+      }
+
+      root.style.opacity = opacity.toFixed(3);
+      root.style.transform = "translateY(" + ty.toFixed(1) + "px)";
+    };
+  </script>
+</body>
+</html>

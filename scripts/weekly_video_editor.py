@@ -354,6 +354,13 @@ def _run_weekly_review(agency_id: str) -> int:
         if len(bottom_5) >= 5:
             break
 
+    def _contact_sheet_candidates(url: str) -> list[str]:
+        candidates = [url]
+        # Direct r2.dev public bucket URLs do not serve the Worker /v/ prefix
+        if ".r2.dev/v/" in url:
+            candidates.append(url.replace(".r2.dev/v/", ".r2.dev/", 1))
+        return candidates
+
     def _attach_downloaded_contact_sheets(
         items: list[dict[str, Any]],
         tmp_root: Path,
@@ -366,20 +373,26 @@ def _run_weekly_review(agency_id: str) -> int:
             copy = dict(item)
             url = str(copy.get("contact_sheet_url") or "").strip()
             if url:
-                try:
-                    resp = requests.get(url, timeout=10)
-                    if resp.status_code == 200 and resp.content:
-                        dest = tmp_root / f"{prefix}_{idx}.jpg"
-                        dest.write_bytes(resp.content)
-                        copy["contact_sheet_path"] = str(dest)
-                    else:
-                        logger.warning(
-                            "Contact sheet download returned HTTP %s for %s",
-                            resp.status_code,
-                            url,
-                        )
-                except Exception as dl_exc:
-                    logger.warning("Contact sheet download failed for %s: %s", url, dl_exc)
+                downloaded = False
+                last_status: int | str = "error"
+                for cand_url in _contact_sheet_candidates(url):
+                    try:
+                        resp = requests.get(cand_url, timeout=10)
+                        last_status = resp.status_code
+                        if resp.status_code == 200 and resp.content:
+                            dest = tmp_root / f"{prefix}_{idx}.jpg"
+                            dest.write_bytes(resp.content)
+                            copy["contact_sheet_path"] = str(dest)
+                            downloaded = True
+                            break
+                    except Exception as dl_exc:
+                        last_status = str(dl_exc)
+                if not downloaded:
+                    logger.warning(
+                        "Contact sheet download failed (last=%s) for %s",
+                        last_status,
+                        url,
+                    )
             out.append(copy)
         return out
 

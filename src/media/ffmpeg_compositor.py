@@ -783,10 +783,10 @@ class VideoCompositor:
             rendered_pack: Optional[Dict[str, Any]] = None
             first_insert_start: Optional[float] = None
             if active_pack_id or fallback_pack_id:
-                from src.media.visual_pack_renderer import render_pack_overlays
+                from src.media.visual_pack_renderer import load_pack_manifest, render_pack_overlays
+                from src.media.voice_beat_sync import match_voice_synced_beats
 
                 pack_props = _build_visual_pack_props(listing, hero_cfg=hero_cfg, pill_cfg=pill_cfg, cta_cfg=cta_cfg)
-                planned_beats = select_editorial_beats(listing, hero_end_time + 0.2, cta_start_time - 0.2)
 
                 attempts: List[str] = []
                 if active_pack_id:
@@ -796,6 +796,21 @@ class VideoCompositor:
 
                 for idx_a, cand_pack in enumerate(attempts):
                     try:
+                        avail_beats: Optional[set[str]] = None
+                        try:
+                            manifest = load_pack_manifest(cand_pack)
+                            beat_map = (manifest.get("templates") or {}).get("beats") or {}
+                            if isinstance(beat_map, dict) and beat_map:
+                                avail_beats = set(beat_map.keys())
+                        except Exception:
+                            avail_beats = None
+                        planned_beats = match_voice_synced_beats(
+                            listing,
+                            Path(srt_path) if srt_path else None,
+                            hero_end_time + 0.2,
+                            cta_start_time - 0.2,
+                            available_beat_ids=avail_beats,
+                        )
                         rendered_pack = render_pack_overlays(
                             cand_pack,
                             pack_props,
