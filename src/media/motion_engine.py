@@ -232,44 +232,53 @@ class MotionEngine:
         actual_profile = resolve_motion_profile(profile, slide_index, archetype=archetype)
 
         if framing_mode == "cinematic_fill":
-            # 100% Full-bleed screen fill with sinusoidal easing camera trajectory
-            # Eliminates all letterboxing on mobile screens!
+            # 100% Full-bleed screen fill with 2x Lanczos supersampling + exact=1 crop
+            # Eliminates 2-pixel chroma stair-stepping jitter and preserves crisp interior detail!
+            ss_w, ss_h = width * 2, height * 2
+            sharp_out = f"scale={width}:{height}:flags=lanczos,unsharp=5:5:0.35:3:3:0.0[out]"
             if actual_profile == MotionProfile.PAN_LEFT_TO_RIGHT:
                 filter_graph = (
-                    f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height}:x='(iw-ow)*(0.5-0.5*cos(PI*n/{total_frames}))':y='(ih-oh)/2'[out]"
+                    f"[0:v]scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={ss_w}:{ss_h}:x='(iw-ow)*(0.5-0.5*cos(PI*n/{total_frames}))':y='(ih-oh)/2':exact=1,"
+                    f"{sharp_out}"
                 )
             elif actual_profile == MotionProfile.PAN_RIGHT_TO_LEFT:
                 filter_graph = (
-                    f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height}:x='(iw-ow)*(0.5+0.5*cos(PI*n/{total_frames}))':y='(ih-oh)/2'[out]"
+                    f"[0:v]scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={ss_w}:{ss_h}:x='(iw-ow)*(0.5+0.5*cos(PI*n/{total_frames}))':y='(ih-oh)/2':exact=1,"
+                    f"{sharp_out}"
                 )
             elif actual_profile == MotionProfile.TILT_UP:
                 filter_graph = (
-                    f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height}:x='(iw-ow)/2':y='(ih-oh)*(0.5+0.5*cos(PI*n/{total_frames}))'[out]"
+                    f"[0:v]scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={ss_w}:{ss_h}:x='(iw-ow)/2':y='(ih-oh)*(0.5+0.5*cos(PI*n/{total_frames}))':exact=1,"
+                    f"{sharp_out}"
                 )
             elif actual_profile == MotionProfile.TILT_DOWN:
                 filter_graph = (
-                    f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height}:x='(iw-ow)/2':y='(ih-oh)*(0.5-0.5*cos(PI*n/{total_frames}))'[out]"
+                    f"[0:v]scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={ss_w}:{ss_h}:x='(iw-ow)/2':y='(ih-oh)*(0.5-0.5*cos(PI*n/{total_frames}))':exact=1,"
+                    f"{sharp_out}"
                 )
             elif actual_profile == MotionProfile.PUSH_IN:
                 filter_graph = (
-                    f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height}[c];"
-                    f"[c]zoompan=z='min(1.0+on*(0.14/{total_frames}),1.14)':d={total_frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps}[out]"
+                    f"[0:v]scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={ss_w}:{ss_h}:exact=1[c];"
+                    f"[c]zoompan=z='min(1.0+on*(0.14/{total_frames}),1.14)':d={total_frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps},"
+                    f"unsharp=5:5:0.35:3:3:0.0[out]"
                 )
             elif actual_profile == MotionProfile.PUSH_OUT:
                 filter_graph = (
-                    f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height}[c];"
-                    f"[c]zoompan=z='max(1.14-on*(0.14/{total_frames}),1.0)':d={total_frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps}[out]"
+                    f"[0:v]scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={ss_w}:{ss_h}:exact=1[c];"
+                    f"[c]zoompan=z='max(1.14-on*(0.14/{total_frames}),1.0)':d={total_frames}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={width}x{height}:fps={fps},"
+                    f"unsharp=5:5:0.35:3:3:0.0[out]"
                 )
             else:
                 filter_graph = (
-                    f"[0:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-                    f"crop={width}:{height}:x='(iw-ow)*(0.5-0.5*cos(PI*n/{total_frames}))':y='(ih-oh)/2'[out]"
+                    f"[0:v]scale={ss_w}:{ss_h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"crop={ss_w}:{ss_h}:x='(iw-ow)*(0.5-0.5*cos(PI*n/{total_frames}))':y='(ih-oh)/2':exact=1,"
+                    f"{sharp_out}"
                 )
 
         else:
@@ -340,6 +349,7 @@ class MotionEngine:
             "-r", str(fps),
             "-pix_fmt", "yuv420p",
             "-c:v", "libx264",
+            "-crf", "16",
             "-preset", "faster",
             str(output_clip_path)
         ]
@@ -600,6 +610,7 @@ class MotionEngine:
             "-vf", vf,
             "-an",
             "-c:v", "libx264",
+            "-crf", "16",
             "-preset", "faster",
             "-pix_fmt", "yuv420p",
             str(output_clip_path),
@@ -656,6 +667,7 @@ class MotionEngine:
             cmd.extend([
                 "-r", str(fps),
                 "-c:v", "libx264",
+                "-crf", "16",
                 "-preset", "faster" if is_last else "ultrafast",
                 "-pix_fmt", "yuv420p",
                 str(stage_out),

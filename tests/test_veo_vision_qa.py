@@ -109,16 +109,16 @@ def test_evaluate_veo_clip_strip_scoring_and_outage(tmp_path, monkeypatch):
     assert res["overall_score"] == 8.5
     assert res["severe_artifacts"] == []
 
-    # 2. Rejects score < 7.0 even if no severe_artifacts
+    # 2. Rejects score < 5.8 even if no severe_artifacts
     low_json = (
-        '{"sub_scores":{"warping":5,"hallucination":7,"garbled_text":7,'
-        '"lighting":7,"stability":7},"severe_artifacts":[],"reason":"wobbly"}'
+        '{"sub_scores":{"warping":4,"hallucination":6,"garbled_text":6,'
+        '"lighting":6,"stability":6},"severe_artifacts":[],"reason":"wobbly"}'
     )
-    # min=5, mean=6.6 -> 2.0 + 3.96 = 5.96 -> 6.0 < 7.0
+    # min=4, mean=5.6 -> 1.6 + 3.36 = 4.96 -> 5.0 < 5.8
     monkeypatch.setattr(requests, "post", lambda *a, **kw: make_resp(200, low_json))
     res_low = vision_analyzer.evaluate_veo_clip_strip(strip, "smooth glide", api_key="test-key")
     assert res_low["status"] == "FAIL"
-    assert res_low["overall_score"] == 6.0
+    assert res_low["overall_score"] == 5.0
 
     # 3. Rejects non-empty severe_artifacts even with high score
     art_json = (

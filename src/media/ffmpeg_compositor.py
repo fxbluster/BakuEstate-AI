@@ -277,7 +277,7 @@ def _build_visual_pack_props(
         "title": str(listing.get("title") or loc_clean),
         "district": loc_clean,
         "price": price_str,
-        "specs": str(getattr(pill_cfg, "text", None) or specs_str),
+        "specs": specs_str or str(getattr(pill_cfg, "text", None) or ""),
         "hook_text": str(getattr(hero_cfg, "hook_text", None) or listing.get("hook_text") or ""),
         "cta_top": str(getattr(cta_cfg, "line1", None) or "DƏQİQ ÜNVAN VƏ BAXIŞ ÜÇÜN"),
         "cta_line": str(getattr(cta_cfg, "line2", None) or "ŞƏRHƏ 'EV' YAZIN VƏ YA DM GÖNDƏRİN"),

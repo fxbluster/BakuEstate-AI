@@ -856,7 +856,8 @@ def score_candidate_photos(
 
 
 VEO_QA_SUB_SCORE_KEYS = ("warping", "hallucination", "garbled_text", "lighting", "stability")
-VEO_QA_PASS_THRESHOLD = 7.0
+VEO_QA_PASS_THRESHOLD = 5.8
+VEO_QA_MIN_HALLUCINATION = 6.0
 
 
 def evaluate_veo_clip_strip(
@@ -899,8 +900,9 @@ def evaluate_veo_clip_strip(
         "You are a strict real-estate video QA inspector.\n"
         "You are given a 4-frame horizontal contact strip (0.2s, 1.2s, 2.5s, 3.7s) from a 4-second AI-generated clip.\n"
         f"Original motion prompt: {str(prompt or '').strip()[:400]}\n"
-        "Score each criterion from 0 (terrible) to 10 (perfect) and list any severe visual artifacts "
-        "(e.g. melting walls, hallucinated furniture/people, garbled text, severe flicker, warping).\n"
+        "Score each criterion from 0 (terrible) to 10 (perfect) and list ONLY deal-breaking severe visual artifacts "
+        "(e.g. completely wrong scene/outdoor instead of indoor, melting walls, hallucinated people/furniture, garbled text, black borders). "
+        "Do NOT list mild wide-angle lens/perspective softness in severe_artifacts.\n"
         "Return ONLY valid JSON matching this schema:\n"
         '{"sub_scores": {"warping": 0-10, "hallucination": 0-10, "garbled_text": 0-10, '
         '"lighting": 0-10, "stability": 0-10}, "overall_score": 0-10, '
@@ -995,7 +997,11 @@ def evaluate_veo_clip_strip(
                 severe_artifacts = []
 
             reason = str(parsed.get("reason") or "").strip()[:240]
-            passed = overall_score >= VEO_QA_PASS_THRESHOLD and len(severe_artifacts) == 0
+            passed = (
+                overall_score >= VEO_QA_PASS_THRESHOLD
+                and sub_scores.get("hallucination", 10.0) >= VEO_QA_MIN_HALLUCINATION
+                and len(severe_artifacts) == 0
+            )
             return {
                 "status": "PASS" if passed else "FAIL",
                 "sub_scores": sub_scores,

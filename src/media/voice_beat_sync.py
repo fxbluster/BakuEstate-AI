@@ -300,8 +300,8 @@ def match_voice_synced_beats(
     *,
     available_beat_ids: Optional[Set[str]] = None,
     max_beats: int = 4,
-    beat_duration: float = 2.0,
-    min_gap: float = 2.4,
+    beat_duration: float = 3.2,
+    min_gap: float = 3.6,
     fallback_fn: Optional[Callable[[Dict[str, Any], float, float], List[Dict[str, Any]]]] = None,
 ) -> List[Dict[str, Any]]:
     """

@@ -48,10 +48,10 @@ def test_match_voice_synced_beats_aligns_to_exact_cue_time(tmp_path: Path) -> No
         "00:00:05,000 --> 00:00:07,000\n"
         "Sənədi kupçadır, tam hazırdır.\n\n"
         "2\n"
-        "00:00:08,500 --> 00:00:10,500\n"
+        "00:00:09,000 --> 00:00:11,000\n"
         "Metro stansiyasına cəmi 5 dəqiqə.\n\n"
         "3\n"
-        "00:00:12,000 --> 00:00:14,000\n"
+        "00:00:13,000 --> 00:00:15,000\n"
         "Tam əla təmirli və kombi istilik sistemi.\n",
         encoding="utf-8",
     )
@@ -59,11 +59,11 @@ def test_match_voice_synced_beats_aligns_to_exact_cue_time(tmp_path: Path) -> No
     assert len(beats) == 3
     assert beats[0]["beat_id"] == "kupca_seal_beat"
     assert beats[0]["start"] == 4.9
-    assert beats[0]["end"] == 6.9
+    assert beats[0]["end"] == 8.1
     assert beats[1]["beat_id"] == "metro_pin_beat"
-    assert beats[1]["start"] == 8.4
+    assert beats[1]["start"] == 8.9
     assert beats[2]["beat_id"] == "renovation_lux_beat"
-    assert beats[2]["start"] == 11.9
+    assert beats[2]["start"] == 12.9
 
 
 def test_match_voice_synced_beats_enforces_min_gap_and_max_beats(tmp_path: Path) -> None:
@@ -106,7 +106,7 @@ def test_match_voice_synced_beats_respects_available_beat_ids(tmp_path: Path) ->
         "00:00:04,500 --> 00:00:06,500\n"
         "Mənzil ipotekaya yararlıdır və kombi istidir.\n\n"
         "2\n"
-        "00:00:08,000 --> 00:00:10,000\n"
+        "00:00:08,500 --> 00:00:10,500\n"
         "Metro yaxınlığında yerləşir.\n",
         encoding="utf-8",
     )
