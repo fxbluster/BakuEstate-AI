@@ -11,7 +11,7 @@
     "top_header": { "x": 56, "y": 158, "w": 860, "h": 124 },
     "intro_card": { "x": 0, "y": 0, "w": 1080, "h": 620 },
     "editorial_beat": { "x": 64, "y": 310, "w": 952, "h": 240 },
-    "cta_footer": { "x": 64, "y": 1490, "w": 952, "h": 146 }
+    "cta_footer": { "x": 64, "y": 1465, "w": 952, "h": 190 }
   },
   "fonts": [
     "segoeui.ttf",
