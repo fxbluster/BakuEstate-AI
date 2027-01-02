@@ -208,22 +208,32 @@ def animate_photo_to_video(
             src.name,
         )
         # Verified live field name for veo-3.1-fast-generate-001 is `start_frame`
+        # Pass aspect_ratio="9:16" so Veo outputs native vertical 9:16 instead of 16:9 pillarboxed video
         resp = None
+        include_aspect_ratio = True
         for frame_key in ("start_frame", "first_frame", "image"):
-            payload: Dict[str, Any] = {
-                "model_id": target_model,
-                "prompt": prompt,
-                "duration_secs": int(duration_secs),
-                "resolution": str(resolution),
-                "generate_audio": bool(generate_audio),
-                frame_key: image_ref,
-            }
-            resp = requests.post(
-                ELEVENLABS_FLOWS_VIDEO_URL,
-                headers=headers,
-                json=payload,
-                timeout=submit_timeout,
-            )
+            while True:
+                payload: Dict[str, Any] = {
+                    "model_id": target_model,
+                    "prompt": prompt,
+                    "duration_secs": int(duration_secs),
+                    "resolution": str(resolution),
+                    "generate_audio": bool(generate_audio),
+                    frame_key: image_ref,
+                }
+                if include_aspect_ratio:
+                    payload["aspect_ratio"] = "9:16"
+                resp = requests.post(
+                    ELEVENLABS_FLOWS_VIDEO_URL,
+                    headers=headers,
+                    json=payload,
+                    timeout=submit_timeout,
+                )
+                if resp.status_code == 422 and include_aspect_ratio and "aspect_ratio" in resp.text:
+                    logger.info("ElevenLabs Flows rejected 'aspect_ratio', retrying without it...")
+                    include_aspect_ratio = False
+                    continue
+                break
             if resp.status_code == 422 and frame_key != "image" and "extra_forbidden" in resp.text:
                 logger.info("ElevenLabs Flows rejected '%s', retrying next frame key...", frame_key)
                 continue
