@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
-from PIL import Image
+from PIL import Image, ImageOps
 
 from src.ai import vision_analyzer
 from src.media.ffmpeg_compositor import get_ffmpeg_executable
@@ -54,22 +54,22 @@ STRIP_TIMESTAMPS_SEC = (0.2, 1.2, 2.5, 3.7)
 
 
 def _encode_photo_base64(image_path: Path, max_dimension: int = MAX_INPUT_DIMENSION) -> Optional[str]:
-    """Loads a local property photo, resizes if needed, and returns base64 JPEG."""
+    """Loads a local property photo, center-crops to exact 9:16 (720x1280) to prevent Veo black pillarbox borders, and returns base64 JPEG."""
     if not image_path.is_file():
         return None
     try:
         with Image.open(image_path) as img:
-            w, h = img.size
-            if max(w, h) > max_dimension:
-                ratio = max_dimension / float(max(w, h))
-                img = img.resize(
-                    (max(1, int(w * ratio)), max(1, int(h * ratio))),
-                    getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BICUBIC),
-                )
             if img.mode != "RGB":
                 img = img.convert("RGB")
+            target_h = min(1280, max(640, int(max_dimension)))
+            target_w = int(round(target_h * 9 / 16))
+            # Make even dimensions
+            target_w -= target_w % 2
+            target_h -= target_h % 2
+            resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BICUBIC)
+            img = ImageOps.fit(img, (target_w, target_h), method=resample, centering=(0.5, 0.5))
             buf = io.BytesIO()
-            img.save(buf, format="JPEG", quality=88)
+            img.save(buf, format="JPEG", quality=90)
             return base64.b64encode(buf.getvalue()).decode("utf-8")
     except Exception as exc:  # noqa: BLE001
         logger.warning("Failed to encode image %s for AI video: %s", image_path, exc)
